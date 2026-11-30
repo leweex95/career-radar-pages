@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="An evidence-backed shortlist and searchable archive of collected AI product opportunities in Europe.">
+    <meta name="description" content="Find AI product roles in Europe and sort by disclosed salary.">
     <meta name="referrer" content="no-referrer">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'self'; object-src 'none'">
     <meta name="theme-color" content="#090e18">
@@ -18,59 +18,75 @@
         <span class="header-kicker">AI PRODUCT ROLES · EUROPE</span>
       </div>
       <div class="shell hero">
-        <p class="eyebrow">Source-backed job discovery</p>
         <h1>Find your next <span>AI product</span> role.</h1>
-        <p class="intro">The shortlist uses AI-assisted review of role responsibilities—not title keywords alone. Browse every collected posting separately, including roles that have not been screened or matched.</p>
+        <p class="intro">Search AI product roles across the latest collected listings. Start with roles that disclose pay.</p>
       </div>
     </header>
 
     <main class="shell main-content">
+      <p class="load-status" id="testing-notice" hidden>Private test preview with sampled Remote Rocketship listings.</p>
       <div class="tab-bar" role="tablist" aria-label="Career Radar views">
-        <button id="shortlist-tab" class="tab-button" type="button" role="tab" aria-selected="true" aria-controls="shortlist-panel" data-tab-target="shortlist">Shortlist</button>
+        <button id="shortlist-tab" class="tab-button" type="button" role="tab" aria-selected="true" aria-controls="shortlist-panel" data-tab-target="shortlist">Find roles</button>
         <button id="collected-tab" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="collected-panel" data-tab-target="collected" tabindex="-1">All collected postings <span id="collected-count" class="tab-count">Loading…</span></button>
       </div>
 
       <section id="shortlist-panel" class="tab-panel" role="tabpanel" aria-labelledby="shortlist-tab" data-tab-panel>
         <section class="filters-panel" aria-labelledby="shortlist-filters-heading">
           <div class="panel-heading">
-            <div><p class="eyebrow">AI-screened candidates</p><h2 id="shortlist-filters-heading">Filter shortlist</h2></div>
+            <h2 id="shortlist-filters-heading">Find AI product roles</h2>
             <button id="shortlist-clear-filters" class="quiet-button" type="button">Clear filters</button>
           </div>
-          <div class="filter-grid">
-            <label class="filter-control filter-search" for="shortlist-query">Search all fields<input id="shortlist-query" type="search" placeholder="Role, skills, location, evidence…" autocomplete="off"></label>
+          <div class="discovery-controls">
+            <label class="filter-control" for="shortlist-keywords">Role keywords<input id="shortlist-keywords" type="search" placeholder="e.g. AI product manager" autocomplete="off"></label>
+            <label class="filter-control" for="shortlist-source">Source<select id="shortlist-source"><option value="">All sources</option></select></label>
+            <label class="closed-check" for="shortlist-paid-only"><input id="shortlist-paid-only" type="checkbox"> Disclosed salary only</label>
+          </div>
+          <div class="quick-filters">
+            <button type="button" class="quiet-button" data-keywords="ai product manager">AI Product Manager</button>
+            <button type="button" class="quiet-button" data-keywords="ai product owner">AI Product Owner</button>
+            <a class="source-search" href="https://www.remoterocketship.com/remote-jobs/?page=1&amp;sort=DateAdded&amp;locations=Europe&amp;hideGhostJobs=true&amp;minSalary=120000&amp;jobTitle=Product+Owner%2Cai" target="_blank" rel="noopener noreferrer">Search Remote Rocketship ↗</a>
+          </div>
+          <details class="advanced-filters">
+            <summary>More filters</summary>
+            <label class="filter-control match-file" for="private-match-file">Private match scores
+              <input id="private-match-file" type="file" accept=".json,application/json">
+            </label>
+            <p id="private-match-status" class="load-status" role="status">Open your score file to see matches in this browser.</p>
+            <div class="filter-grid">
+            <label class="filter-control filter-search" for="shortlist-query">Search all fields<input id="shortlist-query" type="search" placeholder="Skills, company, location…" autocomplete="off"></label>
             <label class="filter-control" for="shortlist-company">Company<select id="shortlist-company"><option value="">All companies</option></select></label>
-            <label class="filter-control" for="shortlist-source">Source board<select id="shortlist-source"><option value="">All sources</option></select></label>
             <label class="filter-control" for="shortlist-workplace">Work style<select id="shortlist-workplace"><option value="">Any / unknown</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Not specified</option></select></label>
             <label class="filter-control" for="shortlist-geography">EU eligibility<select id="shortlist-geography"><option value="">All decisions</option><option value="match">EU match</option><option value="uncertain">Uncertain</option><option value="excluded">Outside EU</option></select></label>
             <label class="filter-control" for="shortlist-salary">Salary contains<input id="shortlist-salary" type="search" placeholder="e.g. €90,000"></label>
             <label class="filter-control" for="shortlist-rating">Glassdoor<select id="shortlist-rating"><option value="">Any rating</option><option value="known">Rated companies</option><option value="unknown">Unknown rating</option></select></label>
             <label class="filter-control" for="shortlist-minimum-rating">Minimum rating<input id="shortlist-minimum-rating" type="number" min="0" max="5" step="0.1" placeholder="0–5"></label>
             <label class="filter-control" for="shortlist-status">Status<select id="shortlist-status"><option value="">Open / pending</option><option value="active">Active</option><option value="pending_absence">Pending review</option><option value="closed">Closed</option></select></label>
-            <label class="filter-control" for="shortlist-role-fit">Radar fit<select id="shortlist-role-fit"><option value="">Strong + adjacent</option><option value="strong">Strong match</option><option value="adjacent">Product-adjacent</option></select></label>
+            <label class="filter-control" for="shortlist-role-fit">Radar fit<select id="shortlist-role-fit"><option value="">Any screening status</option><option value="strong">Strong match</option><option value="adjacent">Product-adjacent</option></select></label>
             <label class="closed-check" for="shortlist-show-closed"><input id="shortlist-show-closed" type="checkbox"> Include closed roles</label>
-          </div>
+            </div>
+          </details>
         </section>
 
         <section class="results-section" aria-labelledby="shortlist-heading">
-          <div class="results-heading"><div><p class="eyebrow">AI-assisted role screening</p><h2 id="shortlist-heading">Relevant product &amp; product-adjacent roles</h2></div><p id="publication-time" class="publication-time">Last successful publication not recorded.</p></div>
+          <div class="results-heading"><h2 id="shortlist-heading">Matching roles</h2><p id="publication-time" class="publication-time">Last successful publication not recorded.</p></div>
           <p id="shortlist-load-status" class="load-status" role="status" aria-live="polite">Loading validated job data…</p>
-          <div class="table-frame" role="region" aria-label="Filterable shortlist table" tabindex="0">
+          <div class="table-frame" role="region" aria-label="Filterable AI product roles" tabindex="0">
             <table id="shortlist-table"><thead><tr>
               <th scope="col" data-sort-key="company" aria-sort="none"><button data-view="shortlist" data-sort-key="company" type="button">Company <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
-              <th scope="col" data-sort-key="title" aria-sort="ascending"><button data-view="shortlist" data-sort-key="title" type="button">Position <span class="sort-indicator" aria-hidden="true">↑</span></button></th>
+              <th scope="col" data-sort-key="title" aria-sort="none"><button data-view="shortlist" data-sort-key="title" type="button">Position <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
+              <th scope="col" data-sort-key="salary" aria-sort="descending"><button data-view="shortlist" data-sort-key="salary" type="button">Salary <span class="sort-indicator" aria-hidden="true">↓</span></button></th>
               <th scope="col" data-sort-key="source" aria-sort="none"><button data-view="shortlist" data-sort-key="source" type="button">Source board <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="location" aria-sort="none"><button data-view="shortlist" data-sort-key="location" type="button">Location <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="workplace" aria-sort="none"><button data-view="shortlist" data-sort-key="workplace" type="button">Work style <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="geography" aria-sort="none"><button data-view="shortlist" data-sort-key="geography" type="button">EU eligibility <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
-              <th scope="col" data-sort-key="salary" aria-sort="none"><button data-view="shortlist" data-sort-key="salary" type="button">Salary <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="rating" aria-sort="none"><button data-view="shortlist" data-sort-key="rating" type="button">Glassdoor <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="status" aria-sort="none"><button data-view="shortlist" data-sort-key="status" type="button">Status <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="sourceFreshness" aria-sort="none"><button data-view="shortlist" data-sort-key="sourceFreshness" type="button">Source success <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="roleFit" aria-sort="none"><button data-view="shortlist" data-sort-key="roleFit" type="button">Radar fit <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" class="details-heading">Details</th>
-            </tr></thead><tbody id="shortlist-job-rows"><tr class="empty-row"><td colspan="12">Loading shortlist…</td></tr></tbody></table>
+            </tr></thead><tbody id="shortlist-job-rows"><tr class="empty-row"><td colspan="12">Loading roles…</td></tr></tbody></table>
           </div>
-          <p class="table-hint">Every column can be sorted both ways. Open a row for the full source description and the evidence behind its role-fit label.</p>
+          <p class="table-hint">Salary sorting uses the bottom of each disclosed range within its currency and pay period. EUR comes first. Roles without disclosed pay appear last.</p>
         </section>
       </section>
 
@@ -101,11 +117,11 @@
             <table id="collected-table"><thead><tr>
               <th scope="col" data-sort-key="company" aria-sort="none"><button data-view="collected" data-sort-key="company" type="button">Company <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="title" aria-sort="ascending"><button data-view="collected" data-sort-key="title" type="button">Position <span class="sort-indicator" aria-hidden="true">↑</span></button></th>
+              <th scope="col" data-sort-key="salary" aria-sort="none"><button data-view="collected" data-sort-key="salary" type="button">Salary <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="source" aria-sort="none"><button data-view="collected" data-sort-key="source" type="button">Source board <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="location" aria-sort="none"><button data-view="collected" data-sort-key="location" type="button">Location <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="workplace" aria-sort="none"><button data-view="collected" data-sort-key="workplace" type="button">Work style <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="geography" aria-sort="none"><button data-view="collected" data-sort-key="geography" type="button">EU eligibility <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
-              <th scope="col" data-sort-key="salary" aria-sort="none"><button data-view="collected" data-sort-key="salary" type="button">Salary <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="rating" aria-sort="none"><button data-view="collected" data-sort-key="rating" type="button">Glassdoor <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="status" aria-sort="none"><button data-view="collected" data-sort-key="status" type="button">Status <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="sourceFreshness" aria-sort="none"><button data-view="collected" data-sort-key="sourceFreshness" type="button">Source success <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
@@ -113,7 +129,7 @@
               <th scope="col" class="details-heading">Details</th>
             </tr></thead><tbody id="collected-job-rows"><tr class="empty-row"><td colspan="12">Loading postings…</td></tr></tbody></table>
           </div>
-          <p class="table-hint">This tab includes every stored posting from the six authorized boards, not just matches. “Not screened” means no AI role-fit judgment has been cached.</p>
+          <p class="table-hint">Browse the full archive. “Not screened” indicates that no AI role-fit review is on file.</p>
         </section>
         <section class="source-section" aria-labelledby="source-heading">
           <div class="results-heading"><div><p class="eyebrow">Collection health</p><h2 id="source-heading">Source checks</h2></div></div>

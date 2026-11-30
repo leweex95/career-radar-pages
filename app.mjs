@@ -14,11 +14,11 @@ const GEOGRAPHY_LABELS = {
 export const TABLE_COLUMNS = [
   { key: "company", label: "Company" },
   { key: "title", label: "Position" },
+  { key: "salary", label: "Salary" },
   { key: "source", label: "Source board" },
   { key: "location", label: "Location" },
   { key: "workplace", label: "Work style" },
   { key: "geography", label: "EU eligibility" },
-  { key: "salary", label: "Salary" },
   { key: "rating", label: "Glassdoor" },
   { key: "status", label: "Status" },
   { key: "sourceFreshness", label: "Source last succeeded" },
@@ -98,11 +98,10 @@ export function filterJobs(data, filters = {}, collection = data?.jobs) {
 
   return collection.filter((job) => {
     const company = maps.companies.get(job.companyId);
-    const source = maps.sources.get(`${job.source}:${job.boardId}`);
     const rating = columnValue(job, maps, "rating");
     if (job.status === "closed" && !filters.showClosed && filters.status !== "closed") return false;
     if (filters.company && job.companyId !== filters.company) return false;
-    if (filters.source && `${job.source}:${job.boardId}` !== filters.source) return false;
+    if (filters.source && job.source !== filters.source && `${job.source}:${job.boardId}` !== filters.source) return false;
     if (filters.workplace && job.workplace !== filters.workplace) return false;
     if (filters.geography && job.geographyDecision !== filters.geography) return false;
     if (filters.status && job.status !== filters.status) return false;
@@ -110,6 +109,8 @@ export function filterJobs(data, filters = {}, collection = data?.jobs) {
     if (filters.rating === "known" && rating == null) return false;
     if (filters.rating === "unknown" && rating != null) return false;
     if (minimumRating != null && (!Number.isFinite(minimumRating) || rating == null || rating < minimumRating)) return false;
+    if (filters.paidOnly && isUnknown(job.salaryOriginal)) return false;
+    if (filters.keywords && !matchesKeywords(job, filters.keywords)) return false;
     if (salaryQuery && !String(job.salaryOriginal ?? "").toLocaleLowerCase().includes(salaryQuery)) return false;
     if (query) {
       const searchable = [
@@ -128,6 +129,88 @@ export function filterCollectedJobs(data, filters = {}) {
   return filterJobs(data, { showClosed: true, ...filters }, data?.collectedJobs);
 }
 
+const PRODUCT_TITLE = /\b(?:product (?:managers?|owners?|leads?|management lead)|(?:head|director|vp|vice president) of product|chief product officer)\b/i;
+const UNRELATED_TITLE = /\b(?:intern|internship|assistant to|recruiter|product design(?:er)?|product marketing)\b/i;
+const AI_TITLE = /\b(?:ai|artificial intelligence|machine learning|ml|llms?|genai|agentic|copilots?)\b/i;
+const AI_SCOPE = /\b(?:ai (?:products?|models?|agents?|platform|features?|workflows?)|ai[- ]powered|ai\/ml|ml product|machine learning (?:products?|models?)|large language models?|llms?|agentic|model providers?|ai and agent capabilities)\b/i;
+
+function words(text) {
+  return String(text ?? "").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+function hasProductRoleWords(title) {
+  const tokens = words(title);
+  return tokens.includes("product") && tokens.some((word) => ["manager", "managers", "owner", "owners"].includes(word));
+}
+
+export function discoveryJobs(data) {
+  if (!validatePublicData(data)) return [];
+  const screened = new Set(data.jobs.map((job) => job.id));
+  return data.collectedJobs.filter((job) => {
+    if (job.geographyDecision === "excluded" || ["onsite", "hybrid"].includes(job.workplace)
+        || job.roleFit === "not_relevant") return false;
+    return screened.has(job.id) || (
+      (PRODUCT_TITLE.test(job.title) || hasProductRoleWords(job.title)) && !UNRELATED_TITLE.test(job.title)
+      && (AI_TITLE.test(job.title) || AI_SCOPE.test(job.descriptionText))
+    );
+  });
+}
+
+export async function matchFingerprint(job) {
+  const fields = [job.id, job.title, job.descriptionText];
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(fields)));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function scoresForJobs(document, jobs) {
+  if (document?.schemaVersion !== 1 || !Array.isArray(document.scores)) {
+    throw new Error("Invalid private score file.");
+  }
+  const scores = new Map();
+  for (const entry of document.scores) {
+    if (typeof entry?.id !== "string" || !/^[a-f0-9]{64}$/.test(entry.fingerprint)
+        || !Number.isInteger(entry.score) || entry.score < 0 || entry.score > 100 || scores.has(entry.id)) {
+      throw new Error("Invalid private score entry.");
+    }
+    scores.set(entry.id, entry);
+  }
+  const verified = await Promise.all(jobs.map(async (job) => {
+    const item = scores.get(job.id);
+    return item?.fingerprint === await matchFingerprint(job) ? [job.id, item.score] : null;
+  }));
+  return new Map(verified.filter(Boolean));
+}
+
+function matchesKeywords(job, query) {
+  const title = new Set(words(job.title));
+  const content = new Set([...title, ...words(job.descriptionText)]);
+  return words(query).every((word) => {
+    if (word === "ai") return AI_TITLE.test(job.title) || AI_SCOPE.test(job.descriptionText);
+    if (word === "product") return title.has("product");
+    if (["manager", "owner"].includes(word)) return title.has(word) || title.has(`${word}s`);
+    return content.has(word);
+  });
+}
+
+const CURRENCIES = { "€": "EUR", "£": "GBP", "$": "$", "US$": "USD", "CA$": "CAD", "C$": "CAD", "A$": "AUD" };
+const SALARY_AMOUNT = /^(?:((?:US|CA|C|A)?\$|€|£|[A-Z]{3})\s*)?(\d{1,3}(?:[., \u00a0\u202f]\d{3})+|\d+(?:[.,]\d+)?)\s*([kKmM])?(?:\s*([A-Z]{3}|€|£|\$)\b|\s*([€£$]))?(?=$|[\s–—+/-])/u;
+
+function salaryRank(text) {
+  if (isUnknown(text)) return null;
+  const base = text.split("•", 1)[0].trim();
+  const amount = base.replace(/^(?:from|starting at)\s+/i, "").match(SALARY_AMOUNT);
+  const currency = amount && (amount[1] || amount[4] || amount[5]);
+  if (!amount || !currency) return { group: "1", amount: 0 };
+  const digits = amount[2];
+  const grouped = /^\d{1,3}(?:[., \u00a0\u202f]\d{3})+$/.test(digits);
+  const numeric = Number(grouped ? digits.replace(/[^0-9]/g, "") : digits.replace(",", "."));
+  if (!Number.isFinite(numeric)) return { group: "1", amount: 0 };
+  const period = /(?:\/\s*|per\s+)(hour|hr|day|week|month)\b/i.exec(base)?.[1].toLowerCase();
+  const code = CURRENCIES[currency] ?? currency;
+  const group = `0:${code === "EUR" ? "" : code}:${period === "hr" ? "hour" : period ?? "annual"}`;
+  return { group, amount: numeric * ({ k: 1_000, m: 1_000_000 }[amount[3]?.toLowerCase()] ?? 1) };
+}
+
 function isUnknown(value) {
   return value == null || (typeof value === "string" && value.trim() === "");
 }
@@ -136,13 +219,23 @@ export function sortJobs(data, jobs, sortKey = "title", direction = "asc") {
   if (!validatePublicData(data)) return [];
   const maps = mapsFor(data);
   const multiplier = direction === "desc" ? -1 : 1;
+  const ranks = sortKey === "salary" ? new Map(jobs.map((job) => [job, salaryRank(job.salaryOriginal)])) : null;
   return [...jobs].sort((left, right) => {
+    if (ranks) {
+      const first = ranks.get(left);
+      const second = ranks.get(right);
+      if (Boolean(first) !== Boolean(second)) return first ? -1 : 1;
+      if (first && second) {
+        const comparison = first.group.localeCompare(second.group) || (first.amount - second.amount) * multiplier;
+        if (comparison) return comparison;
+      }
+    }
     const leftValue = columnValue(left, maps, sortKey);
     const rightValue = columnValue(right, maps, sortKey);
     const leftUnknown = isUnknown(leftValue);
     const rightUnknown = isUnknown(rightValue);
     if (leftUnknown !== rightUnknown) return leftUnknown ? 1 : -1;
-    if (!leftUnknown) {
+    if (!ranks && !leftUnknown) {
       const comparison = typeof leftValue === "number" && typeof rightValue === "number"
         ? leftValue - rightValue
         : String(leftValue).localeCompare(String(rightValue), undefined, { numeric: true, sensitivity: "base" });
@@ -203,12 +296,17 @@ function formatDate(value) {
   return Number.isNaN(date.valueOf()) ? "Not recorded" : date.toLocaleString();
 }
 
+function sourceLabel(source, board) {
+  if (source === "remote_rocketship") return board === "test" ? "Remote Rocketship · Test" : "Remote Rocketship · Manual";
+  return `${source.toUpperCase()} · ${board}`;
+}
+
 function formatColumn(job, maps, key) {
   const company = maps.companies.get(job.companyId);
   const value = columnValue(job, maps, key);
   switch (key) {
     case "workplace": return WORKPLACE_LABELS[job.workplace] ?? WORKPLACE_LABELS.unknown;
-    case "source": return `${String(job.source || "").toLocaleUpperCase()} · ${job.boardId || "Unknown"}`;
+    case "source": return sourceLabel(job.source, job.boardId);
     case "geography": return GEOGRAPHY_LABELS[job.geographyDecision] ?? "Uncertain";
     case "salary": return job.salaryOriginal || "Not listed";
     case "rating": {
@@ -230,7 +328,7 @@ function renderSourceChecks(sources) {
   if (!list) return;
   const rows = sources.map((source) => {
     const item = document.createElement("li");
-    const label = `${String(source.ats).toLocaleUpperCase()} ? ${source.boardId}`;
+    const label = sourceLabel(source.ats, source.boardId);
     let status;
     if (source.complete && source.lastSuccessfulAt) {
       status = `Complete ? ${source.jobCount ?? "?"} source postings ? ${formatDate(source.lastSuccessfulAt)}`;
@@ -270,7 +368,7 @@ function renderDetails(job, company, source) {
   addDetailField(grid, "Salary as published", job.salaryOriginal);
   addDetailField(grid, "Status", ({ active: "Active", pending_absence: "Pending review", closed: "Closed" })[job.status] ?? "Unknown");
   addDetailField(grid, "Closure reason", job.closureReason);
-  addDetailField(grid, "Source", `${job.source} ? ${job.boardId}`);
+  addDetailField(grid, "Source", sourceLabel(job.source, job.boardId));
   addDetailField(grid, "Last complete source observation", source?.lastSuccessfulAt ? formatDate(source.lastSuccessfulAt) : null);
   addDetailField(grid, "Career Radar fit", ({ strong: "Strong match", adjacent: "Product-adjacent", not_relevant: "Not a match", not_screened: "Not screened" })[job.roleFit] ?? "Not screened");
   addDetailField(grid, "Role family", job.roleFamily?.replaceAll("_", " "));
@@ -280,14 +378,15 @@ function renderDetails(job, company, source) {
 
   const description = document.createElement("section");
   description.className = "detail-description";
-  appendText(description, "h3", "Full description");
+  const rocketship = job.source === "remote_rocketship";
+  appendText(description, "h3", rocketship ? "Listing notes" : "Full description");
   appendText(description, "p", job.descriptionText, "description-text");
   content.append(description);
 
   const links = document.createElement("div");
   links.className = "detail-links";
-  appendSafeLink(links, job.applyUrl, "Open application", "primary-link");
-  appendSafeLink(links, job.jobUrl, "Open source posting", "secondary-link");
+  appendSafeLink(links, job.applyUrl, rocketship ? "Open Remote Rocketship listing" : "Open application", "primary-link");
+  if (!rocketship) appendSafeLink(links, job.jobUrl, "Open source posting", "secondary-link");
   appendSafeLink(links, company?.website, "Company website", "secondary-link");
   appendSafeLink(links, company?.glassdoorProfileUrl, "Glassdoor profile", "secondary-link");
   content.append(links);
@@ -313,10 +412,10 @@ function renderDetails(job, company, source) {
 function initialize() {
   const publication = document.querySelector("#publication-time");
   if (!publication) return;
-  const filterNames = ["query", "company", "source", "workplace", "geography", "status", "salary", "rating", "minimumRating", "showClosed", "roleFit"];
+  const filterNames = ["keywords", "paidOnly", "query", "company", "source", "workplace", "geography", "status", "salary", "rating", "minimumRating", "showClosed", "roleFit"];
   const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "", geography: "", status: "", salary: "", rating: "", minimumRating: "", showClosed: false, roleFit: "" });
   const views = {
-    shortlist: { collection: "jobs", filters: defaultFilters(), sortKey: "title", direction: "asc", expanded: new Set() },
+    shortlist: { collection: "discovery", filters: defaultFilters(), sortKey: "salary", direction: "desc", expanded: new Set() },
     collected: { collection: "collectedJobs", filters: { ...defaultFilters(), showClosed: true }, sortKey: "title", direction: "asc", expanded: new Set() },
   };
   const controls = Object.fromEntries(Object.keys(views).map((name) => [name, Object.fromEntries(
@@ -330,6 +429,13 @@ function initialize() {
     }
     renderTable(name);
   }
+
+  document.querySelectorAll("[data-keywords]").forEach((button) => {
+    button.addEventListener("click", () => {
+      controls.shortlist.keywords.value = button.dataset.keywords;
+      updateFilters("shortlist");
+    });
+  });
 
   for (const name of Object.keys(views)) {
     for (const control of Object.values(controls[name])) {
@@ -364,7 +470,7 @@ function initialize() {
       if (current.sortKey === key) current.direction = current.direction === "asc" ? "desc" : "asc";
       else {
         current.sortKey = key;
-        current.direction = key === "rating" || key === "sourceFreshness" ? "desc" : "asc";
+        current.direction = ["rating", "sourceFreshness", "salary"].includes(key) ? "desc" : "asc";
       }
       renderTable(button.dataset.view);
     });
@@ -394,14 +500,27 @@ function initialize() {
         option.textContent = company.name;
         companyFilter?.append(option);
       }
+      if (name === "shortlist") {
+        const providers = [...new Set(data.sources.map((source) => source.ats))].sort();
+        for (const provider of providers) {
+          const option = document.createElement("option");
+          option.value = provider;
+          option.textContent = provider === "remote_rocketship" ? "Remote Rocketship" : provider.toUpperCase();
+          sourceFilter?.append(option);
+        }
+      }
       for (const source of data.sources) {
         const option = document.createElement("option");
         option.value = `${source.ats}:${source.boardId}`;
-        option.textContent = `${source.ats.toLocaleUpperCase()} · ${source.boardId}`;
+        option.textContent = sourceLabel(source.ats, source.boardId);
         sourceFilter?.append(option);
       }
     }
     renderSourceChecks(data.sources);
+    if (data.sources.some((source) => source.ats === "remote_rocketship" && source.boardId === "test")) {
+      const notice = document.querySelector("#testing-notice");
+      if (notice) notice.hidden = false;
+    }
     publication.textContent = formatDate(data.lastSuccessfulPublicationAt) === "Not recorded"
       ? "No successful publication recorded."
       : `Last successful publication: ${formatDate(data.lastSuccessfulPublicationAt)}`;
@@ -416,7 +535,7 @@ function initialize() {
     const status = document.querySelector(`#${name}-load-status`);
     if (!data || !current || !tbody || !status) return;
     const maps = mapsFor(data);
-    const collection = data[current.collection];
+    const collection = current.collection === "discovery" ? appState.discovery : data[current.collection];
     const filtered = filterJobs(data, current.filters, collection);
     const sorted = sortJobs(data, filtered, current.sortKey, current.direction);
     const rows = [];
@@ -434,6 +553,14 @@ function initialize() {
           renderGlassdoorRating(cell, maps.companies.get(job.companyId), columnValue(job, maps, "rating"));
         } else {
           cell.textContent = value;
+          if (column.key === "title" && name === "shortlist") {
+            const link = appendSafeLink(cell, job.jobUrl ?? job.applyUrl, value, "job-title-link");
+            if (link) cell.replaceChildren(link);
+            if (appState.scores !== null) {
+              const score = appState.scores.get(job.id);
+              appendText(cell, "span", score === undefined ? "Match score unavailable" : `Qualification match ${score}/100`, "match-score");
+            }
+          }
         }
         row.append(cell);
       }
@@ -464,13 +591,13 @@ function initialize() {
       const cell = document.createElement("td");
       cell.colSpan = TABLE_COLUMNS.length + 1;
       cell.textContent = collection.length === 0
-        ? (name === "collected" ? "No postings have been collected from the configured boards yet." : "No AI product or product-adjacent roles have been screened into the shortlist yet. See All collected postings.")
+        ? (name === "collected" ? "No postings have been collected from the configured boards yet." : "No AI product roles are available in this snapshot. Browse all postings or search Remote Rocketship.")
         : "No positions match these filters. Choose Clear filters to reset this table.";
       empty.append(cell);
       rows.push(empty);
     }
     tbody.replaceChildren(...rows);
-    const tableName = name === "collected" ? "collected postings" : "shortlist positions";
+    const tableName = name === "collected" ? "collected postings" : "AI product roles";
     status.textContent = `Showing ${sorted.length.toLocaleString()} of ${collection.length.toLocaleString()} ${tableName} · sorted by ${TABLE_COLUMNS.find((column) => column.key === current.sortKey)?.label ?? current.sortKey} (${current.direction === "asc" ? "ascending" : "descending"})`;
     document.querySelectorAll(`button[data-sort-key][data-view="${name}"]`).forEach((button) => {
       const header = button.closest("th");
@@ -481,7 +608,28 @@ function initialize() {
     });
   }
 
-  const appState = { data: null };
+  const appState = { data: null, discovery: [], scores: null };
+  const scoreFile = document.querySelector("#private-match-file");
+  const scoreStatus = document.querySelector("#private-match-status");
+  if (scoreFile) scoreFile.disabled = true;
+  scoreFile?.addEventListener("change", async () => {
+    const file = scoreFile.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > 1_000_000) throw new Error("Score file is too large.");
+      const scores = await scoresForJobs(JSON.parse(await file.text()), appState.discovery);
+      if (scoreFile.files?.[0] !== file) return;
+      appState.scores = scores;
+      scoreStatus.textContent = scores.size
+        ? `Loaded ${scores.size} scores for the current listings.`
+        : "This file has no scores for the current listings.";
+    } catch {
+      if (scoreFile.files?.[0] !== file) return;
+      appState.scores = null;
+      scoreStatus.textContent = "Could not read the private score file.";
+    }
+    renderTable("shortlist");
+  });
   const url = new URL("./data/jobs.json", document.baseURI);
   fetch(url, { headers: { Accept: "application/json" } })
     .then((response) => {
@@ -491,6 +639,8 @@ function initialize() {
     .then((data) => {
       if (!validatePublicData(data)) throw new Error("public data failed schema validation");
       appState.data = data;
+      appState.discovery = discoveryJobs(data);
+      if (scoreFile) scoreFile.disabled = false;
       populateFilters(data);
       renderTable("shortlist");
       renderTable("collected");
