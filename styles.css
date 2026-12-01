@@ -24,7 +24,7 @@ button, input, select { font: inherit; }
 .site-header { padding: 1rem 0 2.6rem; border-bottom: 1px solid var(--line); background: radial-gradient(ellipse at 75% 12%, #172a3b 0, #0c1421 44%, #090e18 80%); }
 .header-inner { display: flex; align-items: center; justify-content: space-between; min-height: 3rem; }
 .brand { display: inline-flex; align-items: center; gap: .7rem; color: var(--text); font-weight: 760; letter-spacing: -.02em; text-decoration: none; }
-.brand-mark { display: grid; width: 2rem; height: 2rem; place-items: center; border: 1px solid rgb(69 214 197 / 45%); border-radius: .6rem; background: var(--accent-soft); color: var(--accent); font-size: .68rem; letter-spacing: .08em; }
+.brand-mark { display: block; flex-shrink: 0; border-radius: .5rem; }
 .header-kicker, .eyebrow { color: var(--accent); font-size: .72rem; font-weight: 760; letter-spacing: .14em; text-transform: uppercase; }
 .hero { padding-top: 2.6rem; }
 .hero .eyebrow { margin: 0 0 .65rem; }
