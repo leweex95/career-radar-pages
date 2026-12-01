@@ -31300,7 +31300,7 @@
     },
     {
       "glassdoorProfileUrl": "https://www.glassdoor.com/Overview/Working-at-SwissBorg-EI_IE2101863.11,20.htm",
-      "glassdoorRating": 4.0,
+      "glassdoorRating": 4,
       "id": "swissborg",
       "identityEvidence": "SwissBorg identifies itself as SwissBorg on its official careers page and organization metadata at swissborg.com.",
       "manualOverrideNote": null,
@@ -31350,7 +31350,7 @@
   ],
   "generatedAt": "2026-12-01T00:05:02+00:00",
   "jobs": [],
-  "lastSuccessfulPublicationAt": "2026-11-30T23:44:56.423Z",
+  "lastSuccessfulPublicationAt": "2026-12-01T00:06:49.002Z",
   "schemaVersion": 3,
   "sources": [
     {
