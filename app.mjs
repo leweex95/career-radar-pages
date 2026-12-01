@@ -414,15 +414,17 @@ function initialize() {
   if (!publication) return;
   const filterNames = ["keywords", "paidOnly", "query", "company", "source", "workplace", "geography", "status", "salary", "rating", "minimumRating", "showClosed", "roleFit"];
   const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "", geography: "", status: "", salary: "", rating: "", minimumRating: "", showClosed: false, roleFit: "" });
+  const pageSize = 50;
   const views = {
-    shortlist: { collection: "discovery", filters: defaultFilters(), sortKey: "salary", direction: "desc", expanded: new Set() },
-    collected: { collection: "collectedJobs", filters: { ...defaultFilters(), showClosed: true }, sortKey: "title", direction: "asc", expanded: new Set() },
+    shortlist: { collection: "discovery", filters: defaultFilters(), sortKey: "salary", direction: "desc", expanded: new Set(), limit: pageSize },
+    collected: { collection: "collectedJobs", filters: { ...defaultFilters(), showClosed: true }, sortKey: "title", direction: "asc", expanded: new Set(), limit: pageSize },
   };
   const controls = Object.fromEntries(Object.keys(views).map((name) => [name, Object.fromEntries(
     filterNames.map((key) => [key, document.querySelector(`#${name}-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`)]),
   )]));
 
   function updateFilters(name) {
+    views[name].limit = pageSize;
     for (const key of filterNames) {
       const control = controls[name][key];
       if (control) views[name].filters[key] = control.type === "checkbox" ? control.checked : control.value;
@@ -439,18 +441,37 @@ function initialize() {
 
   for (const name of Object.keys(views)) {
     for (const control of Object.values(controls[name])) {
-      control?.addEventListener("input", () => updateFilters(name));
-      control?.addEventListener("change", () => updateFilters(name));
+      control?.addEventListener(control.matches("select, [type=checkbox]") ? "change" : "input", () => updateFilters(name));
     }
     document.querySelector(`#${name}-clear-filters`)?.addEventListener("click", () => {
       for (const control of Object.values(controls[name])) {
         if (!control) continue;
-        if (control.type === "checkbox") control.checked = false;
+        if (control.type === "checkbox") control.checked = control.defaultChecked;
         else control.value = "";
       }
       updateFilters(name);
     });
     const tbody = document.querySelector(`#${name}-job-rows`);
+    const sortControl = document.querySelector(`#${name}-compact-sort`);
+    for (const column of TABLE_COLUMNS) {
+      for (const [direction, wording] of [["asc", "ascending"], ["desc", "descending"]]) {
+        const option = document.createElement("option");
+        option.value = `${column.key}:${direction}`;
+        option.textContent = `${column.label}, ${wording}`;
+        sortControl?.append(option);
+      }
+    }
+    sortControl?.addEventListener("change", () => {
+      [views[name].sortKey, views[name].direction] = sortControl.value.split(":");
+      views[name].limit = pageSize;
+      renderTable(name);
+    });
+    document.querySelector(`#${name}-show-more`)?.addEventListener("click", () => {
+      const firstNewRow = views[name].limit;
+      views[name].limit += pageSize;
+      renderTable(name);
+      tbody.querySelectorAll("tr[data-job-id]")[firstNewRow]?.querySelector("a, button")?.focus();
+    });
     tbody?.addEventListener("click", (event) => {
       const button = event.target.closest("[data-open-job]");
       if (!button) return;
@@ -472,11 +493,25 @@ function initialize() {
         current.sortKey = key;
         current.direction = ["rating", "sourceFreshness", "salary"].includes(key) ? "desc" : "asc";
       }
+      current.limit = pageSize;
       renderTable(button.dataset.view);
     });
   });
 
-  document.querySelectorAll("[data-tab-target]").forEach((tab) => {
+  const tabs = [...document.querySelectorAll("[data-tab-target]")];
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("keydown", (event) => {
+      const next = {
+        ArrowLeft: (index + tabs.length - 1) % tabs.length,
+        ArrowRight: (index + 1) % tabs.length,
+        Home: 0,
+        End: tabs.length - 1,
+      }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      tabs[next].click();
+      tabs[next].focus();
+    });
     tab.addEventListener("click", () => {
       const selected = tab.dataset.tabTarget;
       document.querySelectorAll("[data-tab-target]").forEach((candidate) => {
@@ -540,11 +575,14 @@ function initialize() {
     const filtered = filterJobs(data, current.filters, collection);
     const sorted = sortJobs(data, filtered, current.sortKey, current.direction);
     const rows = [];
-    for (const job of sorted) {
+    for (const job of sorted.slice(0, current.limit)) {
       const row = document.createElement("tr");
       row.dataset.jobId = job.id;
+      row.setAttribute("role", "row");
       for (const column of TABLE_COLUMNS) {
         const cell = document.createElement("td");
+        cell.setAttribute("role", "cell");
+        cell.dataset.column = column.key;
         const value = formatColumn(job, maps, column.key);
         if (column.key === "rating" || column.key === "roleFit") cell.className = value === "Not rated" || value === "Not screened" ? "muted-cell" : "rating-cell";
         if (column.key === "status") cell.className = `status-cell status-${job.status}`;
@@ -554,10 +592,10 @@ function initialize() {
           renderGlassdoorRating(cell, maps.companies.get(job.companyId), columnValue(job, maps, "rating"));
         } else {
           cell.textContent = value;
-          if (column.key === "title" && name === "shortlist") {
+          if (column.key === "title") {
             const link = appendSafeLink(cell, job.jobUrl ?? job.applyUrl, value, "job-title-link");
             if (link) cell.replaceChildren(link);
-            if (appState.scores !== null) {
+            if (name === "shortlist" && appState.scores !== null) {
               const score = appState.scores.get(job.id);
               appendText(cell, "span", score === undefined ? "Match score unavailable" : `Qualification match ${score}/100`, "match-score");
             }
@@ -567,11 +605,13 @@ function initialize() {
       }
       const actionCell = document.createElement("td");
       actionCell.className = "details-action";
+      actionCell.setAttribute("role", "cell");
       const open = document.createElement("button");
       open.type = "button";
       open.className = "detail-toggle";
       open.dataset.openJob = job.id;
       open.setAttribute("aria-expanded", current.expanded.has(job.id) ? "true" : "false");
+      if (current.expanded.has(job.id)) open.setAttribute("aria-controls", `${name}-details-${job.id}`);
       open.textContent = current.expanded.has(job.id) ? "Hide details" : "View details";
       actionCell.append(open);
       row.append(actionCell);
@@ -579,6 +619,7 @@ function initialize() {
       if (current.expanded.has(job.id)) {
         const detailRow = document.createElement("tr");
         detailRow.className = "detail-row";
+        detailRow.id = `${name}-details-${job.id}`;
         const cell = document.createElement("td");
         cell.colSpan = TABLE_COLUMNS.length + 1;
         cell.append(renderDetails(job, maps.companies.get(job.companyId), maps.sources.get(`${job.source}:${job.boardId}`)));
@@ -599,7 +640,13 @@ function initialize() {
     }
     tbody.replaceChildren(...rows);
     const tableName = name === "collected" ? "collected postings" : "AI product roles";
-    status.textContent = `Showing ${sorted.length.toLocaleString()} of ${collection.length.toLocaleString()} ${tableName} · sorted by ${TABLE_COLUMNS.find((column) => column.key === current.sortKey)?.label ?? current.sortKey} (${current.direction === "asc" ? "ascending" : "descending"})`;
+    const shown = Math.min(current.limit, sorted.length);
+    const matches = sorted.length < collection.length ? ` (${collection.length.toLocaleString()} total)` : "";
+    status.textContent = `Showing ${shown.toLocaleString()} of ${sorted.length.toLocaleString()} ${tableName}${matches} · sorted by ${TABLE_COLUMNS.find((column) => column.key === current.sortKey)?.label ?? current.sortKey} (${current.direction === "asc" ? "ascending" : "descending"})`;
+    const more = document.querySelector(`#${name}-show-more`);
+    if (more) more.hidden = shown >= sorted.length;
+    const compactSort = document.querySelector(`#${name}-compact-sort`);
+    if (compactSort) compactSort.value = `${current.sortKey}:${current.direction}`;
     document.querySelectorAll(`button[data-sort-key][data-view="${name}"]`).forEach((button) => {
       const header = button.closest("th");
       const active = button.dataset.sortKey === current.sortKey;
