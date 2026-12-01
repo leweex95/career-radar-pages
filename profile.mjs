@@ -7,7 +7,9 @@ const filename = document.querySelector("#profile-filename");
 const status = document.querySelector("#profile-status");
 const submit = document.querySelector("#profile-submit");
 const link = document.querySelector("#profile-linkedin");
-const linkedText = document.querySelector("#profile-linkedin-text");
+const linkedinPdf = document.querySelector("#profile-linkedin-pdf");
+const linkedinNote = document.querySelector("#profile-linkedin-note");
+const removeLinkedin = document.querySelector("#profile-remove-linkedin");
 const targets = document.querySelector("#profile-targets");
 const ai = document.querySelector("#profile-ai");
 const report = document.querySelector("#profile-report");
@@ -153,7 +155,11 @@ function render(next) {
   visible = 20;
   if (state.profile) {
     link.value = state.profile.linkedin_url;
-    linkedText.value = state.profile.linkedin_text;
+    const hasLinkedinDetails = Boolean(state.profile.linkedin_text);
+    linkedinNote.textContent = hasLinkedinDetails
+      ? "Saved LinkedIn details are included in your analysis."
+      : "The URL is saved as a reference.";
+    removeLinkedin.closest("label").hidden = !hasLinkedinDetails;
     targets.value = state.profile.targets;
     filename.textContent = state.profile.filename ? `Saved CV: ${state.profile.filename}` : "No CV saved.";
     if (state.markdown) renderMarkdown(state.markdown);
@@ -200,6 +206,12 @@ function encodeFile(file) {
 }
 
 input.addEventListener("change", () => selectFile(input.files[0]));
+linkedinPdf.addEventListener("change", () => {
+  if (linkedinPdf.files.length) removeLinkedin.checked = false;
+});
+removeLinkedin.addEventListener("change", () => {
+  if (removeLinkedin.checked) linkedinPdf.value = "";
+});
 drop.addEventListener("dragover", (event) => {
   event.preventDefault();
   drop.classList.add("is-dragging");
@@ -216,18 +228,24 @@ form.addEventListener("submit", async (event) => {
   submit.disabled = true;
   status.textContent = "Analyzing your profile and ranking open postings…";
   try {
-    const payload = {
-      linkedin_url: link.value, linkedin_text: linkedText.value, targets: targets.value, ai: ai.checked,
-    };
+    const payload = { linkedin_url: link.value, targets: targets.value, ai: ai.checked };
+    const profilePdf = linkedinPdf.files[0];
+    if (profilePdf && (!/\.pdf$/i.test(profilePdf.name) || !profilePdf.size || profilePdf.size > 8_000_000)) {
+      throw new Error("Choose a nonempty LinkedIn PDF up to 8 MB.");
+    }
+    if (removeLinkedin.checked) payload.linkedin_text = "";
     if (localBackend) {
       if (cv) payload.cv = { filename: cv.name, content: await encodeFile(cv) };
+      if (profilePdf) payload.linkedin_pdf = { filename: profilePdf.name, content: await encodeFile(profilePdf) };
       render(await request(payload));
     } else {
       const { saveBrowserProfile } = await import("./profile-browser.mjs");
-      render(await saveBrowserProfile(payload, cv));
+      render(await saveBrowserProfile(payload, cv, profilePdf));
     }
     cv = null;
     input.value = "";
+    linkedinPdf.value = "";
+    removeLinkedin.checked = false;
     ai.checked = false;
   } catch (error) {
     status.textContent = error.message || "The profile could not be saved.";

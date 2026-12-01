@@ -59,8 +59,8 @@ function linkedinUrl(raw) {
   throw new Error("Enter a LinkedIn personal profile URL such as linkedin.com/in/name.");
 }
 
-async function extract(file) {
-  if (!file.size || file.size > MAX_FILE) throw new Error("Choose a nonempty CV up to 8 MB.");
+async function extract(file, label = "CV") {
+  if (!file.size || file.size > MAX_FILE) throw new Error(`Choose a nonempty ${label} up to 8 MB.`);
   const suffix = file.name.split(".").pop().toLowerCase();
   let text = "";
   try {
@@ -102,11 +102,12 @@ async function extract(file) {
   } catch (error) {
     if (error.name === "PasswordException") throw new Error("Choose an unencrypted PDF.");
     if (/Supported CV|at most 40|DOCX document content/.test(error.message)) throw error;
-    throw new Error("Could not read the CV. Try a text-based PDF, DOCX, or TXT.");
+    throw new Error(label === "CV" ? "Could not read the CV. Try a text-based PDF, DOCX, or TXT."
+      : "Could not read the LinkedIn PDF. Choose a PDF with selectable text.");
   }
   text = text.trim().replace(/\r\n/g, "\n").replaceAll("\0", "");
-  if (!text) throw new Error("The CV contains no readable text. Use an OCR-exported PDF, DOCX, or TXT.");
-  if (text.length > MAX_TEXT) throw new Error("The extracted CV text is too long.");
+  if (!text) throw new Error(`The ${label} contains no readable text. Choose a document with selectable text.`);
+  if (text.length > MAX_TEXT) throw new Error(`The extracted ${label} text is too long.`);
   return text;
 }
 
@@ -268,17 +269,18 @@ export function readBrowserProfile() {
   });
 }
 
-export function saveBrowserProfile(payload, file) {
+export function saveBrowserProfile(payload, file, linkedinPdf) {
   return exclusive(async () => {
     const previous = await storedProfile();
     const profile = {
       cv_text: file ? await extract(file) : previous?.profile.cv_text ?? "",
       filename: file ? file.name : previous?.profile.filename ?? "",
       linkedin_url: linkedinUrl(payload.linkedin_url),
-      linkedin_text: payload.linkedin_text.trim().replace(/\r\n/g, "\n"),
+      linkedin_text: linkedinPdf ? await extract(linkedinPdf, "LinkedIn PDF")
+        : (payload.linkedin_text ?? previous?.profile.linkedin_text ?? "").trim().replace(/\r\n/g, "\n"),
       targets: payload.targets.trim(),
     };
-    if (!profile.cv_text && !profile.linkedin_text) throw new Error("Add a CV or paste LinkedIn profile text before submitting.");
+    if (!profile.cv_text && !profile.linkedin_text) throw new Error("Add a CV or import a LinkedIn PDF before submitting.");
     if (profile.linkedin_text.length > MAX_TEXT || profile.targets.length > 400) throw new Error("The profile text is too long.");
     const changed = !previous || ["cv_text", "linkedin_url", "linkedin_text", "targets"].some(key => previous.profile[key] !== profile[key]);
     const record = changed

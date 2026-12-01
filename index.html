@@ -45,13 +45,20 @@
           <input id="profile-cv" type="file" accept=".pdf,.docx,.txt,.md">
         </label>
         <p id="profile-filename" class="profile-note">No CV saved.</p>
-        <label class="filter-control" for="profile-linkedin">LinkedIn profile URL
-          <input id="profile-linkedin" type="text" inputmode="url" autocomplete="off" placeholder="linkedin.com/in/your-name">
+        <label class="filter-control" for="profile-linkedin">LinkedIn profile URL (optional)
+          <input id="profile-linkedin" type="text" inputmode="url" autocomplete="off" placeholder="linkedin.com/in/your-name" aria-describedby="profile-linkedin-note">
         </label>
-        <label class="filter-control" for="profile-linkedin-text">LinkedIn profile text
-          <textarea id="profile-linkedin-text" rows="5" maxlength="80000" placeholder="Paste your About, Experience, or Skills sections"></textarea>
-        </label>
-        <p class="profile-note">The LinkedIn link is saved as a reference. Paste profile text to include it in the analysis.</p>
+        <p id="profile-linkedin-note" class="profile-note">The URL is saved as a reference.</p>
+        <details class="advanced-filters">
+          <summary>Import a LinkedIn PDF (optional)</summary>
+          <label class="filter-control" for="profile-linkedin-pdf">LinkedIn profile PDF · up to 8 MB
+            <input id="profile-linkedin-pdf" type="file" accept=".pdf,application/pdf">
+          </label>
+          <p class="profile-note"><a class="job-title-link" href="https://www.linkedin.com/help/linkedin/answer/a541960/" target="_blank" rel="noopener noreferrer">How to save your profile as a PDF</a></p>
+          <label class="closed-check" for="profile-remove-linkedin" hidden>
+            <input id="profile-remove-linkedin" type="checkbox"> Remove saved LinkedIn details on submit
+          </label>
+        </details>
         <label class="filter-control" for="profile-targets">Target roles
           <input id="profile-targets" type="text" maxlength="400" placeholder="Optional, e.g. AI Product Manager, Product Owner">
         </label>
