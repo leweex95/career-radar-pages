@@ -17,8 +17,16 @@ const qualifications = document.querySelector("#profile-export-qualifications");
 const matchCount = document.querySelector("#profile-match-count");
 const list = document.querySelector("#profile-matches");
 const more = document.querySelector("#profile-show-more");
+const linkedinSyncState = document.querySelector("#linkedin-sync-state");
+const profileHistoryPanel = document.querySelector("#profile-history-panel");
+const profileHistory = document.querySelector("#profile-history");
+const linkedinRecoveryDialog = document.querySelector("#linkedin-recovery-dialog");
+const linkedinRecoveryMessage = document.querySelector("#linkedin-recovery-message");
+document.querySelector("#linkedin-recovery-close").addEventListener("click", () => linkedinRecoveryDialog.close());
 
 const localBackend = document.querySelector('meta[name="career-profile-backend"]')?.content === "local";
+const RUNNER_API = "http://127.0.0.1:8765/api";
+let runnerAvailable = false;
 if (localBackend) {
   ai.closest("label").hidden = false;
   document.querySelector("#profile-private-scoring").hidden = false;
@@ -28,6 +36,9 @@ if (localBackend) {
 if (!localBackend) {
   qualifications.hidden = false;
   document.querySelector("#profile-export-note").hidden = false;
+  document.querySelector("#profile-storage-note").textContent =
+    "Opening this page on your Windows runner can save your CV and LinkedIn URL directly to its private storage for automatic sync. Without that connection, this browser saves locally only.";
+  document.querySelector("#profile-private-app-link").hidden = false;
 }
 const launchToken = localBackend && new URLSearchParams(location.hash.slice(1)).get("profile");
 if (launchToken) {
@@ -103,6 +114,23 @@ function renderMarkdown(markdown) {
   }
 }
 
+function renderLinkedinSyncStatus(syncStatus) {
+  if ((!localBackend && !runnerAvailable) || !syncStatus) {
+    linkedinSyncState.hidden = true;
+    return;
+  }
+  linkedinSyncState.hidden = false;
+  linkedinSyncState.textContent = `${syncStatus.message}${syncStatus.checkedAt ? ` · checked ${new Date(syncStatus.checkedAt).toLocaleString()}` : ""}`;
+  if (syncStatus.status === "authorization_error" && linkedinRecoveryDialog?.showModal) {
+    const marker = syncStatus.checkedAt || syncStatus.status;
+    if (sessionStorage.getItem("linkedin-auth-error-shown") !== marker) {
+      sessionStorage.setItem("linkedin-auth-error-shown", marker);
+      linkedinRecoveryMessage.textContent = syncStatus.message;
+      linkedinRecoveryDialog.showModal();
+    }
+  }
+}
+
 function renderMatches() {
   list.replaceChildren();
   if (!state?.profile) {
@@ -153,6 +181,17 @@ function renderMatches() {
 function render(next) {
   state = next;
   visible = 20;
+  renderLinkedinSyncStatus(state.linkedinSyncStatus);
+  const versions = (localBackend || runnerAvailable) && Array.isArray(state.profileVersions) ? state.profileVersions : [];
+  profileHistoryPanel.hidden = versions.length === 0;
+  profileHistory.replaceChildren();
+  for (const version of versions) {
+    const item = document.createElement("li");
+    const time = new Date(version.savedAt);
+    const saved = Number.isNaN(time.valueOf()) ? "Saved profile" : `Saved ${time.toLocaleString()}`;
+    item.textContent = [saved, version.filename, version.targetRoles].filter(Boolean).join(" · ");
+    profileHistory.append(item);
+  }
   if (state.profile) {
     link.value = state.profile.linkedin_url;
     const hasLinkedinDetails = Boolean(state.profile.linkedin_text || state.profile.linkedin_api_text);
@@ -200,6 +239,44 @@ async function request(payload, endpoint = "./api/profile") {
   return result;
 }
 
+async function requestRunner(payload, path = "/profile") {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 8_000);
+  try {
+    const response = await fetch(`${RUNNER_API}${path}`, {
+      method: payload ? "POST" : "GET",
+      headers: payload ? { "Content-Type": "application/json" } : {},
+      body: payload ? JSON.stringify(payload) : undefined,
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "The private runner rejected the request.");
+    return result;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+async function connectRunner() {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 2_500);
+  try {
+    const response = await fetch(`${RUNNER_API}/bridge`, { cache: "no-store", signal: controller.signal });
+    runnerAvailable = response.ok && (await response.json()).available === true;
+  } catch {
+    runnerAvailable = false;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+  if (!localBackend) {
+    document.querySelector("#profile-storage-note").textContent = runnerAvailable
+      ? "Connected to your private Windows runner. Submissions are stored there and picked up automatically by LinkedIn sync."
+      : "Private runner not detected. Start the Career Radar profile app on your Windows runner, then reload this page here. Without it, submissions stay in this browser only.";
+  }
+  return runnerAvailable;
+}
+
 function encodeFile(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -232,8 +309,16 @@ form.addEventListener("submit", async (event) => {
       if (cv) payload.cv = { filename: cv.name, content: await encodeFile(cv) };
       render(await request(payload));
     } else {
-      const { saveBrowserProfile } = await import("./profile-browser.mjs");
-      render(await saveBrowserProfile(payload, cv));
+      if (runnerAvailable) {
+        if (cv) payload.cv = { filename: cv.name, content: await encodeFile(cv) };
+        render(await requestRunner(payload));
+        status.textContent = "Saved to private runner storage. LinkedIn sync will pick it up automatically.";
+      } else {
+        const { saveBrowserProfile } = await import("./profile-browser.mjs");
+        render(await saveBrowserProfile(payload, cv));
+        document.querySelector("#profile-storage-note").textContent =
+          "This profile was saved in this browser only. For automatic LinkedIn sync, open this dashboard on your Windows runner while its Career Radar app is running, then submit again.";
+      }
     }
     cv = null;
     input.value = "";
@@ -303,7 +388,11 @@ const profileTab = document.querySelector("#profile-tab");
 profileTab.addEventListener("click", async () => {
   if (state) return;
   try {
-    const initial = localBackend ? await request() : await (await import("./profile-browser.mjs")).readBrowserProfile();
+    const initial = localBackend
+      ? await request()
+      : await connectRunner()
+        ? await requestRunner()
+        : await (await import("./profile-browser.mjs")).readBrowserProfile();
     render(initial);
     submit.disabled = false;
   } catch (error) {
@@ -311,3 +400,20 @@ profileTab.addEventListener("click", async () => {
   }
 });
 if (localBackend || location.hash === "#career-profile") profileTab.click();
+{
+  window.setInterval(async () => {
+    if (!state?.profile) return;
+    try {
+      if (!localBackend && !runnerAvailable) return;
+      const current = localBackend ? await request() : await requestRunner();
+      const profileChanged = current.linkedinSyncedAt && current.linkedinSyncedAt !== state.linkedinSyncedAt;
+      if (profileChanged) render(current);
+      else {
+        state.linkedinSyncStatus = current.linkedinSyncStatus;
+        renderLinkedinSyncStatus(current.linkedinSyncStatus);
+      }
+    } catch {
+      // The page remains usable if the runner has a temporary network or app restart.
+    }
+  }, 300_000);
+}

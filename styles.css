@@ -204,3 +204,17 @@ td { padding: .75rem .72rem; border-bottom: 1px solid #202d40; color: #d8e2f0; v
 
 .profile-preferences { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; align-items: end; }
 .profile-preferences .profile-note { grid-column: 1 / -1; }
+.linkedin-recovery-dialog {
+  width: min(42rem, calc(100vw - 2rem));
+  max-height: min(85vh, 48rem);
+  overflow: auto;
+  border: 1px solid var(--border, #d6dbe2);
+  border-radius: 1rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  color: var(--text, #18212f);
+  background: var(--surface, #fff);
+  box-shadow: 0 1.5rem 5rem #0004;
+}
+
+.linkedin-recovery-dialog::backdrop { background: #101828a8; }
+.linkedin-recovery-dialog li { margin-block: .75rem; }

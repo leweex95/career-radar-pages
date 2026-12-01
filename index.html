@@ -42,6 +42,7 @@
     <section class="filters-panel profile-intake" aria-labelledby="profile-title">
       <h2 id="profile-title">Career profile</h2>
       <p id="profile-storage-note" class="profile-note">Your CV and LinkedIn details are processed and saved in this browser.</p>
+      <a id="profile-private-app-link" class="secondary-link" href="http://127.0.0.1:8765/#career-profile" hidden>Open the private Career Radar app on this computer</a>
       <form id="profile-form">
         <label id="profile-drop" class="profile-drop" for="profile-cv">
           <strong>Drop your CV here or choose a file</strong>
@@ -53,6 +54,7 @@
           <input id="profile-linkedin" type="text" inputmode="url" autocomplete="off" placeholder="linkedin.com/in/your-name" aria-describedby="profile-linkedin-note">
         </label>
         <p id="profile-linkedin-note" class="profile-note">The URL is saved as a reference.</p>
+      <p id="linkedin-sync-state" class="profile-note" role="status" aria-live="polite" hidden></p>
         <label class="closed-check" for="profile-remove-linkedin" hidden>
           <input id="profile-remove-linkedin" type="checkbox"> Remove saved LinkedIn details on submit
         </label>
@@ -67,6 +69,10 @@
         <p id="profile-status" class="profile-note" role="status" aria-live="polite"></p>
       </form>
       <button id="profile-export-qualifications" class="quiet-button" type="button" hidden disabled>Export qualifications for private scoring</button>
+      <section id="profile-history-panel" class="profile-private-scoring" hidden>
+        <h3>Saved profile versions</h3>
+        <ol id="profile-history" class="profile-scores"></ol>
+      </section>
       <section id="profile-private-scoring" class="profile-private-scoring" hidden>
         <h3>Private shortlist scoring</h3>
         <label class="filter-control" for="profile-score-input">Qualifications export (optional)
@@ -113,6 +119,17 @@
     <button id="profile-show-more" class="quiet-button" type="button" hidden>Show more matches</button>
   </section>
 </section>
+<dialog id="linkedin-recovery-dialog" class="linkedin-recovery-dialog" aria-labelledby="linkedin-recovery-title">
+  <h2 id="linkedin-recovery-title">LinkedIn access needs attention</h2>
+  <p id="linkedin-recovery-message">Career Radar could not read your LinkedIn profile.</p>
+  <ol>
+    <li>Open <a href="https://www.linkedin.com/developers/tools/oauth" target="_blank" rel="noopener noreferrer">LinkedIn Developer Portal → OAuth Token Tools</a> and create a token for <strong>career-radar</strong>.</li>
+    <li>Select <code>r_dma_portability_self_serve</code> and approve access.</li>
+    <li>In the <code>career-radar</code> GitHub repository, open <strong>Settings → Secrets and variables → Actions</strong> and update <code>LINKEDIN_ACCESS_TOKEN</code>.</li>
+    <li>Career Radar retries automatically. Use the Actions workflow only if you want to retry immediately.</li>
+  </ol>
+  <button id="linkedin-recovery-close" class="quiet-button" type="button">Close</button>
+</dialog>
 
       <section id="shortlist-panel" class="tab-panel" role="tabpanel" aria-labelledby="shortlist-tab" data-tab-panel>
         <section class="filters-panel" aria-labelledby="shortlist-filters-heading">
@@ -120,6 +137,7 @@
             <h2 id="shortlist-filters-heading">Find AI product roles</h2>
             <button id="shortlist-clear-filters" class="quiet-button" type="button">Clear filters</button>
           </div>
+          <p class="load-status">The default shortlist requires product-role and AI evidence. Enable unverified AI scope for broader candidates; <strong>All collected postings</strong> contains every scraped listing.</p>
           <div class="discovery-controls">
             <label class="filter-control" for="shortlist-keywords">Role keywords<input id="shortlist-keywords" type="search" placeholder="e.g. AI product manager" autocomplete="off"></label>
             <label class="filter-control" for="shortlist-source">Source<select id="shortlist-source" aria-label="Source"><option value="">All sources</option></select></label>
