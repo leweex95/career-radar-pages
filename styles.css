@@ -197,3 +197,11 @@ td { padding: .75rem .72rem; border-bottom: 1px solid #202d40; color: #d8e2f0; v
   .table-frame .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .table-frame .detail-description { min-width: 0; }
 }
+
+.coverage-frame { overflow-x: auto; margin-top: .65rem; }
+.coverage-table { min-width: 34rem; }
+.coverage-table th { padding: .6rem .7rem; }
+.title-cell .publication-time { display: block; text-align: left; }
+
+.profile-preferences { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; align-items: end; }
+.profile-preferences .profile-note { grid-column: 1 / -1; }

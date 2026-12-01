@@ -63,6 +63,17 @@
         <p id="profile-status" class="profile-note" role="status" aria-live="polite"></p>
       </form>
       <button id="profile-export-qualifications" class="quiet-button" type="button" hidden disabled>Export qualifications for private scoring</button>
+      <section id="profile-private-scoring" class="profile-private-scoring" hidden>
+        <h3>Private shortlist scoring</h3>
+        <label class="filter-control" for="profile-score-input">Qualifications export (optional)
+          <input id="profile-score-input" type="file" accept=".json,application/json">
+        </label>
+        <p class="profile-note">Choose an export from the live dashboard or use the saved local profile. Running this sends the skill and role signals and shortlisted job text to TextGenHub ChatGPT.</p>
+        <button id="profile-score-start" class="quiet-button" type="button">Score shortlist with TextGenHub</button>
+        <button id="profile-score-download" class="quiet-button" type="button" disabled>Download private scores</button>
+        <p id="profile-score-status" class="profile-note" role="status"></p>
+        <ol id="profile-scores"></ol>
+      </section>
       <p id="profile-export-note" class="profile-note" hidden>Exports detected skills and role signals for opt-in TextGenHub scoring. Your CV, LinkedIn text, and URL stay in this browser.</p>
     </section>
     <section class="filters-panel profile-analysis" aria-labelledby="profile-analysis-title">
@@ -78,6 +89,22 @@
       <h2 id="profile-matches-title">Best career matches</h2>
       <p id="profile-match-count" class="publication-time"></p>
     </div>
+    <form id="profile-preferences" class="filters-panel profile-preferences">
+      <label class="filter-control" for="profile-country">Hiring country
+        <select id="profile-country"><option value="">All of Europe</option></select>
+      </label>
+      <label class="filter-control" for="profile-arrangement">Work arrangement
+        <select id="profile-arrangement">
+          <option value="remote">Remote</option><option value="remote-hybrid">Remote or hybrid</option>
+          <option value="any">Any arrangement</option>
+        </select>
+      </label>
+      <label class="filter-control" for="profile-minimum-pay">Minimum annual EUR pay
+        <input id="profile-minimum-pay" type="number" min="0" max="2000000" step="1" placeholder="Optional">
+      </label>
+      <button class="quiet-button" type="submit">Save job preferences</button>
+      <p class="profile-note" id="profile-preference-status" role="status"></p>
+    </form>
     <ol id="profile-matches" class="profile-matches"></ol>
     <button id="profile-show-more" class="quiet-button" type="button" hidden>Show more matches</button>
   </section>
@@ -97,6 +124,7 @@
           <div class="quick-filters">
             <button type="button" class="quiet-button" data-keywords="ai product manager">AI Product Manager</button>
             <button type="button" class="quiet-button" data-keywords="ai product owner">AI Product Owner</button>
+            <label class="closed-check" for="shortlist-include-unverified"><input id="shortlist-include-unverified" type="checkbox"> Include product roles with unverified AI scope</label>
             <a class="source-search" href="https://www.remoterocketship.com/remote-jobs/?page=1&amp;sort=DateAdded&amp;locations=Europe&amp;hideGhostJobs=true&amp;minSalary=120000&amp;jobTitle=Product+Owner%2Cai" target="_blank" rel="noopener noreferrer">Search Remote Rocketship ↗</a>
           </div>
           <details class="advanced-filters">
@@ -187,6 +215,16 @@
           </div>
           <button id="collected-show-more" class="quiet-button more-results" type="button" hidden>Show more postings</button>
           <p class="table-hint">Browse the full archive. “Not screened” indicates that no AI role-fit review is on file.</p>
+        </section>
+        <section class="source-section" aria-labelledby="coverage-title">
+          <h2 id="coverage-title">Search coverage</h2>
+          <p class="load-status">From collected postings to open roles, possible eligibility, product titles, and AI matches.</p>
+          <div class="coverage-frame" role="region" aria-label="Search coverage by source" tabindex="0">
+            <table class="coverage-table"><thead><tr>
+              <th scope="col">Source</th><th scope="col">Collected</th><th scope="col">Open</th>
+              <th scope="col">Possibly eligible</th><th scope="col">Product candidates</th><th scope="col">AI matches</th>
+            </tr></thead><tbody id="coverage-rows"></tbody></table>
+          </div>
         </section>
         <section class="source-section" aria-labelledby="source-heading">
           <div class="results-heading"><div><p class="eyebrow">Collection health</p><h2 id="source-heading">Source checks</h2></div></div>

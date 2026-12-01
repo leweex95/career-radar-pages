@@ -148,17 +148,36 @@ export function careerEligibility(job) {
   return job.geographyDecision === "match" ? "eligible" : "uncertain";
 }
 
-export function discoveryJobs(data) {
+function productRole(job) {
+  return (PRODUCT_TITLE.test(job.title) || hasProductRoleWords(job.title)) && !UNRELATED_TITLE.test(job.title);
+}
+
+export function discoveryJobs(data, { includeUnverified = false } = {}) {
   if (!validatePublicData(data)) return [];
   const screened = new Set(data.jobs.map((job) => job.id));
-  return data.collectedJobs.filter((job) => {
-    if (careerEligibility(job) === "excluded" || job.roleFit === "not_relevant") return false;
-    return screened.has(job.id) || (
-      (PRODUCT_TITLE.test(job.title) || hasProductRoleWords(job.title)) && !UNRELATED_TITLE.test(job.title)
-      && (AI_TITLE.test(job.title) || AI_SCOPE.test(job.descriptionText))
-    );
-  });
+  return data.collectedJobs.filter((job) =>
+    careerEligibility(job) !== "excluded" && job.roleFit !== "not_relevant"
+    && (screened.has(job.id) || (productRole(job)
+      && (includeUnverified || AI_TITLE.test(job.title) || AI_SCOPE.test(job.descriptionText)))),
+  );
 }
+
+export function coverageCounts(data) {
+  const shortlisted = new Set(discoveryJobs(data).map(job => job.id));
+  const candidates = new Set(discoveryJobs(data, { includeUnverified: true }).map(job => job.id));
+  const buckets = new Map([["All sources", [0, 0, 0, 0, 0]]]);
+  for (const job of data.collectedJobs) {
+    const source = job.source;
+    if (!buckets.has(source)) buckets.set(source, [0, 0, 0, 0, 0]);
+    const stages = [true, ["active", "pending_absence"].includes(job.status),
+      careerEligibility(job) !== "excluded", candidates.has(job.id), shortlisted.has(job.id)];
+    for (const bucket of [buckets.get("All sources"), buckets.get(source)]) {
+      for (let i = 0; i < stages.length && stages[i]; i++) bucket[i]++;
+    }
+  }
+  return buckets;
+}
+
 
 export async function matchFingerprint(job) {
   const fields = [job.id, job.title, job.descriptionText];
@@ -215,7 +234,53 @@ function salaryRank(text) {
   const period = /(?:\/\s*|per\s+)(hour|hr|day|week|month)\b/i.exec(base)?.[1].toLowerCase();
   const code = CURRENCIES[currency] ?? currency;
   const group = `0:${code === "EUR" ? "" : code}:${period === "hr" ? "hour" : period ?? "annual"}`;
-  return { group, amount: numeric * ({ k: 1_000, m: 1_000_000 }[amount[3]?.toLowerCase()] ?? 1) };
+  return { group, currency: code, period: period === "hr" ? "hour" : period ?? "annual", amount: numeric * ({ k: 1_000, m: 1_000_000 }[amount[3]?.toLowerCase()] ?? 1) };
+}
+
+export function annualEurLowerBound(salary) {
+  const parsed = salaryRank(salary);
+  const annual = /(?:\bper\s+year\b|\/\s*(?:year|yr)\b|\bannual(?:ly)?\b|\byearly\b|\bp\.a\.)/i.test(salary ?? "");
+  return parsed?.currency === "EUR" && parsed.period === "annual" && annual ? parsed.amount : null;
+}
+
+const EUROPE_COUNTRIES = "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE GB IS LI NO CH".split(" ");
+const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
+
+export function profileCountries() {
+  return EUROPE_COUNTRIES.map(code => [code, countryNames.of(code)]).sort((a, b) => a[1].localeCompare(b[1]));
+}
+
+export function evaluateProfilePreferences(job, preferences) {
+  const criteria = [];
+  const arrangement = job.workplace ?? "unknown";
+  const location = String(job.location ?? "").toLowerCase().replace(/\bremote\b/g, "").replace(/^[\s,–—-]+|[\s,–—-]+$/g, "");
+  const country = preferences.country;
+  if (country) {
+    const name = countryNames.of(country);
+    const listed = EUROPE_COUNTRIES.find(code => countryNames.of(code).toLowerCase() === location);
+    const status = listed === country ? "met" : listed || job.geographyDecision === "excluded" ? "excluded" : "uncertain";
+    criteria.push({ status, label: status === "met" ? `${name} listed`
+      : listed ? `${countryNames.of(listed)} listed`
+      : status === "excluded" ? "Outside target geography" : `Hiring in ${name} needs checking` });
+  } else {
+    const geography = job.geographyDecision ?? "uncertain";
+    criteria.push({ status: geography === "match" ? "met" : geography,
+      label: geography === "match" ? "Europe eligible" : geography === "excluded" ? "Outside target geography" : "Europe eligibility to verify" });
+  }
+  if (preferences.arrangement !== "any") {
+    const met = arrangement === "remote" || (preferences.arrangement === "remote-hybrid" && arrangement === "hybrid");
+    criteria.push({ status: met ? "met" : arrangement === "unknown" ? "uncertain" : "excluded",
+      label: arrangement === "unknown" ? "Work arrangement to verify" : `${arrangement[0].toUpperCase()}${arrangement.slice(1)} listed` });
+  }
+  if (preferences.minimumPay) {
+    const amount = annualEurLowerBound(job.salary);
+    criteria.push({ status: amount === null ? "uncertain" : amount >= preferences.minimumPay ? "met" : "excluded",
+      label: amount === null ? "Comparable annual EUR pay to verify" : amount >= preferences.minimumPay
+        ? "Listed minimum meets pay target" : "Listed minimum below pay target" });
+  }
+  const status = criteria.some(item => item.status === "excluded") ? "excluded"
+    : criteria.some(item => item.status === "uncertain") ? "uncertain" : "eligible";
+  return { status, criteria };
 }
 
 function isUnknown(value) {
@@ -419,7 +484,7 @@ function renderDetails(job, company, source) {
 function initialize() {
   const publication = document.querySelector("#publication-time");
   if (!publication) return;
-  const filterNames = ["keywords", "paidOnly", "query", "company", "source", "workplace", "geography", "status", "salary", "rating", "minimumRating", "showClosed", "roleFit"];
+  const filterNames = ["includeUnverified", "keywords", "paidOnly", "query", "company", "source", "workplace", "geography", "status", "salary", "rating", "minimumRating", "showClosed", "roleFit"];
   const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "", geography: "", status: "", salary: "", rating: "", minimumRating: "", showClosed: false, roleFit: "" });
   const pageSize = 50;
   const views = {
@@ -560,6 +625,16 @@ function initialize() {
       }
     }
     renderSourceChecks(data.sources);
+    const coverage = document.querySelector("#coverage-rows");
+    if (coverage) {
+      coverage.replaceChildren();
+      for (const [source, counts] of coverageCounts(data)) {
+        const row = appendText(coverage, "tr", "");
+        const header = appendText(row, "th", source === "remote_rocketship" ? "Remote Rocketship" : source === "All sources" ? source : source.toUpperCase());
+        header.scope = "row";
+        counts.forEach(count => appendText(row, "td", count.toLocaleString()));
+      }
+    }
     if (data.sources.some((source) => source.ats === "remote_rocketship" && source.boardId === "test")) {
       const notice = document.querySelector("#testing-notice");
       if (notice) notice.hidden = false;
@@ -578,7 +653,9 @@ function initialize() {
     const status = document.querySelector(`#${name}-load-status`);
     if (!data || !current || !tbody || !status) return;
     const maps = mapsFor(data);
-    const collection = current.collection === "discovery" ? appState.discovery : data[current.collection];
+    const collection = current.collection === "discovery"
+      ? current.filters.includeUnverified ? appState.broader : appState.discovery
+      : data[current.collection];
     const filtered = filterJobs(data, current.filters, collection);
     const sorted = sortJobs(data, filtered, current.sortKey, current.direction);
     const rows = [];
@@ -602,6 +679,9 @@ function initialize() {
           if (column.key === "title") {
             const link = appendSafeLink(cell, job.jobUrl ?? job.applyUrl, value, "job-title-link");
             if (link) cell.replaceChildren(link);
+            if (name === "shortlist" && !appState.discoveryIds.has(job.id)) {
+              appendText(cell, "span", "AI scope unverified", "publication-time");
+            }
             if (name === "shortlist" && appState.scores !== null) {
               const score = appState.scores.get(job.id);
               appendText(cell, "span", score === undefined ? "Match score unavailable" : `Qualification match ${score}/100`, "match-score");
@@ -646,7 +726,7 @@ function initialize() {
       rows.push(empty);
     }
     tbody.replaceChildren(...rows);
-    const tableName = name === "collected" ? "collected postings" : "AI product roles";
+    const tableName = name === "collected" ? "collected postings" : current.filters.includeUnverified ? "product roles" : "AI product roles";
     const shown = Math.min(current.limit, sorted.length);
     const matches = sorted.length < collection.length ? ` (${collection.length.toLocaleString()} total)` : "";
     status.textContent = `Showing ${shown.toLocaleString()} of ${sorted.length.toLocaleString()} ${tableName}${matches} · sorted by ${TABLE_COLUMNS.find((column) => column.key === current.sortKey)?.label ?? current.sortKey} (${current.direction === "asc" ? "ascending" : "descending"})`;
@@ -663,7 +743,7 @@ function initialize() {
     });
   }
 
-  const appState = { data: null, discovery: [], scores: null };
+  const appState = { data: null, discovery: [], discoveryIds: new Set(), broader: [], scores: null };
   const scoreFile = document.querySelector("#private-match-file");
   const scoreStatus = document.querySelector("#private-match-status");
   if (scoreFile) scoreFile.disabled = true;
@@ -710,6 +790,8 @@ function initialize() {
       if (!validatePublicData(data)) throw new Error("public data failed schema validation");
       appState.data = data;
       appState.discovery = discoveryJobs(data);
+      appState.discoveryIds = new Set(appState.discovery.map(job => job.id));
+      appState.broader = discoveryJobs(data, { includeUnverified: true });
       if (scoreFile) scoreFile.disabled = false;
       populateFilters(data);
       renderTable("shortlist");

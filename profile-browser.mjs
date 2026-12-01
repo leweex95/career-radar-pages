@@ -4,7 +4,7 @@ const MAX_TEXT = 80_000;
 const MAX_FILE = 8_000_000;
 const OPEN_STATUSES = new Set(["active", "pending_absence"]);
 const ENTRY = "current";
-const RANK_VERSION = 2;
+const RANK_VERSION = 3;
 const PRODUCT_FAMILIES = new Set(["AI product management", "Product management"]);
 const DESIGN_TITLE = /\b(?:product design|design manager|ux design|user research)\b/i;
 let database;
@@ -184,14 +184,15 @@ function describeProfile(profile, { skills, roles, sections }) {
   return { markdown: lines.join("\n") + "\n", found, rolePatterns };
 }
 
-export function rank(data, profile, skills, found, rolePatterns) {
+export function rank(data, profile, skills, found, rolePatterns, { includeIneligible = false } = {}) {
   const companies = new Map(data.companies.map(company => [company.id, company.name]));
   const targets = profile.targets.toLowerCase().split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
   const roleWeight = targets.length ? 55 : 40;
   const open = data.collectedJobs.filter(job => OPEN_STATUSES.has(job.status));
   const eligible = open.filter(job => careerEligibility(job) !== "excluded");
-  const payOrder = new Map(sortJobs(data, eligible, "salary", "desc").map((job, index) => [job.id, index]));
-  const matches = eligible.map(job => {
+  const pool = includeIneligible ? open : eligible;
+  const payOrder = new Map(sortJobs(data, pool, "salary", "desc").map((job, index) => [job.id, index]));
+  const matches = pool.map(job => {
     const evidence = `${job.title}\n${job.descriptionText}`;
     const required = skills.filter(([, pattern]) => pattern.test(evidence)).map(([name]) => name);
     const matched = required.filter(name => found.has(name));
@@ -200,7 +201,8 @@ export function rank(data, profile, skills, found, rolePatterns) {
     const hasRole = roleMatches.length || targets.some(target => job.title.toLowerCase().includes(target));
     return {
       id: job.id, title: job.title, company: companies.get(job.companyId), url: job.jobUrl || job.applyUrl,
-      eligibility: careerEligibility(job), source: job.source, salary: job.salaryOriginal, matched: [...new Set([...matched, ...roleMatches])].sort(),
+      eligibility: careerEligibility(job), geographyDecision: job.geographyDecision, location: job.locationOriginal,
+      workplace: job.workplace, payOrder: payOrder.get(job.id), source: job.source, salary: job.salaryOriginal, matched: [...new Set([...matched, ...roleMatches])].sort(),
       gaps: required.filter(name => !found.has(name)).sort(),
       score: Math.round((100 - roleWeight) * matched.length / Math.max(3, required.length) + (hasRole ? roleWeight : 0)),
     };
@@ -247,7 +249,7 @@ async function refreshRanking(record, updated) {
     }
     const rules = await readRules();
     const { markdown, found, rolePatterns } = describeProfile(record.profile, rules);
-    const result = rank(data, record.profile, rules.skills, found, rolePatterns);
+    const result = rank(data, record.profile, rules.skills, found, rolePatterns, { includeIneligible: true });
     const next = { ...record, ...result, markdown, snapshot: data.generatedAt, version: RANK_VERSION };
     await store(next);
     return view(next, updated ? "Profile saved and all open postings ranked." : "Open postings ranked against your saved profile.");
