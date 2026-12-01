@@ -29,6 +29,12 @@ jobs:
         run: |
           mkdir -p _site/data
           cp index.html styles.css app.mjs _site/
+          if test -f profile.mjs; then
+            cp profile.mjs profile-browser.mjs profile-rules.json _site/
+            mkdir -p _site/vendor
+            cp vendor/pdf.mjs vendor/pdf.worker.mjs vendor/fflate.mjs \
+              vendor/pdfjs-LICENSE vendor/fflate-LICENSE _site/vendor/
+          fi
           cp data/jobs.json _site/data/jobs.json
           node --input-type=module <<'NODE'
           import { readFileSync, writeFileSync } from 'node:fs';
