@@ -65,7 +65,7 @@ thead { position: sticky; top: 0; z-index: 1; }
 th { padding: 0; border-bottom: 1px solid var(--line-bright); background: #141f30; color: #b7c6da; text-align: left; white-space: nowrap; }
 th:first-child { border-top-left-radius: .72rem; }
 th:last-child { border-top-right-radius: .72rem; }
-th button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: .45rem; padding: .78rem .72rem; border: 0; background: transparent; color: inherit; cursor: pointer; font-size: .72rem; font-weight: 760; letter-spacing: .04em; text-transform: uppercase; }
+th button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: .45rem; padding: .78rem .72rem; border: 0; background: transparent; color: inherit; cursor: pointer; font-size: .72rem; font-weight: 760; letter-spacing: .04em; text-transform: uppercase; white-space: normal; text-align: left; }
 th button:hover, th button:focus-visible { color: var(--accent); outline: none; }
 .sort-indicator { color: var(--faint); font-size: .84rem; }
 th[aria-sort="ascending"] .sort-indicator, th[aria-sort="descending"] .sort-indicator { color: var(--accent); }
