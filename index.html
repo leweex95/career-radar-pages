@@ -10,7 +10,7 @@
     <title>Career Radar — AI Product Jobs in Europe</title>
     <link rel="stylesheet" href="./styles.css">
     <script type="module" src="./app.mjs"></script>
-    <!-- private-profile-module -->
+    <script type="module" src="./profile.mjs"></script>
   </head>
   <body>
     <header class="site-header">
@@ -27,12 +27,60 @@
     <main class="shell main-content">
       <p class="load-status" id="testing-notice" hidden>Private test preview with sampled Remote Rocketship listings.</p>
       <div class="tab-bar" role="tablist" aria-label="Career Radar views">
-        <!-- private-profile-tab -->
+        <button id="profile-tab" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="profile-panel" data-tab-target="profile" tabindex="-1">Career profile</button>
+
         <button id="shortlist-tab" class="tab-button" type="button" role="tab" aria-selected="true" aria-controls="shortlist-panel" data-tab-target="shortlist">Find roles</button>
         <button id="collected-tab" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="collected-panel" data-tab-target="collected" tabindex="-1">All collected postings <span id="collected-count" class="tab-count">Loading…</span></button>
       </div>
 
-      <!-- private-profile-panel -->
+      <section id="profile-panel" class="tab-panel" role="tabpanel" aria-labelledby="profile-tab" data-tab-panel hidden>
+  <div class="profile-layout">
+    <section class="filters-panel profile-intake" aria-labelledby="profile-title">
+      <h2 id="profile-title">Career profile</h2>
+      <p id="profile-storage-note" class="profile-note">Your CV and LinkedIn details are processed and saved in this browser.</p>
+      <form id="profile-form">
+        <label id="profile-drop" class="profile-drop" for="profile-cv">
+          <strong>Drop your CV here or choose a file</strong>
+          <span>PDF, DOCX, TXT, or Markdown · up to 8 MB</span>
+          <input id="profile-cv" type="file" accept=".pdf,.docx,.txt,.md">
+        </label>
+        <p id="profile-filename" class="profile-note">No CV saved.</p>
+        <label class="filter-control" for="profile-linkedin">LinkedIn profile URL
+          <input id="profile-linkedin" type="text" inputmode="url" autocomplete="off" placeholder="linkedin.com/in/your-name">
+        </label>
+        <label class="filter-control" for="profile-linkedin-text">LinkedIn profile text
+          <textarea id="profile-linkedin-text" rows="5" maxlength="80000" placeholder="Paste your About, Experience, or Skills sections"></textarea>
+        </label>
+        <p class="profile-note">The LinkedIn link is saved as a reference. Paste profile text to include it in the analysis.</p>
+        <label class="filter-control" for="profile-targets">Target roles
+          <input id="profile-targets" type="text" maxlength="400" placeholder="Optional, e.g. AI Product Manager, Product Owner">
+        </label>
+        <label class="closed-check" for="profile-ai" hidden>
+          <input id="profile-ai" type="checkbox">
+          Send CV and LinkedIn text to TextGenHub ChatGPT for an additional analysis
+        </label>
+        <button id="profile-submit" type="submit" class="primary-link" disabled>Analyze and find matches</button>
+        <p id="profile-status" class="profile-note" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+    <section class="filters-panel profile-analysis" aria-labelledby="profile-analysis-title">
+      <div class="panel-heading">
+        <h2 id="profile-analysis-title">Qualifications analysis</h2>
+        <button id="profile-download" class="quiet-button" type="button" disabled>Download Markdown</button>
+      </div>
+      <div id="profile-report" class="profile-report">Your analysis will appear here after you submit your profile.</div>
+    </section>
+  </div>
+  <section class="results-section" aria-labelledby="profile-matches-title">
+    <div class="results-heading">
+      <h2 id="profile-matches-title">Best career matches</h2>
+      <p id="profile-match-count" class="publication-time"></p>
+    </div>
+    <ol id="profile-matches" class="profile-matches"></ol>
+    <button id="profile-show-more" class="quiet-button" type="button" hidden>Show more matches</button>
+  </section>
+</section>
+
       <section id="shortlist-panel" class="tab-panel" role="tabpanel" aria-labelledby="shortlist-tab" data-tab-panel>
         <section class="filters-panel" aria-labelledby="shortlist-filters-heading">
           <div class="panel-heading">

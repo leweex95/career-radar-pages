@@ -158,6 +158,7 @@ td { padding: .75rem .72rem; border-bottom: 1px solid #202d40; color: #d8e2f0; v
 }
 
 .profile-layout { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 1rem; }
+.profile-intake [hidden] { display: none; }
 .profile-intake form { display: grid; gap: .75rem; }
 .profile-note { margin: .25rem 0; color: var(--muted); font-size: .82rem; }
 .profile-drop { display: grid; gap: .4rem; border: 1px dashed var(--line-bright); border-radius: .6rem; padding: 1rem; cursor: pointer; }
