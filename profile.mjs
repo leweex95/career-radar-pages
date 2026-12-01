@@ -12,6 +12,7 @@ const targets = document.querySelector("#profile-targets");
 const ai = document.querySelector("#profile-ai");
 const report = document.querySelector("#profile-report");
 const download = document.querySelector("#profile-download");
+const qualifications = document.querySelector("#profile-export-qualifications");
 const matchCount = document.querySelector("#profile-match-count");
 const list = document.querySelector("#profile-matches");
 const more = document.querySelector("#profile-show-more");
@@ -20,6 +21,10 @@ const localBackend = document.querySelector('meta[name="career-profile-backend"]
 if (localBackend) {
   ai.closest("label").hidden = false;
   document.querySelector("#profile-storage-note").textContent = "Your CV and LinkedIn details are saved on this computer.";
+}
+if (!localBackend) {
+  qualifications.hidden = false;
+  document.querySelector("#profile-export-note").hidden = false;
 }
 const launchToken = localBackend && new URLSearchParams(location.hash.slice(1)).get("profile");
 if (launchToken) {
@@ -69,10 +74,22 @@ function renderMatches() {
     more.hidden = true;
     return;
   }
+  if (!state.snapshot) {
+    matchCount.textContent = "Ranking pending.";
+    more.hidden = true;
+    return;
+  }
   const snapshot = new Date(state.snapshot);
   const day = Number.isNaN(snapshot.valueOf()) ? "" : ` · listings from ${snapshot.toLocaleDateString()}`;
-  matchCount.textContent = `${state.matches.length.toLocaleString()} open postings ranked · local fit out of 100${day}`;
+  const count = state.openCount ?? state.matches.length;
+  const excluded = state.excluded ? ` · ${state.excluded.toLocaleString()} excluded by eligibility` : "";
+  matchCount.textContent = `${count.toLocaleString()} open postings checked${excluded} · local fit out of 100${day}`;
+  let group;
   for (const match of state.matches.slice(0, visible)) {
+    if (match.eligibility && group !== match.eligibility) {
+      group = match.eligibility;
+      append(list, "li", group === "eligible" ? "Europe-eligible matches" : "Eligibility to verify", "profile-note");
+    }
     const row = append(list, "li", "", "profile-match");
     const header = append(row, "div", "", "profile-match-head");
     const url = safeApplicationUrl(match.url);
@@ -99,8 +116,10 @@ function render(next) {
     linkedText.value = state.profile.linkedin_text;
     targets.value = state.profile.targets;
     filename.textContent = state.profile.filename ? `Saved CV: ${state.profile.filename}` : "No CV saved.";
-    renderMarkdown(state.markdown);
-    download.disabled = false;
+    if (state.markdown) renderMarkdown(state.markdown);
+    else report.textContent = "Your profile is saved. The analysis is pending.";
+    download.disabled = !state.markdown;
+    qualifications.disabled = false;
   }
   if (state.notice) status.textContent = state.notice;
   renderMatches();
@@ -177,14 +196,26 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
-download.addEventListener("click", () => {
-  const object = new Blob([state.markdown], { type: "text/markdown;charset=utf-8" });
-  const url = URL.createObjectURL(object);
+function downloadFile(value, name, mimeType) {
+  const blob = new Blob([value], { type: mimeType });
+  const url = URL.createObjectURL(blob);
   const action = document.createElement("a");
   action.href = url;
-  action.download = "career-qualifications-analysis.md";
+  action.download = name;
   action.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+download.addEventListener("click", () => downloadFile(
+  state.markdown, "career-qualifications-analysis.md", "text/markdown;charset=utf-8",
+));
+qualifications.addEventListener("click", async () => {
+  try {
+    const { exportBrowserQualifications } = await import("./profile-browser.mjs");
+    const result = await exportBrowserQualifications();
+    downloadFile(JSON.stringify(result, null, 2), "career-qualifications.json", "application/json");
+  } catch (error) {
+    status.textContent = error.message || "Qualifications could not be exported.";
+  }
 });
 more.addEventListener("click", () => {
   visible += 20;

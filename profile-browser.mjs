@@ -1,9 +1,12 @@
-import { validatePublicData } from "./app.mjs";
+import { careerEligibility, sortJobs, validatePublicData } from "./app.mjs";
 
 const MAX_TEXT = 80_000;
 const MAX_FILE = 8_000_000;
 const OPEN_STATUSES = new Set(["active", "pending_absence"]);
 const ENTRY = "current";
+const RANK_VERSION = 2;
+const PRODUCT_FAMILIES = new Set(["AI product management", "Product management"]);
+const DESIGN_TITLE = /\b(?:product design|design manager|ux design|user research)\b/i;
 let database;
 let rulePromise;
 
@@ -181,52 +184,85 @@ function describeProfile(profile, { skills, roles, sections }) {
   return { markdown: lines.join("\n") + "\n", found, rolePatterns };
 }
 
-function rank(data, profile, skills, found, rolePatterns) {
+export function rank(data, profile, skills, found, rolePatterns) {
   const companies = new Map(data.companies.map(company => [company.id, company.name]));
   const targets = profile.targets.toLowerCase().split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
   const roleWeight = targets.length ? 55 : 40;
-  return data.collectedJobs.filter(job => OPEN_STATUSES.has(job.status)).map(job => {
+  const open = data.collectedJobs.filter(job => OPEN_STATUSES.has(job.status));
+  const eligible = open.filter(job => careerEligibility(job) !== "excluded");
+  const payOrder = new Map(sortJobs(data, eligible, "salary", "desc").map((job, index) => [job.id, index]));
+  const matches = eligible.map(job => {
     const evidence = `${job.title}\n${job.descriptionText}`;
     const required = skills.filter(([, pattern]) => pattern.test(evidence)).map(([name]) => name);
     const matched = required.filter(name => found.has(name));
-    const roleMatches = rolePatterns.filter(([, pattern]) => pattern.test(job.title)).map(([name]) => name);
+    const roleMatches = rolePatterns.filter(([name, pattern]) => pattern.test(job.title)
+      && !(PRODUCT_FAMILIES.has(name) && DESIGN_TITLE.test(job.title))).map(([name]) => name);
     const hasRole = roleMatches.length || targets.some(target => job.title.toLowerCase().includes(target));
     return {
       id: job.id, title: job.title, company: companies.get(job.companyId), url: job.jobUrl || job.applyUrl,
-      source: job.source, salary: job.salaryOriginal, matched: [...new Set([...matched, ...roleMatches])].sort(),
+      eligibility: careerEligibility(job), source: job.source, salary: job.salaryOriginal, matched: [...new Set([...matched, ...roleMatches])].sort(),
       gaps: required.filter(name => !found.has(name)).sort(),
       score: Math.round((100 - roleWeight) * matched.length / Math.max(3, required.length) + (hasRole ? roleWeight : 0)),
     };
-  }).sort((a, b) => b.score - a.score || a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+  }).sort((a, b) => a.eligibility.localeCompare(b.eligibility) || b.score - a.score || payOrder.get(a.id) - payOrder.get(b.id));
+  return { matches, openCount: open.length, excluded: open.length - eligible.length };
 }
 
 function view(record, notice = "") {
   if (!record) return { profile: null, matches: [], notice };
   const { cv_text: _privateText, ...profile } = record.profile;
-  return { profile, markdown: record.markdown, matches: record.matches, snapshot: record.snapshot, notice };
+  return { profile, markdown: record.markdown, matches: record.matches, snapshot: record.snapshot, openCount: record.openCount, excluded: record.excluded, notice };
 }
 
-async function ranked(profile, data) {
-  const rules = await readRules();
-  const { markdown, found, rolePatterns } = describeProfile(profile, rules);
-  const matches = rank(data, profile, rules.skills, found, rolePatterns);
-  return { profile, markdown, matches, snapshot: data.generatedAt };
+async function fingerprint(profile) {
+  const values = [profile.cv_text, profile.linkedin_url, profile.linkedin_text, profile.targets];
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(values)));
+  return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function browserProfileFingerprint() {
+  const record = await storedProfile();
+  return record ? fingerprint(record.profile) : null;
+}
+
+export async function exportBrowserQualifications() {
+  const record = await storedProfile();
+  if (!record) throw new Error("Save a career profile first.");
+  const { found, rolePatterns } = describeProfile(record.profile, await readRules());
+  return {
+    schemaVersion: 1, profileFingerprint: await fingerprint(record.profile),
+    qualifications: { strengths: [...found].sort(), role_signals: rolePatterns.map(([name]) => name) },
+  };
+}
+
+async function refreshRanking(record, updated) {
+  try {
+    if (!record.markdown) {
+      record = { ...record, markdown: describeProfile(record.profile, await readRules()).markdown };
+      await store(record);
+    }
+    const data = await currentJobs();
+    if (record.snapshot === data.generatedAt && record.version === RANK_VERSION) {
+      return view(record, updated ? "Profile is unchanged. Existing rankings reused." : "");
+    }
+    const rules = await readRules();
+    const { markdown, found, rolePatterns } = describeProfile(record.profile, rules);
+    const result = rank(data, record.profile, rules.skills, found, rolePatterns);
+    const next = { ...record, ...result, markdown, snapshot: data.generatedAt, version: RANK_VERSION };
+    await store(next);
+    return view(next, updated ? "Profile saved and all open postings ranked." : "Open postings ranked against your saved profile.");
+  } catch {
+    const note = record.snapshot && record.version === RANK_VERSION
+      ? "Using your last saved ranking. The latest listings could not be loaded."
+      : "Profile saved. Ranking will resume when listings and analysis rules are available.";
+    return view(record.version === RANK_VERSION ? record : { ...record, matches: [], snapshot: null }, note);
+  }
 }
 
 export function readBrowserProfile() {
   return exclusive(async () => {
     const record = await storedProfile();
-    if (!record) return view(null);
-    let data;
-    try {
-      data = await currentJobs();
-    } catch {
-      return view(record, "Using the last saved ranking while job listings are unavailable.");
-    }
-    if (record.snapshot === data.generatedAt) return view(record);
-    const updated = await ranked(record.profile, data);
-    await store(updated);
-    return view(updated, "New listings loaded and all open postings ranked.");
+    return record ? refreshRanking(record, false) : view(null);
   });
 }
 
@@ -243,12 +279,18 @@ export function saveBrowserProfile(payload, file) {
     if (!profile.cv_text && !profile.linkedin_text) throw new Error("Add a CV or paste LinkedIn profile text before submitting.");
     if (profile.linkedin_text.length > MAX_TEXT || profile.targets.length > 400) throw new Error("The profile text is too long.");
     const changed = !previous || ["cv_text", "linkedin_url", "linkedin_text", "targets"].some(key => previous.profile[key] !== profile[key]);
-    const data = await currentJobs();
-    const listingsChanged = previous?.snapshot !== data.generatedAt;
-    const record = changed || listingsChanged ? await ranked(profile, data) : { ...previous, profile };
+    const record = changed
+      ? { profile, version: RANK_VERSION, markdown: "", matches: [], snapshot: null }
+      : { ...previous, profile };
     await store(record);
-    return view(record, changed ? "Profile saved and all open postings ranked."
-      : listingsChanged ? "New listings loaded and all open postings ranked."
-        : "Profile is unchanged. Existing rankings reused.");
+    if (changed) {
+      window.dispatchEvent(new Event("career-profile-changed"));
+      if (typeof BroadcastChannel !== "undefined") {
+        const channel = new BroadcastChannel("career-radar-profile");
+        channel.postMessage("changed");
+        channel.close();
+      }
+    }
+    return refreshRanking(record, changed);
   });
 }

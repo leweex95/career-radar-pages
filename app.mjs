@@ -143,12 +143,16 @@ function hasProductRoleWords(title) {
   return tokens.includes("product") && tokens.some((word) => ["manager", "managers", "owner", "owners"].includes(word));
 }
 
+export function careerEligibility(job) {
+  if (job.geographyDecision === "excluded" || ["onsite", "hybrid"].includes(job.workplace)) return "excluded";
+  return job.geographyDecision === "match" ? "eligible" : "uncertain";
+}
+
 export function discoveryJobs(data) {
   if (!validatePublicData(data)) return [];
   const screened = new Set(data.jobs.map((job) => job.id));
   return data.collectedJobs.filter((job) => {
-    if (job.geographyDecision === "excluded" || ["onsite", "hybrid"].includes(job.workplace)
-        || job.roleFit === "not_relevant") return false;
+    if (careerEligibility(job) === "excluded" || job.roleFit === "not_relevant") return false;
     return screened.has(job.id) || (
       (PRODUCT_TITLE.test(job.title) || hasProductRoleWords(job.title)) && !UNRELATED_TITLE.test(job.title)
       && (AI_TITLE.test(job.title) || AI_SCOPE.test(job.descriptionText))
@@ -162,9 +166,12 @@ export async function matchFingerprint(job) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function scoresForJobs(document, jobs) {
+export async function scoresForJobs(document, jobs, profileFingerprint = null) {
   if (document?.schemaVersion !== 1 || !Array.isArray(document.scores)) {
     throw new Error("Invalid private score file.");
+  }
+  if ((document.profileFingerprint ?? null) !== profileFingerprint) {
+    throw new Error("These scores belong to a different profile version. Export your current qualifications and rescore.");
   }
   const scores = new Map();
   for (const entry of document.scores) {
@@ -660,21 +667,36 @@ function initialize() {
   const scoreFile = document.querySelector("#private-match-file");
   const scoreStatus = document.querySelector("#private-match-status");
   if (scoreFile) scoreFile.disabled = true;
+  const clearPrivateScores = () => {
+    if (!scoreFile?.value && !appState.scores) return;
+    scoreFile.value = "";
+    appState.scores = null;
+    scoreStatus.textContent = "Profile changed. Import scores for your current qualifications.";
+    renderTable("shortlist");
+  };
+  window.addEventListener("career-profile-changed", clearPrivateScores);
+  if (typeof BroadcastChannel !== "undefined") {
+    const profileChannel = new BroadcastChannel("career-radar-profile");
+    profileChannel.addEventListener("message", clearPrivateScores);
+  }
   scoreFile?.addEventListener("change", async () => {
     const file = scoreFile.files?.[0];
     if (!file) return;
     try {
       if (file.size > 1_000_000) throw new Error("Score file is too large.");
-      const scores = await scoresForJobs(JSON.parse(await file.text()), appState.discovery);
+      const local = document.querySelector('meta[name="career-profile-backend"]')?.content === "local";
+      const fingerprint = local || !document.querySelector("#profile-tab") ? null
+        : await (await import("./profile-browser.mjs")).browserProfileFingerprint();
+      const scores = await scoresForJobs(JSON.parse(await file.text()), appState.discovery, fingerprint);
       if (scoreFile.files?.[0] !== file) return;
       appState.scores = scores;
       scoreStatus.textContent = scores.size
         ? `Loaded ${scores.size} scores for the current listings.`
         : "This file has no scores for the current listings.";
-    } catch {
+    } catch (error) {
       if (scoreFile.files?.[0] !== file) return;
       appState.scores = null;
-      scoreStatus.textContent = "Could not read the private score file.";
+      scoreStatus.textContent = error.message || "Could not read the private score file.";
     }
     renderTable("shortlist");
   });
