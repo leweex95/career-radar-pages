@@ -22,7 +22,8 @@ const localBackend = document.querySelector('meta[name="career-profile-backend"]
 if (localBackend) {
   ai.closest("label").hidden = false;
   document.querySelector("#profile-private-scoring").hidden = false;
-  document.querySelector("#profile-storage-note").textContent = "Your CV and LinkedIn details are saved on this computer.";
+  document.querySelector("#profile-storage-note").textContent =
+    "Your CV and LinkedIn details are stored in the private Career Radar runner state. After you save a LinkedIn URL, the scheduled private workflow refreshes it and reranks open postings.";
 }
 if (!localBackend) {
   qualifications.hidden = false;
@@ -154,10 +155,14 @@ function render(next) {
   visible = 20;
   if (state.profile) {
     link.value = state.profile.linkedin_url;
-    const hasLinkedinDetails = Boolean(state.profile.linkedin_text);
+    const hasLinkedinDetails = Boolean(state.profile.linkedin_text || state.profile.linkedin_api_text);
     linkedinNote.textContent = hasLinkedinDetails
-      ? "Saved LinkedIn details are included in your analysis."
-      : "The URL is saved as a reference.";
+      ? (state.linkedinSyncedAt
+        ? `LinkedIn profile synced ${new Date(state.linkedinSyncedAt).toLocaleString()}; details are included in your analysis.`
+        : "Saved LinkedIn details are included in your analysis.")
+      : (localBackend && state.profile.linkedin_url
+        ? "The URL is saved. The private workflow will fetch your profile after its access token is configured."
+        : "The URL is saved as a reference.");
     removeLinkedin.closest("label").hidden = !hasLinkedinDetails;
     targets.value = state.profile.targets;
     filename.textContent = state.profile.filename ? `Saved CV: ${state.profile.filename}` : "No CV saved.";
