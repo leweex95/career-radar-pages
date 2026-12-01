@@ -164,7 +164,6 @@ td { padding: .75rem .72rem; border-bottom: 1px solid #202d40; color: #d8e2f0; v
 .profile-drop { display: grid; gap: .4rem; border: 1px dashed var(--line-bright); border-radius: .6rem; padding: 1rem; cursor: pointer; }
 .profile-drop span { color: var(--muted); font-size: .8rem; }
 .profile-drop.is-dragging { border-color: var(--accent); background: var(--accent-soft); }
-.profile-intake details .filter-control { margin-top: .5rem; }
 .profile-intake button { justify-self: start; cursor: pointer; }
 .profile-intake button:disabled, .profile-analysis button:disabled { opacity: .6; cursor: default; }
 .profile-report { overflow-wrap: anywhere; max-height: 39rem; overflow: auto; padding-inline-end: .5rem; }
