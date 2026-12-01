@@ -29,6 +29,10 @@ jobs:
         run: |
           mkdir -p _site/data
           cp index.html styles.css app.mjs _site/
+          if test -f assets/career-radar-logo.png; then
+            mkdir -p _site/assets
+            cp assets/career-radar-logo.png _site/assets/
+          fi
           if test -f profile.mjs; then
             cp profile.mjs profile-browser.mjs profile-rules.json _site/
             mkdir -p _site/vendor
