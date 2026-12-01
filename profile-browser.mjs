@@ -227,6 +227,19 @@ export async function browserProfileFingerprint() {
   return record ? fingerprint(record.profile) : null;
 }
 
+export async function exportBrowserProfileRecord() {
+  const record = await storedProfile();
+  if (!record) throw new Error("Save a career profile first.");
+  return { profile: record.profile, analysis_markdown: record.markdown || "" };
+}
+
+export async function saveImportedProfile(profile, markdown = "") {
+  if (!profile || typeof profile.cv_text !== "string") throw new Error("The saved private profile is incomplete.");
+  const record = { profile, markdown, matches: [], snapshot: null, version: RANK_VERSION };
+  await store(record);
+  return refreshRanking(record, false);
+}
+
 export async function exportBrowserQualifications() {
   const record = await storedProfile();
   if (!record) throw new Error("Save a career profile first.");

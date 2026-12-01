@@ -370,6 +370,9 @@ function formatDate(value) {
 
 function sourceLabel(source, board) {
   if (source === "remote_rocketship") return ({ test: "Remote Rocketship · Test", manual: "Remote Rocketship · Manual" })[board] ?? "Remote Rocketship";
+  if (source === "nofluffjobs") return "No Fluff Jobs";
+  if (source === "wellfound") return "Wellfound";
+  if (source === "All sources") return source;
   return `${source.toUpperCase()} · ${board}`;
 }
 
@@ -612,7 +615,7 @@ function initialize() {
         for (const provider of providers) {
           const option = document.createElement("option");
           option.value = provider;
-          option.textContent = provider === "remote_rocketship" ? "Remote Rocketship" : provider.toUpperCase();
+          option.textContent = sourceLabel(provider, "");
           sourceFilter?.append(option);
         }
       }
@@ -630,7 +633,7 @@ function initialize() {
       coverage.replaceChildren();
       for (const [source, counts] of coverageCounts(data)) {
         const row = appendText(coverage, "tr", "");
-        const header = appendText(row, "th", source === "remote_rocketship" ? "Remote Rocketship" : source === "All sources" ? source : source.toUpperCase());
+        const header = appendText(row, "th", sourceLabel(source, ""));
         header.scope = "row";
         counts.forEach(count => appendText(row, "td", count.toLocaleString()));
       }

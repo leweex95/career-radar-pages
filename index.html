@@ -5,11 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Find AI product roles in Europe and sort by disclosed salary.">
     <meta name="referrer" content="no-referrer">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'self'; object-src 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self' data:; base-uri 'self'; object-src 'none'">
     <meta name="theme-color" content="#090e18">
     <title>Career Radar — AI Product Jobs in Europe</title>
     <link rel="icon" type="image/png" href="./assets/career-radar-logo.png">
     <link rel="stylesheet" href="./styles.css">
+    <script src="./supabase-config.js"></script>
     <script type="module" src="./app.mjs"></script>
     <script type="module" src="./profile.mjs"></script>
   </head>
@@ -41,7 +42,14 @@
   <div class="profile-layout">
     <section class="filters-panel profile-intake" aria-labelledby="profile-title">
       <h2 id="profile-title">Career profile</h2>
-      <p id="profile-storage-note" class="profile-note">Your CV and LinkedIn details are processed and saved in this browser.</p>
+      <p id="profile-storage-note" class="profile-note">Sign in once to keep your encrypted profile available across devices.</p>
+      <form id="profile-cloud-signin" class="profile-preferences">
+        <label class="filter-control" for="profile-email">Email for secure sign-in link
+          <input id="profile-email" type="email" autocomplete="email" required placeholder="you@example.com">
+        </label>
+        <button id="profile-signin" class="quiet-button" type="submit">Send sign-in link</button>
+        <p id="profile-cloud-status" class="profile-note" role="status" aria-live="polite"></p>
+      </form>
       <a id="profile-private-app-link" class="secondary-link" href="http://127.0.0.1:8765/#career-profile" hidden>Open the private Career Radar app on this computer</a>
       <form id="profile-form">
         <label id="profile-drop" class="profile-drop" for="profile-cv">
@@ -147,7 +155,7 @@
             <button type="button" class="quiet-button" data-keywords="ai product manager">AI Product Manager</button>
             <button type="button" class="quiet-button" data-keywords="ai product owner">AI Product Owner</button>
             <label class="closed-check" for="shortlist-include-unverified"><input id="shortlist-include-unverified" type="checkbox"> Include product roles with unverified AI scope</label>
-            <a class="source-search" href="https://www.remoterocketship.com/remote-jobs/?page=1&amp;sort=DateAdded&amp;locations=Europe&amp;hideGhostJobs=true&amp;minSalary=120000&amp;jobTitle=Product+Owner%2Cai" target="_blank" rel="noopener noreferrer">Search Remote Rocketship ↗</a>
+            <a class="source-search" href="https://www.remoterocketship.com/remote-jobs/?page=1&amp;sort=DateAdded&amp;locations=Europe&amp;hideGhostJobs=true&amp;jobTitle=ai" target="_blank" rel="noopener noreferrer">Search Remote Rocketship ↗</a>
           </div>
           <details class="advanced-filters">
             <summary>More filters</summary>
