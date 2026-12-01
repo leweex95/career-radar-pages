@@ -297,7 +297,7 @@ function formatDate(value) {
 }
 
 function sourceLabel(source, board) {
-  if (source === "remote_rocketship") return board === "test" ? "Remote Rocketship · Test" : "Remote Rocketship · Manual";
+  if (source === "remote_rocketship") return ({ test: "Remote Rocketship · Test", manual: "Remote Rocketship · Manual" })[board] ?? "Remote Rocketship";
   return `${source.toUpperCase()} · ${board}`;
 }
 
@@ -512,7 +512,8 @@ function initialize() {
       for (const source of data.sources) {
         const option = document.createElement("option");
         option.value = `${source.ats}:${source.boardId}`;
-        option.textContent = sourceLabel(source.ats, source.boardId);
+        option.textContent = source.ats === "remote_rocketship" && source.boardId === "daily" && name === "shortlist"
+          ? "Remote Rocketship · Daily collection" : sourceLabel(source.ats, source.boardId);
         sourceFilter?.append(option);
       }
     }
