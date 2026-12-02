@@ -40,42 +40,8 @@ jobs:
               vendor/pdfjs-LICENSE vendor/fflate-LICENSE _site/vendor/
           fi
           cp data/jobs.json _site/data/jobs.json
-          node --input-type=module <<'NODE'
-          import { readFileSync, writeFileSync } from 'node:fs';
-          const path = '_site/data/jobs.json';
-          const data = JSON.parse(readFileSync(path, 'utf8'));
-          const exactKeys = (value, expected) => value && typeof value === 'object' && !Array.isArray(value)
-            && JSON.stringify(Object.keys(value).sort()) === JSON.stringify([...expected].sort());
-          const topKeys = ['collectedJobs', 'companies', 'generatedAt', 'jobs', 'lastSuccessfulPublicationAt', 'schemaVersion', 'sources'];
-          const jobKeys = ['applyUrl', 'boardId', 'closureReason', 'companyId', 'descriptionText', 'geographyDecision', 'geographyEvidence', 'geographyReason', 'id', 'jobUrl', 'locationOriginal', 'roleFamily', 'roleFit', 'roleFitEvidence', 'roleFitReason', 'salaryOriginal', 'source', 'sourceIsRemote', 'sourceWorkplaceType', 'status', 'title', 'workplace', 'workplaceEvidence'];
-          if (!exactKeys(data, topKeys) || data.schemaVersion !== 3
-            || !Array.isArray(data.sources) || !Array.isArray(data.companies)
-            || !Array.isArray(data.jobs) || !Array.isArray(data.collectedJobs)) {
-            throw new Error('Public JSON candidate failed schema v3 validation.');
-          }
-          const companyIds = new Set(data.companies.map((company) => company?.id));
-          const ids = new Set();
-          for (const job of data.collectedJobs) {
-            if (!exactKeys(job, jobKeys) || typeof job.id !== 'string' || ids.has(job.id)
-              || !companyIds.has(job.companyId) || typeof job.title !== 'string'
-              || typeof job.descriptionText !== 'string' || !job.applyUrl?.startsWith('https://')
-              || (job.jobUrl !== null && !job.jobUrl?.startsWith('https://'))
-              || !['strong', 'adjacent', 'not_relevant', 'not_screened'].includes(job.roleFit)
-              || !['active', 'pending_absence', 'closed'].includes(job.status)
-              || !Array.isArray(job.roleFitEvidence)
-              || job.roleFitEvidence.some((quote) => typeof quote !== 'string' || !`${job.title}\n${job.descriptionText}`.toLocaleLowerCase().includes(quote.toLocaleLowerCase()))) {
-              throw new Error('Public JSON contains a malformed or ungrounded collected posting.');
-            }
-            ids.add(job.id);
-          }
-          for (const job of data.jobs) {
-            if (!ids.has(job.id) || !['strong', 'adjacent'].includes(job.roleFit)) {
-              throw new Error('Shortlist must be a subset of evidence-screened collected postings.');
-            }
-          }
-          data.lastSuccessfulPublicationAt = new Date().toISOString();
-          writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
-          NODE
+          node --test scripts/validate-public-data.test.mjs
+          node scripts/validate-public-data.mjs data/jobs.json _site/data/jobs.json
 
       - name: Upload Pages artifact
         id: pages-artifact
