@@ -40498,7 +40498,7 @@
     },
     {
       "glassdoorProfileUrl": "https://www.glassdoor.com/Overview/Working-at-SwissBorg-EI_IE2101863.11,20.htm",
-      "glassdoorRating": 4.0,
+      "glassdoorRating": 4,
       "id": "swissborg",
       "identityEvidence": "SwissBorg identifies itself as SwissBorg on its official careers page and organization metadata at swissborg.com.",
       "manualOverrideNote": null,
@@ -41297,7 +41297,7 @@
       "workplaceEvidence": "Remote; hybrid"
     }
   ],
-  "lastSuccessfulPublicationAt": "2026-12-01T22:19:12.459Z",
+  "lastSuccessfulPublicationAt": "2026-12-02T13:35:55.164Z",
   "schemaVersion": 3,
   "sources": [
     {
