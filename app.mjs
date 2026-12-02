@@ -44,7 +44,7 @@ export function validatePublicData(data) {
   );
   return Boolean(
     data && typeof data === "object" && !Array.isArray(data)
-    && data.schemaVersion === 3
+    && [3, 4].includes(data.schemaVersion)
     && Array.isArray(data.jobs)
     && Array.isArray(data.collectedJobs)
     && Array.isArray(data.companies)
@@ -101,7 +101,12 @@ export function filterJobs(data, filters = {}, collection = data?.jobs) {
     const rating = columnValue(job, maps, "rating");
     if (job.status === "closed" && !filters.showClosed && filters.status !== "closed") return false;
     if (filters.company && job.companyId !== filters.company) return false;
-    if (filters.source && job.source !== filters.source && `${job.source}:${job.boardId}` !== filters.source) return false;
+    if (filters.source) {
+      const provenance = Array.isArray(job.sourceProvenance) ? job.sourceProvenance : [];
+      const matchesSource = (source, boardId) => source === filters.source || `${source}:${boardId}` === filters.source;
+      if (!matchesSource(job.source, job.boardId)
+          && !provenance.some((item) => matchesSource(item.source, item.boardId))) return false;
+    }
     if (filters.workplace && job.workplace !== filters.workplace) return false;
     if (filters.geography && job.geographyDecision !== filters.geography) return false;
     if (filters.status && job.status !== filters.status) return false;
@@ -432,6 +437,8 @@ function renderDetails(job, company, source) {
   const grid = document.createElement("dl");
   grid.className = "detail-grid";
   addDetailField(grid, "Job ID", job.id);
+  addDetailField(grid, "External source ID", job.sourceJobId);
+  addDetailField(grid, "Employment / contract type", [job.employmentType, job.contractType].filter(Boolean).join(" · ") || null);
   addDetailField(grid, "Location as listed", job.locationOriginal);
   addDetailField(grid, "Source workplace label", job.sourceWorkplaceType);
   addDetailField(grid, "Source remote flag", job.sourceIsRemote === null ? null : String(job.sourceIsRemote));
@@ -441,9 +448,22 @@ function renderDetails(job, company, source) {
   addDetailField(grid, "Eligibility evidence", job.geographyEvidence);
   addDetailField(grid, "Geography decision basis", job.geographyReason);
   addDetailField(grid, "Salary as published", job.salaryOriginal);
+  const normalizedSalary = job.annualEurMin === null || job.annualEurMin === undefined
+    ? null
+    : `${new Intl.NumberFormat(undefined, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(job.annualEurMin)}${job.annualEurMax && job.annualEurMax !== job.annualEurMin ? ` – ${new Intl.NumberFormat(undefined, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(job.annualEurMax)}` : ""} / year`;
+  addDetailField(grid, "Normalized annual EUR gross (only when source says gross)", normalizedSalary);
+  addDetailField(grid, "Salary basis", job.salaryBasis ?? "unknown");
+  addDetailField(grid, "Salary disclosure", job.salaryDisclosureStatus?.replaceAll("_", " "));
+  addDetailField(grid, "First seen", job.firstSeenAt ? formatDate(job.firstSeenAt) : null);
+  addDetailField(grid, "Last seen", job.lastSeenAt ? formatDate(job.lastSeenAt) : null);
   addDetailField(grid, "Status", ({ active: "Active", pending_absence: "Pending review", closed: "Closed" })[job.status] ?? "Unknown");
   addDetailField(grid, "Closure reason", job.closureReason);
   addDetailField(grid, "Source", sourceLabel(job.source, job.boardId));
+  if (Array.isArray(job.sourceProvenance) && job.sourceProvenance.length > 1) {
+    addDetailField(grid, "Also found on", job.sourceProvenance
+      .filter((item) => item.source !== job.source || item.boardId !== job.boardId)
+      .map((item) => sourceLabel(item.source, item.boardId)).join(", "));
+  }
   addDetailField(grid, "Last complete source observation", source?.lastSuccessfulAt ? formatDate(source.lastSuccessfulAt) : null);
   addDetailField(grid, "Career Radar fit", ({ strong: "Strong match", adjacent: "Product-adjacent", not_relevant: "Not a match", not_screened: "Not screened" })[job.roleFit] ?? "Not screened");
   addDetailField(grid, "Role family", job.roleFamily?.replaceAll("_", " "));
