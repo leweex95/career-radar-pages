@@ -73,20 +73,23 @@ async function authorizedFetch(path, options = {}) {
   return response.status === 204 ? null : response.json();
 }
 export function profileSignedIn() { return Boolean(session()?.access_token); }
-export async function loadRemoteProfile() {
+export function candidateProfilesEnabled() {
+  return config()?.candidateProfilesEnabled === true;
+}
+export async function loadLegacyProfile() {
   const rows = await authorizedFetch("/rest/v1/career_profiles?select=profile,analysis_markdown,cv_object_path,profile_updated_at,linkedin_synced_at,linkedin_sync_status&limit=1");
   return rows?.[0] || null;
 }
-export async function loadRemoteProfileHistory() {
+export async function loadLegacyProfileHistory() {
   return authorizedFetch("/rest/v1/career_profile_versions?select=id,saved_at,profile,cv_object_path&order=saved_at.desc&limit=25");
 }
-export async function saveRemoteProfile(record, file, previousPath = null) {
+async function uploadPrivateCv(file, previousPath) {
   const { anonKey, url } = requireConfig();
   if (!session()?.access_token) throw new Error("Sign in before saving your career profile.");
   const userResponse = await authorizedFetch("/auth/v1/user");
-  const current = session();
   let objectPath = previousPath;
   if (file) {
+    const current = session();
     objectPath = `${userResponse.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
     const extensionType = ({ pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", txt: "text/plain", md: "text/markdown" })[file.name.split(".").pop().toLowerCase()];
     const upload = await fetch(`${url}/storage/v1/object/career-cvs/${objectPath}`, {
@@ -95,11 +98,45 @@ export async function saveRemoteProfile(record, file, previousPath = null) {
     });
     if (!upload.ok) throw new Error("The private CV upload failed. Check the Supabase storage bucket migration and try again.");
   }
-  const payload = [{ user_id: userResponse.id, profile: record.profile, cv_object_path: objectPath,
+  return { objectPath, userId: userResponse.id };
+}
+export async function saveLegacyProfile(record, file, previousPath = null) {
+  const { objectPath, userId } = await uploadPrivateCv(file, previousPath);
+  const payload = [{ user_id: userId, profile: record.profile, cv_object_path: objectPath,
     analysis_markdown: record.analysis_markdown, profile_updated_at: new Date().toISOString() }];
   await authorizedFetch("/rest/v1/career_profiles?on_conflict=user_id", {
     method: "POST", headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify(payload),
   });
+  return objectPath;
+}
+export async function loadRemoteCandidateProfiles() {
+  return authorizedFetch("/rest/v1/career_candidate_profiles?select=profile_id,profile_name,profile,analysis_markdown,cv_object_path,profile_updated_at,linkedin_synced_at,linkedin_sync_status,active_profile&order=profile_name.asc");
+}
+export async function loadRemoteProfile(profileId = null) {
+  const filter = profileId ? `profile_id=eq.${encodeURIComponent(profileId)}&` : "active_profile=eq.true&";
+  const rows = await authorizedFetch(`/rest/v1/career_candidate_profiles?${filter}select=profile_id,profile_name,profile,analysis_markdown,cv_object_path,profile_updated_at,linkedin_synced_at,linkedin_sync_status,active_profile&limit=1`);
+  return rows?.[0] || null;
+}
+export async function loadRemoteProfileHistory(profileId) {
+  return authorizedFetch(`/rest/v1/career_candidate_profile_versions?profile_id=eq.${encodeURIComponent(profileId)}&select=id,saved_at,profile,cv_object_path&order=saved_at.desc&limit=25`);
+}
+export async function activateRemoteProfile(profileId) {
+  return authorizedFetch("/rest/v1/rpc/activate_career_candidate_profile", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target_profile_id: profileId }),
+  });
+}
+export async function saveRemoteProfile(record, file, previousPath = null) {
+  const { objectPath, userId } = await uploadPrivateCv(file, previousPath);
+  const candidate = record.profile?.candidate_profile;
+  if (!candidate?.profile_id || !candidate.profile_name) throw new Error("Review the structured candidate profile before saving it.");
+  const payload = [{ user_id: userId, profile_id: candidate.profile_id, profile_name: candidate.profile_name,
+    profile: record.profile, cv_object_path: objectPath, analysis_markdown: record.analysis_markdown,
+    profile_updated_at: new Date().toISOString(), active_profile: false }];
+  await authorizedFetch("/rest/v1/career_candidate_profiles?on_conflict=user_id,profile_id", {
+    method: "POST", headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify(payload),
+  });
+  await activateRemoteProfile(candidate.profile_id);
   return objectPath;
 }

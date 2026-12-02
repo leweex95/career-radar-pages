@@ -1,9 +1,11 @@
 import { careerEligibility, sortJobs, validatePublicData } from "./app.mjs";
+import { extractCandidateProfile, renderCandidateReport, validateCandidateProfile } from "./candidate-intelligence.mjs";
 
 const MAX_TEXT = 80_000;
 const MAX_FILE = 8_000_000;
 const OPEN_STATUSES = new Set(["active", "pending_absence"]);
 const ENTRY = "current";
+const ACTIVE_KEY = "__active_candidate_profile__";
 const RANK_VERSION = 3;
 const PRODUCT_FAMILIES = new Set(["AI product management", "Product management"]);
 const DESIGN_TITLE = /\b(?:product design|design manager|ux design|user research)\b/i;
@@ -21,23 +23,107 @@ function openStorage() {
   return database;
 }
 
-async function storedProfile() {
-  const db = await openStorage();
+function getValue(transaction, key) {
   return new Promise((resolve, reject) => {
-    const request = db.transaction("profiles").objectStore("profiles").get(ENTRY);
+    const request = transaction.objectStore("profiles").get(key);
     request.onsuccess = () => resolve(request.result ?? null);
     request.onerror = () => reject(new Error("Your saved career profile could not be opened."));
   });
 }
 
-async function store(record) {
+async function activeProfileKey() {
   const db = await openStorage();
+  const readonly = db.transaction("profiles");
+  const [current, legacy] = await Promise.all([getValue(readonly, ACTIVE_KEY), getValue(readonly, ENTRY)]);
+  if (typeof current === "string" && current) return current;
+  if (!legacy) return null;
+  const profile = legacy.profile || {};
+  const candidate = profile.candidate_profile || extractCandidateProfile({
+    cvText: profile.cv_text || "", linkedinText: [profile.linkedin_text, profile.linkedin_api_text].filter(Boolean).join("\n"),
+    manualText: profile.manual_text || "",
+    targets: profile.targets || "", filename: profile.filename || "CV",
+  });
+  const id = candidate.profile_id;
+  const write = db.transaction("profiles", "readwrite");
+  const objects = write.objectStore("profiles");
+  objects.put({ ...legacy, profile: { ...profile, candidate_profile: candidate } }, id);
+  objects.put(id, ACTIVE_KEY);
+  objects.delete(ENTRY);
+  await new Promise((resolve, reject) => {
+    write.oncomplete = resolve;
+    write.onabort = () => reject(new Error("The browser could not migrate your saved profile."));
+  });
+  return id;
+}
+
+async function storedProfile() {
+  const db = await openStorage();
+  const key = await activeProfileKey();
+  if (!key) return null;
+  return getValue(db.transaction("profiles"), key);
+}
+
+async function store(record, key = null) {
+  const db = await openStorage();
+  key ||= await activeProfileKey() || record.profile?.candidate_profile?.profile_id || ENTRY;
   return new Promise((resolve, reject) => {
     const transaction = db.transaction("profiles", "readwrite");
-    transaction.objectStore("profiles").put(record, ENTRY);
+    const objects = transaction.objectStore("profiles");
+    objects.put(record, key);
+    if (key !== ENTRY) objects.put(key, ACTIVE_KEY);
     transaction.oncomplete = () => resolve();
     transaction.onabort = () => reject(new Error("The browser could not save your profile. Check your site storage settings."));
   });
+}
+
+export async function listBrowserProfiles() {
+  const db = await openStorage();
+  const active = await activeProfileKey();
+  const transaction = db.transaction("profiles");
+  const objects = transaction.objectStore("profiles");
+  const rows = await Promise.all(["getAllKeys", "getAll"].map(method => new Promise((resolve, reject) => {
+    const request = objects[method]();
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(new Error("Saved candidate profiles could not be listed."));
+  })));
+  const [keys, records] = rows;
+  return keys.flatMap((key, index) => {
+    const record = records[index];
+    const candidate = record?.profile?.candidate_profile;
+    if (key === ACTIVE_KEY || key === ENTRY || !candidate) return [];
+    return [{ id: key, name: candidate.profile_name || "Candidate profile", profileVersion: candidate.profile_version || 1, active: key === active }];
+  }).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
+}
+
+export async function createBrowserProfile() {
+  const id = crypto.randomUUID();
+  const db = await openStorage();
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction("profiles", "readwrite");
+    transaction.objectStore("profiles").put(id, ACTIVE_KEY);
+    transaction.oncomplete = resolve;
+    transaction.onabort = () => reject(new Error("A new candidate profile could not be started."));
+  });
+  return id;
+}
+
+export async function setActiveBrowserProfile(id) {
+  if (typeof id !== "string" || !id) throw new Error("Select a valid candidate profile.");
+  const db = await openStorage();
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction("profiles", "readwrite");
+    transaction.objectStore("profiles").put(id, ACTIVE_KEY);
+    transaction.oncomplete = resolve;
+    transaction.onabort = () => reject(new Error("The selected profile could not be activated."));
+  });
+}
+
+export async function activateBrowserProfile(id) {
+  const db = await openStorage();
+  const value = await getValue(db.transaction("profiles"), id);
+  if (!value) throw new Error("That saved candidate profile is unavailable in this browser.");
+  await setActiveBrowserProfile(id);
+  return readBrowserProfile();
 }
 
 function exclusive(action) {
@@ -131,60 +217,25 @@ function readRules() {
   return rulePromise;
 }
 
-function describeProfile(profile, { skills, roles, sections }) {
-  const evidence = `${profile.cv_text}\n${profile.linkedin_text}`;
+function describeProfile(profile, { skills, roles }) {
+  const structured = validateCandidateProfile(profile.candidate_profile);
+  const evidence = structured.technical_skills.flatMap(item => item.evidence.map(proof => proof.quote)).join("\n");
   const found = new Set(skills.filter(([, pattern]) => pattern.test(evidence)).map(([name]) => name));
-  const history = roles.filter(([, pattern]) => pattern.test(evidence));
-  const targets = roles.filter(([, pattern]) => pattern.test(profile.targets));
-  const rolePatterns = targets.length ? targets : history;
-  const escape = value => String(value).replace(/[&<>]/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[character]);
-  const lines = [
-    "# Career qualifications analysis", "", "## Career direction", "",
-    profile.targets ? `- Target roles: ${escape(profile.targets)}`
-      : `- Role families suggested by your experience: ${rolePatterns.map(([name]) => name).join(", ") || "No clear role family detected."}`,
-    "", "## Professional strengths detected", "",
-    ...Array.from(found).sort().map(name => `- **${name}**`),
-  ];
-  if (!found.size) lines.push("- No recognized skill patterns found. Your original evidence is shown below.");
-  lines.push("", "## Documented outcomes", "");
-  const outcomes = evidence.split("\n").filter(line =>
-    /\b(?:led|built|launched|reduced|increased|delivered|improved|scaled|managed)\b/i.test(line)
-    && /\d+\s*(?:%|x\b|users\b|customers\b|people\b|teams\b|months\b)/i.test(line));
-  lines.push(...(outcomes.length ? [...new Set(outcomes)].map(line => `- ${escape(line.trim())}`)
-    : ["- No quantified outcome lines were detected in the supplied text."]));
-
-  function evidenceSections(text) {
-    let heading = "Profile and other evidence";
-    const groups = new Map();
-    for (const raw of text.split("\n")) {
-      const line = raw.trim();
-      if (!line) continue;
-      const label = line.replace(/^[#: ]+|[#: ]+$/g, "").toLowerCase();
-      if (Object.hasOwn(sections, label)) {
-        heading = sections[label];
-      } else {
-        if (!groups.has(heading)) groups.set(heading, []);
-        groups.get(heading).push(`- ${escape(line.replace(/^[•\- ]+/, ""))}`);
-      }
-    }
-    for (const [section, items] of groups) lines.push(`### ${section}`, ...items, "");
-  }
-
-  lines.push("", "## CV evidence", "");
-  evidenceSections(profile.cv_text);
-  lines.push("## LinkedIn evidence", "");
-  if (profile.linkedin_url) lines.push(`- Profile reference: ${profile.linkedin_url}`, "");
-  if (profile.linkedin_text) evidenceSections(profile.linkedin_text);
-  else lines.push(profile.linkedin_url ? "- The saved link is a reference. No LinkedIn profile text was provided."
-    : "- No LinkedIn information was supplied.", "");
-  lines.push("## Matching and evidence gaps", "",
-    "- Rankings use detected skills and role alignment. Review the matched signals and missing listing keywords for each role.",
-    "- Skill mentions do not establish years of experience, seniority, proficiency, or work authorization.",
-    "- Listings with limited source text can have incomplete matches. Check the original requirements.");
-  return { markdown: lines.join("\n") + "\n", found, rolePatterns };
+  const duties = structured.experience.flatMap(role => role.responsibilities).map(item => item.statement).join("\n");
+  const rolePatterns = roles.filter(([, pattern]) => pattern.test(duties));
+  const targetPatterns = roles.filter(([, pattern]) => pattern.test(profile.targets));
+  const markdown = renderCandidateReport(structured) + "\n## Matching and evidence gaps\n\n"
+    + "- Qualifications come from supported claims; preferences and employment constraints are separate.\n"
+    + "- Confirm unknowns, dates, and inferred competencies before relying on them for a match.\n"
+    + "- Listings with limited source text can have incomplete matches. Check the original requirements.\n";
+  return { markdown, found, rolePatterns, targetPatterns };
 }
 
-export function rank(data, profile, skills, found, rolePatterns, { includeIneligible = false } = {}) {
+export function rank(data, profile, skills, found, rolePatterns, targetPatterns = [], { includeIneligible = false } = {}) {
+  if (!Array.isArray(targetPatterns)) {
+    includeIneligible = targetPatterns?.includeIneligible ?? includeIneligible;
+    targetPatterns = [];
+  }
   const companies = new Map(data.companies.map(company => [company.id, company.name]));
   const targets = profile.targets.toLowerCase().split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
   const roleWeight = targets.length ? 55 : 40;
@@ -198,7 +249,9 @@ export function rank(data, profile, skills, found, rolePatterns, { includeInelig
     const matched = required.filter(name => found.has(name));
     const roleMatches = rolePatterns.filter(([name, pattern]) => pattern.test(job.title)
       && !(PRODUCT_FAMILIES.has(name) && DESIGN_TITLE.test(job.title))).map(([name]) => name);
-    const hasRole = roleMatches.length || targets.some(target => job.title.toLowerCase().includes(target));
+    const preferenceMatches = targetPatterns.filter(([, pattern]) => pattern.test(job.title)
+      && !DESIGN_TITLE.test(job.title)).map(([name]) => name);
+    const hasRole = roleMatches.length || preferenceMatches.length || targets.some(target => job.title.toLowerCase().includes(target));
     return {
       id: job.id, title: job.title, company: companies.get(job.companyId), url: job.jobUrl || job.applyUrl,
       eligibility: careerEligibility(job), geographyDecision: job.geographyDecision, location: job.locationOriginal,
@@ -217,8 +270,9 @@ function view(record, notice = "") {
 }
 
 async function fingerprint(profile) {
-  const values = [profile.cv_text, profile.linkedin_url, profile.linkedin_text, profile.targets];
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(values)));
+  const { found, rolePatterns } = describeProfile(profile, await readRules());
+  const qualifications = { strengths: [...found].sort(), role_signals: rolePatterns.map(([name]) => name).sort() };
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(qualifications)));
   return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
@@ -235,7 +289,12 @@ export async function exportBrowserProfileRecord() {
 
 export async function saveImportedProfile(profile, markdown = "") {
   if (!profile || typeof profile.cv_text !== "string") throw new Error("The saved private profile is incomplete.");
-  const record = { profile, markdown, matches: [], snapshot: null, version: RANK_VERSION };
+  const candidateProfile = profile.candidate_profile || extractCandidateProfile({
+    cvText: profile.cv_text, linkedinText: [profile.linkedin_text, profile.linkedin_api_text].filter(Boolean).join("\n"),
+    manualText: profile.manual_text || "", targets: profile.targets || "", filename: profile.filename || "CV",
+  });
+  validateCandidateProfile(candidateProfile);
+  const record = { profile: { ...profile, candidate_profile: candidateProfile }, markdown, matches: [], snapshot: null, version: RANK_VERSION };
   await store(record);
   return refreshRanking(record, false);
 }
@@ -244,14 +303,47 @@ export async function exportBrowserQualifications() {
   const record = await storedProfile();
   if (!record) throw new Error("Save a career profile first.");
   const { found, rolePatterns } = describeProfile(record.profile, await readRules());
+  const qualificationValues = { strengths: [...found].sort(), role_signals: rolePatterns.map(([name]) => name).sort() };
+  const profileFingerprint = await fingerprint(record.profile);
   return {
-    schemaVersion: 1, profileFingerprint: await fingerprint(record.profile),
-    qualifications: { strengths: [...found].sort(), role_signals: rolePatterns.map(([name]) => name) },
+    schemaVersion: 1, profileFingerprint, qualifications: qualificationValues,
   };
+}
+
+export async function previewBrowserProfile(payload, file) {
+  const previous = await storedProfile();
+  const profileId = await activeProfileKey();
+  const profile = {
+    cv_text: file ? await extract(file) : previous?.profile.cv_text ?? "",
+    filename: file ? file.name : previous?.profile.filename ?? "",
+    linkedin_url: linkedinUrl(payload.linkedin_url),
+    linkedin_text: (payload.linkedin_text ?? previous?.profile.linkedin_text ?? "").trim().replace(/\r\n/g, "\n"),
+    manual_text: (payload.manual_text ?? previous?.profile.manual_text ?? "").trim().replace(/\r\n/g, "\n"),
+    targets: payload.targets.trim(),
+  };
+  if (!profile.cv_text && !profile.linkedin_text && !profile.manual_text) throw new Error("Add a CV or additional career text before submitting.");
+  if (profile.linkedin_text.length > MAX_TEXT || profile.manual_text.length > MAX_TEXT || profile.targets.length > 400) throw new Error("The profile text is too long.");
+  const candidateProfile = extractCandidateProfile({
+    cvText: profile.cv_text,
+    linkedinText: [profile.linkedin_text, previous?.profile.linkedin_api_text || ""].filter(Boolean).join("\n"),
+    manualText: profile.manual_text,
+    targets: profile.targets, filename: profile.filename, existing: previous?.profile.candidate_profile,
+    profileId,
+  });
+  return { profile, candidate_profile: candidateProfile };
 }
 
 async function refreshRanking(record, updated) {
   try {
+    if (!record.profile.candidate_profile) {
+      record = { ...record, profile: { ...record.profile, candidate_profile: extractCandidateProfile({
+        cvText: record.profile.cv_text || "",
+        linkedinText: [record.profile.linkedin_text, record.profile.linkedin_api_text].filter(Boolean).join("\n"),
+        manualText: record.profile.manual_text || "",
+        targets: record.profile.targets || "", filename: record.profile.filename || "CV",
+      }) } };
+      await store(record);
+    }
     if (!record.markdown) {
       record = { ...record, markdown: describeProfile(record.profile, await readRules()).markdown };
       await store(record);
@@ -261,8 +353,8 @@ async function refreshRanking(record, updated) {
       return view(record, updated ? "Profile is unchanged. Existing rankings reused." : "");
     }
     const rules = await readRules();
-    const { markdown, found, rolePatterns } = describeProfile(record.profile, rules);
-    const result = rank(data, record.profile, rules.skills, found, rolePatterns, { includeIneligible: true });
+    const { markdown, found, rolePatterns, targetPatterns } = describeProfile(record.profile, rules);
+    const result = rank(data, record.profile, rules.skills, found, rolePatterns, targetPatterns, { includeIneligible: true });
     const next = { ...record, ...result, markdown, snapshot: data.generatedAt, version: RANK_VERSION };
     await store(next);
     return view(next, updated ? "Profile saved and all open postings ranked." : "Open postings ranked against your saved profile.");
@@ -284,16 +376,40 @@ export function readBrowserProfile() {
 export function saveBrowserProfile(payload, file) {
   return exclusive(async () => {
     const previous = await storedProfile();
+    const profileId = await activeProfileKey();
     const profile = {
       cv_text: file ? await extract(file) : previous?.profile.cv_text ?? "",
       filename: file ? file.name : previous?.profile.filename ?? "",
       linkedin_url: linkedinUrl(payload.linkedin_url),
       linkedin_text: (payload.linkedin_text ?? previous?.profile.linkedin_text ?? "").trim().replace(/\r\n/g, "\n"),
+      manual_text: (payload.manual_text ?? previous?.profile.manual_text ?? "").trim().replace(/\r\n/g, "\n"),
       targets: payload.targets.trim(),
     };
-    if (!profile.cv_text && !profile.linkedin_text) throw new Error("Add a CV before submitting.");
-    if (profile.linkedin_text.length > MAX_TEXT || profile.targets.length > 400) throw new Error("The profile text is too long.");
-    const changed = !previous || ["cv_text", "linkedin_url", "linkedin_text", "targets"].some(key => previous.profile[key] !== profile[key]);
+    if (!profile.cv_text && !profile.linkedin_text && !profile.manual_text) throw new Error("Add a CV or additional career text before submitting.");
+    if (profile.linkedin_text.length > MAX_TEXT || profile.manual_text.length > MAX_TEXT || profile.targets.length > 400) throw new Error("The profile text is too long.");
+    const candidateProfile = payload.candidate_profile
+      ? validateCandidateProfile(payload.candidate_profile, previous?.profile.candidate_profile?.profile_id || null)
+      : extractCandidateProfile({
+        cvText: profile.cv_text, linkedinText: [profile.linkedin_text, previous?.profile.linkedin_api_text || ""].filter(Boolean).join("\n"),
+        manualText: profile.manual_text,
+        targets: profile.targets, filename: profile.filename, existing: previous?.profile.candidate_profile,
+        profileId,
+      });
+    if (previous?.profile.candidate_profile) {
+      const oldValue = structuredClone(previous.profile.candidate_profile);
+      const nextValue = structuredClone(candidateProfile);
+      for (const value of [oldValue, nextValue]) { delete value.profile_version; delete value.updated_at; }
+      if (JSON.stringify(oldValue) === JSON.stringify(nextValue)) {
+        Object.assign(candidateProfile, previous.profile.candidate_profile);
+      } else {
+        candidateProfile.profile_version = previous.profile.candidate_profile.profile_version + 1;
+        candidateProfile.created_at = previous.profile.candidate_profile.created_at;
+        candidateProfile.updated_at = new Date().toISOString();
+      }
+    }
+    profile.candidate_profile = candidateProfile;
+    const changed = !previous || ["cv_text", "linkedin_url", "linkedin_text", "manual_text", "targets", "candidate_profile"]
+      .some(key => JSON.stringify(previous.profile[key]) !== JSON.stringify(profile[key]));
     const record = changed
       ? { profile, version: RANK_VERSION, markdown: "", matches: [], snapshot: null }
       : { ...previous, profile };

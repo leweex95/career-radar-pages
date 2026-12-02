@@ -43,6 +43,12 @@
     <section class="filters-panel profile-intake" aria-labelledby="profile-title">
       <h2 id="profile-title">Career profile</h2>
       <p id="profile-storage-note" class="profile-note">Sign in once to keep your encrypted profile available across devices.</p>
+      <div class="profile-preferences" id="candidate-profile-selector" hidden>
+        <label class="filter-control" for="candidate-profile-select">Active candidate profile
+          <select id="candidate-profile-select"></select>
+        </label>
+        <button id="candidate-profile-create" class="quiet-button" type="button">Create another profile</button>
+      </div>
       <form id="profile-cloud-signin" class="profile-preferences">
         <label class="filter-control" for="profile-email">Email for secure sign-in link
           <input id="profile-email" type="email" autocomplete="email" required placeholder="you@example.com">
@@ -61,6 +67,10 @@
         <label class="filter-control" for="profile-linkedin">LinkedIn profile URL (optional)
           <input id="profile-linkedin" type="text" inputmode="url" autocomplete="off" placeholder="linkedin.com/in/your-name" aria-describedby="profile-linkedin-note">
         </label>
+        <label class="filter-control" for="profile-manual-text">Additional career text (optional)
+          <textarea id="profile-manual-text" rows="6" maxlength="80000" placeholder="Paste CV text or verified professional details you want included"></textarea>
+        </label>
+        <p class="profile-note">This text is stored with your private profile and labeled as manual evidence.</p>
         <p id="profile-linkedin-note" class="profile-note">The URL is saved as a reference.</p>
       <p id="linkedin-sync-state" class="profile-note" role="status" aria-live="polite" hidden></p>
         <label class="closed-check" for="profile-remove-linkedin" hidden>
@@ -73,8 +83,15 @@
           <input id="profile-ai" type="checkbox">
           Send CV and LinkedIn text to TextGenHub ChatGPT for an additional analysis
         </label>
-        <button id="profile-submit" type="submit" class="primary-link" disabled>Analyze and find matches</button>
+        <button id="profile-submit" type="submit" class="primary-link" disabled>Review qualifications</button>
         <p id="profile-status" class="profile-note" role="status" aria-live="polite"></p>
+        <details id="candidate-qualifications-review" class="profile-preferences" hidden>
+          <summary>Review and correct extracted qualifications</summary>
+          <p class="profile-note">Evidence-backed qualifications below are used for matching after you save. Edit the JSON to correct unsupported claims, employment dates, or skills. Preferences and employment constraints remain separate.</p>
+          <label class="filter-control" for="candidate-qualifications-json">Structured candidate profile (versioned JSON)
+            <textarea id="candidate-qualifications-json" rows="16" spellcheck="false" autocomplete="off"></textarea>
+          </label>
+        </details>
       </form>
       <button id="profile-export-qualifications" class="quiet-button" type="button" hidden disabled>Export qualifications for private scoring</button>
       <section id="profile-history-panel" class="profile-private-scoring" hidden>
