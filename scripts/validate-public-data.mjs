@@ -1,0 +1,118 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const TOP_KEYS = ["collectedJobs", "companies", "generatedAt", "jobs", "lastSuccessfulPublicationAt", "schemaVersion", "sources"];
+const V3_JOB_KEYS = ["applyUrl", "boardId", "closureReason", "companyId", "descriptionText", "geographyDecision", "geographyEvidence", "geographyReason", "id", "jobUrl", "locationOriginal", "roleFamily", "roleFit", "roleFitEvidence", "roleFitReason", "salaryOriginal", "source", "sourceIsRemote", "sourceWorkplaceType", "status", "title", "workplace", "workplaceEvidence"];
+const V4_EXTRA_KEYS = ["sourceJobId", "canonicalUrl", "employmentType", "contractType", "salaryMin", "salaryMax", "salaryCurrency", "salaryPeriod", "salaryBasis", "annualEurMin", "annualEurMax", "salaryDisclosureStatus", "firstSeenAt", "lastSeenAt", "publishedAt", "contentHash", "postingSchemaVersion", "sourceProvenance"];
+const PUBLIC_SOURCES = new Set(["greenhouse", "lever", "ashby", "remote_rocketship", "nofluffjobs", "wellfound"]);
+const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const exactKeys = (value, expected) => isRecord(value)
+  && JSON.stringify(Object.keys(value).sort()) === JSON.stringify([...expected].sort());
+const nonempty = (value) => typeof value === "string" && Boolean(value.trim());
+const safeHttps = (value) => {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && Boolean(url.hostname) && !url.username && !url.password;
+  } catch { return false; }
+};
+const validTimestamp = (value, optional = false) => optional && value === null
+  || typeof value === "string" && Number.isFinite(Date.parse(value)) && /(?:Z|[+-]\d\d:\d\d)$/i.test(value);
+const optionalText = (value) => value === null || typeof value === "string";
+const validJobKeys = (version) => version === 4 ? [...V3_JOB_KEYS, ...V4_EXTRA_KEYS] : V3_JOB_KEYS;
+
+function validateJob(job, version, companyIds, seenIds) {
+  if (!exactKeys(job, validJobKeys(version)) || !nonempty(job.id) || seenIds.has(job.id)
+    || !nonempty(job.companyId) || !companyIds.has(job.companyId)
+    || !PUBLIC_SOURCES.has(job.source) || !nonempty(job.boardId) || !nonempty(job.title)
+    || typeof job.descriptionText !== "string" || (version === 3 && !job.descriptionText.trim())
+    || !safeHttps(job.applyUrl) || (job.jobUrl !== null && !safeHttps(job.jobUrl))
+    || !["remote", "hybrid", "onsite", "unknown"].includes(job.workplace)
+    || !["match", "excluded", "uncertain"].includes(job.geographyDecision)
+    || !["active", "pending_absence", "closed"].includes(job.status)
+    || !["strong", "adjacent", "not_relevant", "not_screened"].includes(job.roleFit)
+    || !["ai_product_management", "product_leadership", "product_adjacent", "other"].includes(job.roleFamily)
+    || !Array.isArray(job.roleFitEvidence)
+    || job.roleFitEvidence.some((quote) => typeof quote !== "string" || !quote.trim() || quote.length > 300
+      || !`${job.title}\n${job.descriptionText}`.toLocaleLowerCase().includes(quote.toLocaleLowerCase()))
+    || (["strong", "adjacent"].includes(job.roleFit) && !job.roleFitEvidence.length)) {
+    throw new Error("Public posting is malformed or has ungrounded fit evidence.");
+  }
+  for (const field of ["salaryOriginal", "locationOriginal", "geographyEvidence", "geographyReason", "workplaceEvidence", "closureReason", "sourceWorkplaceType", "roleFitReason"]) {
+    if (!optionalText(job[field])) throw new Error(`Public posting field ${field} must be text or null.`);
+  }
+  if (job.sourceIsRemote !== null && typeof job.sourceIsRemote !== "boolean") throw new Error("sourceIsRemote must be boolean or null.");
+
+  if (version === 4) {
+    if (!nonempty(job.sourceJobId) || !safeHttps(job.canonicalUrl)
+      || !["gross", "net", "unknown"].includes(job.salaryBasis)
+      || !["not_disclosed", "disclosed_unparsed", "disclosed"].includes(job.salaryDisclosureStatus)
+      || !/^[a-f0-9]{64}$/.test(job.contentHash)
+      || !Number.isInteger(job.postingSchemaVersion) || job.postingSchemaVersion < 1
+      || !Array.isArray(job.sourceProvenance) || !job.sourceProvenance.length) {
+      throw new Error("Public posting has invalid schema v4 source or compensation metadata.");
+    }
+    for (const field of ["employmentType", "contractType", "salaryCurrency", "salaryPeriod"]) {
+      if (!optionalText(job[field])) throw new Error(`Public posting field ${field} must be text or null.`);
+    }
+    for (const field of ["salaryMin", "salaryMax", "annualEurMin", "annualEurMax"]) {
+      if (job[field] !== null && (typeof job[field] !== "number" || !Number.isFinite(job[field]) || job[field] < 0)) {
+        throw new Error(`Public posting field ${field} must be a finite non-negative number or null.`);
+      }
+    }
+    for (const field of ["firstSeenAt", "lastSeenAt", "publishedAt"]) {
+      if (!validTimestamp(job[field], true)) throw new Error(`Public posting field ${field} has an invalid timestamp.`);
+    }
+    for (const origin of job.sourceProvenance) {
+      if (!exactKeys(origin, ["source", "boardId", "sourceJobId", "canonicalUrl"])
+        || !PUBLIC_SOURCES.has(origin.source) || !nonempty(origin.boardId) || !nonempty(origin.sourceJobId)
+        || !safeHttps(origin.canonicalUrl)) throw new Error("Public posting contains invalid source provenance.");
+    }
+  }
+  seenIds.add(job.id);
+}
+
+export function validatePublicDocument(data) {
+  const version = data?.schemaVersion;
+  if (!exactKeys(data, TOP_KEYS) || ![3, 4].includes(version)
+    || !validTimestamp(data.generatedAt) || !validTimestamp(data.lastSuccessfulPublicationAt, true)
+    || !Array.isArray(data.sources) || !Array.isArray(data.companies)
+    || !Array.isArray(data.jobs) || !Array.isArray(data.collectedJobs)) {
+    throw new Error("Public JSON candidate failed schema v3/v4 validation.");
+  }
+  for (const source of data.sources) {
+    if (!exactKeys(source, ["ats", "boardId", "lastSuccessfulAt", "latestAttemptAt", "complete", "jobCount"])
+      || !PUBLIC_SOURCES.has(source.ats) || !nonempty(source.boardId) || typeof source.complete !== "boolean"
+      || (source.jobCount !== null && (!Number.isInteger(source.jobCount) || source.jobCount < 0))
+      || !validTimestamp(source.lastSuccessfulAt, true) || !validTimestamp(source.latestAttemptAt, true)) {
+      throw new Error("Public source metadata is invalid.");
+    }
+  }
+  const companyIds = new Set();
+  for (const company of data.companies) {
+    if (!isRecord(company) || !nonempty(company.id) || companyIds.has(company.id) || !nonempty(company.name)) {
+      throw new Error("Public company identity is invalid or duplicated.");
+    }
+    companyIds.add(company.id);
+  }
+  const seenIds = new Set();
+  for (const job of data.collectedJobs) validateJob(job, version, companyIds, seenIds);
+  const collectedIds = seenIds;
+  const shortlistIds = new Set();
+  for (const job of data.jobs) {
+    validateJob(job, version, companyIds, shortlistIds);
+    if (!collectedIds.has(job.id) || !["strong", "adjacent"].includes(job.roleFit)) {
+      throw new Error("Shortlist must be a subset of evidence-screened collected postings.");
+    }
+  }
+  return data;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [input, output] = process.argv.slice(2);
+  if (!input || !output) throw new Error("Usage: node scripts/validate-public-data.mjs input.json output.json");
+  const data = validatePublicDocument(JSON.parse(readFileSync(input, "utf8")));
+  data.lastSuccessfulPublicationAt = new Date().toISOString();
+  writeFileSync(output, `${JSON.stringify(data, null, 2)}\n`, "utf8");
+  process.stdout.write(`Validated public schema v${data.schemaVersion} candidate (${data.jobs.length} shortlist, ${data.collectedJobs.length} collected).\n`);
+}
