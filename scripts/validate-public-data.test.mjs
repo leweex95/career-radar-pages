@@ -19,6 +19,10 @@ test("rejects non-finite or malformed salary data", () => {
 
 test("rejects ungrounded shortlist evidence", () => {
   const data = structuredClone(candidate);
-  data.jobs[0].roleFitEvidence = ["not present in the posting"];
+  const job = structuredClone(data.collectedJobs[0]);
+  job.roleFit = "strong";
+  job.roleFitEvidence = [job.title];
+  data.jobs = [job];
+  job.roleFitEvidence = ["not present in the posting"];
   assert.throws(() => validatePublicDocument(data), /ungrounded fit evidence/);
 });
