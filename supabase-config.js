@@ -1,1 +1,0 @@
-window.CAREER_RADAR_SUPABASE_CONFIG = null;
