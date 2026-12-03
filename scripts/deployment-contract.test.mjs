@@ -12,6 +12,12 @@ test("Pages deployment publishes only explicit static assets, not the SQLite rep
   assert.doesNotMatch(workflow, /supabase/i);
 });
 
+test("publication timestamp is artifact-only and never creates source-repository drift", () => {
+  assert.match(workflow, /contents: read/);
+  assert.match(workflow, /node scripts\/validate-public-data\.mjs data\/jobs\.json _site\/data\/jobs\.json/);
+  assert.doesNotMatch(workflow, /Persist the successful publication timestamp|git push|git commit/);
+});
+
 test("public profile UI uses browser or local runner storage without Supabase", () => {
   assert.match(index, /id="profile-tab"/);
   assert.match(profile, /browser|runner/i);
