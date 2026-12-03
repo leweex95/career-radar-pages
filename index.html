@@ -99,17 +99,14 @@
         <ol id="profile-history" class="profile-scores"></ol>
       </section>
       <section id="profile-private-scoring" class="profile-private-scoring" hidden>
-        <h3>Private shortlist scoring</h3>
-        <label class="filter-control" for="profile-score-input">Qualifications export (optional)
-          <input id="profile-score-input" type="file" accept=".json,application/json">
-        </label>
-        <p class="profile-note">Choose an export from the live dashboard or use the saved local profile. Running this sends the skill and role signals and shortlisted job text to TextGenHub ChatGPT.</p>
-        <button id="profile-score-start" class="quiet-button" type="button">Score shortlist with TextGenHub</button>
-        <button id="profile-score-download" class="quiet-button" type="button" disabled>Download private scores</button>
+        <h3>Private candidate–job matching</h3>
+        <p class="profile-note">All open jobs are retrieved against your documented experience, transferable skills and role-family relationships. Local matching reuses completed assessments and keeps qualification, career preference and employment constraint results separate. No CV or assessment is published.</p>
+        <button id="profile-score-start" class="quiet-button" type="button">Recalculate local matches</button>
+        <button id="profile-score-download" class="quiet-button" type="button" disabled>Download private assessments</button>
         <p id="profile-score-status" class="profile-note" role="status"></p>
         <ol id="profile-scores"></ol>
       </section>
-      <p id="profile-export-note" class="profile-note" hidden>Exports detected skills and role signals for opt-in TextGenHub scoring. Your CV, LinkedIn text, and URL stay in this browser.</p>
+      <p id="profile-export-note" class="profile-note" hidden>Export your structured qualifications for a private local matching run. Your CV, LinkedIn text, and URL stay in your profile storage.</p>
     </section>
     <section class="filters-panel profile-analysis" aria-labelledby="profile-analysis-title">
       <div class="panel-heading">
@@ -159,19 +156,18 @@
       <section id="shortlist-panel" class="tab-panel" role="tabpanel" aria-labelledby="shortlist-tab" data-tab-panel>
         <section class="filters-panel" aria-labelledby="shortlist-filters-heading">
           <div class="panel-heading">
-            <h2 id="shortlist-filters-heading">Find AI product roles</h2>
+            <h2 id="shortlist-filters-heading">Find roles for your career</h2>
             <button id="shortlist-clear-filters" class="quiet-button" type="button">Clear filters</button>
           </div>
-          <p class="load-status">The default shortlist requires product-role and AI evidence. Enable unverified AI scope for broader candidates; <strong>All collected postings</strong> contains every scraped listing.</p>
+          <p class="load-status">Search all open collected roles here. Keywords match any job title or description, so related opportunities with different titles remain discoverable. Your private profile assessments appear only in the Career profile view.</p>
           <div class="discovery-controls">
-            <label class="filter-control" for="shortlist-keywords">Role keywords<input id="shortlist-keywords" type="search" placeholder="e.g. AI product manager" autocomplete="off"></label>
+            <label class="filter-control" for="shortlist-keywords">Role keywords<input id="shortlist-keywords" type="search" placeholder="AI product manager, LLM innovation, MLOps" autocomplete="off"></label>
             <label class="filter-control" for="shortlist-source">Source<select id="shortlist-source" aria-label="Source"><option value="">All sources</option></select></label>
             <label class="closed-check" for="shortlist-paid-only"><input id="shortlist-paid-only" type="checkbox"> Disclosed salary only</label>
           </div>
           <div class="quick-filters">
             <button type="button" class="quiet-button" data-keywords="ai product manager">AI Product Manager</button>
             <button type="button" class="quiet-button" data-keywords="ai product owner">AI Product Owner</button>
-            <label class="closed-check" for="shortlist-include-unverified"><input id="shortlist-include-unverified" type="checkbox"> Include product roles with unverified AI scope</label>
             <a class="source-search" href="https://www.remoterocketship.com/remote-jobs/?page=1&amp;sort=DateAdded&amp;locations=Europe&amp;hideGhostJobs=true&amp;jobTitle=ai" target="_blank" rel="noopener noreferrer">Search Remote Rocketship ↗</a>
           </div>
           <details class="advanced-filters">
@@ -189,7 +185,6 @@
             <label class="filter-control" for="shortlist-rating">Glassdoor<select id="shortlist-rating"><option value="">Any rating</option><option value="known">Rated companies</option><option value="unknown">Unknown rating</option></select></label>
             <label class="filter-control" for="shortlist-minimum-rating">Minimum rating<input id="shortlist-minimum-rating" type="number" min="0" max="5" step="0.1" placeholder="0–5"></label>
             <label class="filter-control" for="shortlist-status">Status<select id="shortlist-status"><option value="">Open / pending</option><option value="active">Active</option><option value="pending_absence">Pending review</option><option value="closed">Closed</option></select></label>
-            <label class="filter-control" for="shortlist-role-fit">Radar fit<select id="shortlist-role-fit"><option value="">Any screening status</option><option value="strong">Strong match</option><option value="adjacent">Product-adjacent</option></select></label>
             <label class="closed-check" for="shortlist-show-closed"><input id="shortlist-show-closed" type="checkbox"> Include closed roles</label>
             </div>
           </details>
@@ -199,7 +194,7 @@
           <div class="results-heading"><h2 id="shortlist-heading">Matching roles</h2><p id="publication-time" class="publication-time">Last successful publication not recorded.</p></div>
           <label class="filter-control compact-sort">Sort by<select id="shortlist-compact-sort" aria-label="Sort by"></select></label>
           <p id="shortlist-load-status" class="load-status" role="status" aria-live="polite">Loading validated job data…</p>
-          <div class="table-frame" role="region" aria-label="Filterable AI product roles" tabindex="0">
+          <div class="table-frame" role="region" aria-label="Filterable open job postings" tabindex="0">
             <table id="shortlist-table" role="table"><thead><tr>
               <th scope="col" data-sort-key="company" aria-sort="none"><button data-view="shortlist" data-sort-key="company" type="button">Company <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="title" aria-sort="none"><button data-view="shortlist" data-sort-key="title" type="button">Position <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
@@ -211,7 +206,6 @@
               <th scope="col" data-sort-key="rating" aria-sort="none"><button data-view="shortlist" data-sort-key="rating" type="button">Glassdoor <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="status" aria-sort="none"><button data-view="shortlist" data-sort-key="status" type="button">Status <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="sourceFreshness" aria-sort="none"><button data-view="shortlist" data-sort-key="sourceFreshness" type="button">Source success <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
-              <th scope="col" data-sort-key="roleFit" aria-sort="none"><button data-view="shortlist" data-sort-key="roleFit" type="button">Radar fit <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" class="details-heading">Details</th>
             </tr></thead><tbody id="shortlist-job-rows"><tr class="empty-row"><td colspan="12">Loading roles…</td></tr></tbody></table>
           </div>
@@ -236,7 +230,6 @@
             <label class="filter-control" for="collected-rating">Glassdoor<select id="collected-rating"><option value="">Any rating</option><option value="known">Rated companies</option><option value="unknown">Unknown rating</option></select></label>
             <label class="filter-control" for="collected-minimum-rating">Minimum rating<input id="collected-minimum-rating" type="number" min="0" max="5" step="0.1" placeholder="0–5"></label>
             <label class="filter-control" for="collected-status">Status<select id="collected-status"><option value="">All statuses</option><option value="active">Active</option><option value="pending_absence">Pending review</option><option value="closed">Closed</option></select></label>
-            <label class="filter-control" for="collected-role-fit">Radar fit<select id="collected-role-fit"><option value="">Any screening status</option><option value="strong">Strong match</option><option value="adjacent">Product-adjacent</option><option value="not_relevant">Not a match</option><option value="not_screened">Not screened</option></select></label>
             <label class="closed-check" for="collected-show-closed"><input id="collected-show-closed" type="checkbox" checked> Include closed roles</label>
           </div>
         </section>
@@ -256,20 +249,19 @@
               <th scope="col" data-sort-key="rating" aria-sort="none"><button data-view="collected" data-sort-key="rating" type="button">Glassdoor <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="status" aria-sort="none"><button data-view="collected" data-sort-key="status" type="button">Status <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="sourceFreshness" aria-sort="none"><button data-view="collected" data-sort-key="sourceFreshness" type="button">Source success <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
-              <th scope="col" data-sort-key="roleFit" aria-sort="none"><button data-view="collected" data-sort-key="roleFit" type="button">Radar fit <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" class="details-heading">Details</th>
             </tr></thead><tbody id="collected-job-rows"><tr class="empty-row"><td colspan="12">Loading postings…</td></tr></tbody></table>
           </div>
           <button id="collected-show-more" class="quiet-button more-results" type="button" hidden>Show more postings</button>
-          <p class="table-hint">Browse the full archive. “Not screened” indicates that no AI role-fit review is on file.</p>
+          <p class="table-hint">Browse and search the complete collected archive, including closed postings.</p>
         </section>
         <section class="source-section" aria-labelledby="coverage-title">
           <h2 id="coverage-title">Search coverage</h2>
-          <p class="load-status">From collected postings to open roles, possible eligibility, product titles, and AI matches.</p>
+          <p class="load-status">Source coverage for open postings, descriptions, listed pay, and locations.</p>
           <div class="coverage-frame" role="region" aria-label="Search coverage by source" tabindex="0">
             <table class="coverage-table"><thead><tr>
               <th scope="col">Source</th><th scope="col">Collected</th><th scope="col">Open</th>
-              <th scope="col">Possibly eligible</th><th scope="col">Product candidates</th><th scope="col">AI matches</th>
+              <th scope="col">With description</th><th scope="col">With salary</th><th scope="col">With location</th>
             </tr></thead><tbody id="coverage-rows"></tbody></table>
           </div>
         </section>

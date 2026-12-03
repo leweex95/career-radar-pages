@@ -1,4 +1,4 @@
-import { evaluateProfilePreferences, profileCountries, safeApplicationUrl } from "./app.mjs";
+import { compareCandidateMatches, evaluateProfilePreferences, profileCountries, safeApplicationUrl } from "./app.mjs";
 
 const form = document.querySelector("#profile-form");
 const input = document.querySelector("#profile-cv");
@@ -202,16 +202,15 @@ function renderMatches() {
   const day = Number.isNaN(snapshot.valueOf()) ? "" : ` · listings from ${snapshot.toLocaleDateString()}`;
   const count = state.openCount ?? state.matches.length;
   const matches = state.matches.map(match => ({ ...match, preference: evaluateProfilePreferences(match, preferences) }))
-    .filter(match => match.preference.status !== "excluded")
-    .sort((a, b) => a.preference.status.localeCompare(b.preference.status) || b.score - a.score
-      || (a.payOrder ?? Number(!a.salary)) - (b.payOrder ?? Number(!b.salary)));
-  const excluded = count - matches.length;
-  matchCount.textContent = `${count.toLocaleString()} open postings checked · ${excluded.toLocaleString()} outside preferences · local fit out of 100${day}`;
+    .sort(compareCandidateMatches);
+  const excluded = matches.filter(match => match.preference.status === "excluded").length;
+  matchCount.textContent = `${count.toLocaleString()} open postings retrieved · ${excluded.toLocaleString()} outside saved constraints · qualification and career preference scores are independent${day}`;
   let group;
   for (const match of matches.slice(0, visible)) {
     if (group !== match.preference.status) {
       group = match.preference.status;
-      append(list, "li", group === "eligible" ? "Matches preferences" : "Preferences to verify", "profile-note");
+      append(list, "li", group === "eligible" ? "Matches preferences"
+        : group === "uncertain" ? "Preferences to verify" : "Does not meet saved constraints", "profile-note");
     }
     const row = append(list, "li", "", "profile-match");
     const header = append(row, "div", "", "profile-match-head");
@@ -222,12 +221,24 @@ function renderMatches() {
       title.target = "_blank";
       title.rel = "noopener noreferrer";
     }
-    append(header, "strong", `${match.score}/100`, "profile-score");
+    append(header, "strong", match.assessmentFreshness === "stale"
+      ? "Stale assessment · refresh pending"
+      : match.assessmentStatus === "complete" ? `${match.qualificationScore}/100 qualification` : "Not assessed", "profile-score");
     const source = ({ remote_rocketship: "Remote Rocketship", nofluffjobs: "No Fluff Jobs", wellfound: "Wellfound" })[match.source] || match.source.toUpperCase();
     append(row, "p", [match.company, source, match.salary || "Salary not listed"].join(" · "), "profile-note");
+    if (match.listingFreshness === "stale") append(row, "p", "Listing details are from the last successful refresh.", "profile-note");
+    if (match.assessmentStatus === "complete") {
+      append(row, "p", `${match.preferenceScore}/100 career preference · ${match.confidence} assessment confidence`);
+      append(row, "p", `Responsibilities: ${match.responsibilityAlignment} · Technical/domain: ${match.technicalDomainAlignment} · Leadership: ${match.leadershipAlignment} · Mandatory: ${match.mandatoryAssessment}`, "profile-note");
+      if (match.explanation) append(row, "p", match.explanation, "profile-note");
+    } else if (Number.isFinite(match.retrievalScore)) {
+      append(row, "p", `Broad retrieval score ${Math.round(match.retrievalScore * 100)} · full qualification assessment not run`, "profile-note");
+    }
     append(row, "p", match.preference.criteria.map(item => item.label).join(" · "), "profile-note");
     if (match.matched.length) append(row, "p", `Matched: ${match.matched.join(", ")}`);
-    if (match.gaps.length) append(row, "p", `Signals to review: ${match.gaps.join(", ")}`, "profile-note");
+    if (match.gaps.length) append(row, "p", `Confirmed gaps: ${match.gaps.join(", ")}`, "profile-note");
+    if (match.unknown?.length) append(row, "p", `Not documented or unclear: ${match.unknown.join(", ")}`, "profile-note");
+    if (match.transferableStrengths?.length) append(row, "p", `Transferable strengths: ${match.transferableStrengths.join("; ")}`, "profile-note");
   }
   if (!matches.length) append(list, "li", "No open postings fit these preferences.", "profile-note");
   more.hidden = visible >= matches.length;
@@ -479,13 +490,11 @@ scoreStart.addEventListener("click", async () => {
   scoreStart.disabled = true;
   scoreDownload.disabled = true;
   scoreList.replaceChildren();
-  scoreStatus.textContent = "TextGenHub is scoring the shortlist…";
+  scoreStatus.textContent = "Running private profile matching across the collected job inventory…";
   try {
-    const file = document.querySelector("#profile-score-input").files[0];
-    if (file?.size > 32_000) throw new Error("Choose a Career profile qualifications JSON export.");
-    scoreResult = await request({ qualifications: file ? JSON.parse(await file.text()) : null }, "./api/score");
-    scoreStatus.textContent = `${scoreResult.jobs.length} shortlisted roles scored.`;
-    for (const job of scoreResult.jobs) append(scoreList, "li", `${job.title} · ${job.score}/100`);
+    scoreResult = await request({ qualifications: null }, "./api/score");
+    scoreStatus.textContent = `${scoreResult.jobs.length} roles checked · ${scoreResult.counts.assessed} assessed · ${scoreResult.counts.reused} reused · ${scoreResult.counts.unassessed} left unassessed.`;
+    for (const job of scoreResult.jobs) append(scoreList, "li", `${job.title} · ${job.status === "complete" ? `${job.qualificationScore}/100 qualification, ${job.preferenceScore}/100 preference` : job.status}`);
     scoreDownload.disabled = false;
   } catch (error) {
     scoreStatus.textContent = error.message || "Private scoring could not finish.";
@@ -494,7 +503,7 @@ scoreStart.addEventListener("click", async () => {
   }
 });
 scoreDownload.addEventListener("click", () => downloadFile(
-  JSON.stringify(scoreResult.document, null, 2), "private-match-scores.json", "application/json",
+  JSON.stringify(scoreResult.document, null, 2), "private-candidate-assessments.json", "application/json",
 ));
 
 const profileTab = document.querySelector("#profile-tab");

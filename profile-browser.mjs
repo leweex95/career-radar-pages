@@ -1,4 +1,4 @@
-import { careerEligibility, sortJobs, validatePublicData } from "./app.mjs";
+import { careerEligibility, compareCandidateMatches, profileCountries, validatePublicData } from "./app.mjs";
 import { extractCandidateProfile, renderCandidateReport, validateCandidateProfile } from "./candidate-intelligence.mjs";
 
 const MAX_TEXT = 80_000;
@@ -6,9 +6,8 @@ const MAX_FILE = 8_000_000;
 const OPEN_STATUSES = new Set(["active", "pending_absence"]);
 const ENTRY = "current";
 const ACTIVE_KEY = "__active_candidate_profile__";
-const RANK_VERSION = 3;
-const PRODUCT_FAMILIES = new Set(["AI product management", "Product management"]);
-const DESIGN_TITLE = /\b(?:product design|design manager|ux design|user research)\b/i;
+const RANK_VERSION = 4;
+const COUNTRY_OPTIONS = profileCountries();
 let database;
 let rulePromise;
 
@@ -231,42 +230,102 @@ function describeProfile(profile, { skills, roles }) {
   return { markdown, found, rolePatterns, targetPatterns };
 }
 
-export function rank(data, profile, skills, found, rolePatterns, targetPatterns = [], { includeIneligible = false } = {}) {
-  if (!Array.isArray(targetPatterns)) {
-    includeIneligible = targetPatterns?.includeIneligible ?? includeIneligible;
-    targetPatterns = [];
+export function browserConstraintOutcomes(job, constraints = {}) {
+  const result = {};
+  const contains = (value, actual) => new RegExp(`(^|[^\\p{L}\\p{N}])${String(value).replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "iu").test(actual);
+  const checkLocation = (expected, actual) => expected.some(value => {
+    const target = String(value).trim().toLowerCase();
+    if (contains(target, actual)) return true;
+    if (["europe", "european"].includes(target)
+        && COUNTRY_OPTIONS.some(([code, name]) => contains(code.toLowerCase(), actual) || contains(name.toLowerCase(), actual))) return true;
+    return COUNTRY_OPTIONS.some(([code, name]) =>
+      (target === code.toLowerCase() || target === name.toLowerCase())
+      && (contains(code.toLowerCase(), actual) || contains(name.toLowerCase(), actual)));
+  });
+  const broadLocation = actual => !actual.trim() || /\b(?:eu|europe|emea|worldwide|global|anywhere)\b/i.test(actual);
+  if (constraints.locations?.length) {
+    const location = String(job.locationOriginal ?? "").toLowerCase();
+    result.geography = { status: checkLocation(constraints.locations, location) ? "satisfied" : broadLocation(location) ? "unknown" : "unsatisfied" };
   }
+  if (constraints.workplace_arrangements?.length) {
+    const workplace = job.sourceWorkplaceType ?? job.workplace ?? (job.sourceIsRemote ? "remote" : "unknown");
+    result.workplace = { status: workplace === "unknown" ? "unknown" : constraints.workplace_arrangements.includes(workplace) ? "satisfied" : "unsatisfied" };
+  }
+  if (constraints.minimum_salary) {
+    const rawMinimum = String(constraints.minimum_salary).match(/\d[\d,.]*/)?.[0];
+    let normalizedMinimum = rawMinimum ?? "";
+    if (/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(normalizedMinimum)) normalizedMinimum = normalizedMinimum.replaceAll(",", "");
+    else if (/^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(normalizedMinimum)) normalizedMinimum = normalizedMinimum.replaceAll(".", "").replace(",", ".");
+    else if (normalizedMinimum.includes(",") && !normalizedMinimum.includes(".") && /,\d{3}$/.test(normalizedMinimum)) normalizedMinimum = normalizedMinimum.replaceAll(",", "");
+    else if (normalizedMinimum.includes(",") && !normalizedMinimum.includes(".")) normalizedMinimum = normalizedMinimum.replace(",", ".");
+    else normalizedMinimum = normalizedMinimum.replaceAll(",", "");
+    const minimum = normalizedMinimum ? Number(normalizedMinimum) : NaN;
+    const currency = String(constraints.salary_currency ?? "").toUpperCase();
+    let salary = null;
+    let salaryCurrency = String(job.salaryCurrency ?? "").toUpperCase();
+    if (currency === "EUR" && Number.isFinite(job.salaryAnnualEurMin)) {
+      salary = job.salaryAnnualEurMin;
+      salaryCurrency = "EUR";
+    } else if (["year", "yearly", "annual", "annually", "per year"].includes(String(job.salaryPeriod ?? "").toLowerCase())) {
+      salary = job.salaryMin;
+    }
+    const comparable = Number.isFinite(minimum) && Number.isFinite(salary) && currency
+      && salaryCurrency === currency && job.salaryBasis === "gross";
+    result.salary = { status: !comparable ? "unknown" : salary >= minimum ? "satisfied" : "unsatisfied" };
+  }
+  if (constraints.remote_eligibility?.length) {
+    const evidence = [...(job.hiringCountries ?? []), ...(job.hiringEligibility ?? [])].join(" ").toLowerCase();
+    result.remote_eligibility = { status: checkLocation(constraints.remote_eligibility, evidence) ? "satisfied" : broadLocation(evidence) ? "unknown" : "unsatisfied" };
+  }
+  if (constraints.contract_preferences?.length) {
+    const contract = `${job.contractType ?? ""} ${job.employmentType ?? ""}`.toLowerCase();
+    result.contract = { status: !contract.trim() ? "unknown" : constraints.contract_preferences.some(value => contract.includes(value.toLowerCase())) ? "satisfied" : "unsatisfied" };
+  }
+  return result;
+}
+
+export function rank(data, profile, skills, found, rolePatterns, targetPatterns = [], _options = {}) {
   const companies = new Map(data.companies.map(company => [company.id, company.name]));
   const targets = profile.targets.toLowerCase().split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
-  const roleWeight = targets.length ? 55 : 40;
+  const structured = profile.candidate_profile ?? {};
   const open = data.collectedJobs.filter(job => OPEN_STATUSES.has(job.status));
-  const eligible = open.filter(job => careerEligibility(job) !== "excluded");
-  const pool = includeIneligible ? open : eligible;
-  const payOrder = new Map(sortJobs(data, pool, "salary", "desc").map((job, index) => [job.id, index]));
-  const matches = pool.map(job => {
+  const matches = open.map(job => {
     const evidence = `${job.title}\n${job.descriptionText}`;
     const required = skills.filter(([, pattern]) => pattern.test(evidence)).map(([name]) => name);
     const matched = required.filter(name => found.has(name));
-    const roleMatches = rolePatterns.filter(([name, pattern]) => pattern.test(job.title)
-      && !(PRODUCT_FAMILIES.has(name) && DESIGN_TITLE.test(job.title))).map(([name]) => name);
-    const preferenceMatches = targetPatterns.filter(([, pattern]) => pattern.test(job.title)
-      && !DESIGN_TITLE.test(job.title)).map(([name]) => name);
-    const hasRole = roleMatches.length || preferenceMatches.length || targets.some(target => job.title.toLowerCase().includes(target));
+    const roleSignals = rolePatterns.filter(([, pattern]) => pattern.test(evidence)).map(([name]) => name);
+    const preferred = targetPatterns.filter(([, pattern]) => pattern.test(evidence)).map(([name]) => name);
+    const preferences = structured.preferences ?? {};
+    const prefTerms = [...new Set([...targets, ...(preferences.role_families ?? [])])];
+    const preferenceScore = prefTerms.length
+      ? Math.round(100 * prefTerms.filter(term => evidence.toLowerCase().includes(term.toLowerCase())).length / prefTerms.length)
+      : 50;
+    const constraints = browserConstraintOutcomes(job, structured.constraints);
     return {
       id: job.id, title: job.title, company: companies.get(job.companyId), url: job.jobUrl || job.applyUrl,
+      assessmentStatus: "unassessed", assessmentFreshness: "not_assessed",
+      listingFreshness: "current",
+      qualificationScore: null, mandatoryAssessment: "unknown", preferenceScore,
+      constraints, retrievalScore: required.length ? matched.length / required.length : (roleSignals.length + preferred.length ? 0.25 : 0),
       eligibility: careerEligibility(job), geographyDecision: job.geographyDecision, location: job.locationOriginal,
-      workplace: job.workplace, payOrder: payOrder.get(job.id), source: job.source, salary: job.salaryOriginal, matched: [...new Set([...matched, ...roleMatches])].sort(),
-      gaps: required.filter(name => !found.has(name)).sort(),
-      score: Math.round((100 - roleWeight) * matched.length / Math.max(3, required.length) + (hasRole ? roleWeight : 0)),
+      workplace: job.workplace, source: job.source, salary: job.salaryOriginal,
+      matched: [...new Set(matched)].sort(), gaps: [], unknown: required.filter(name => !found.has(name)).sort(),
+      transferableStrengths: [...new Set(roleSignals)].slice(0, 8),
+      explanation: "Evidence-grounded qualification assessment is unavailable in browser-only storage mode.",
     };
-  }).sort((a, b) => a.eligibility.localeCompare(b.eligibility) || b.score - a.score || payOrder.get(a.id) - payOrder.get(b.id));
-  return { matches, openCount: open.length, excluded: open.length - eligible.length };
+  }).sort(compareCandidateMatches);
+  const excluded = matches.filter(match => match.eligibility === "excluded"
+    || Object.values(match.constraints).some(value => value.status === "unsatisfied")).length;
+  return { matches, openCount: open.length, excluded };
 }
 
 function view(record, notice = "") {
   if (!record) return { profile: null, matches: [], notice };
   const { cv_text: _privateText, ...profile } = record.profile;
-  return { profile, markdown: record.markdown, matches: record.matches, snapshot: record.snapshot, openCount: record.openCount, excluded: record.excluded, notice };
+  return { profile, markdown: record.markdown, matches: record.matches, snapshot: record.snapshot,
+    openCount: record.openCount, excluded: record.excluded,
+    assessmentFreshness: record.assessmentFreshness ?? "not_assessed",
+    listingFreshness: record.listingFreshness ?? "current", notice };
 }
 
 async function fingerprint(profile) {
@@ -355,14 +414,19 @@ async function refreshRanking(record, updated) {
     const rules = await readRules();
     const { markdown, found, rolePatterns, targetPatterns } = describeProfile(record.profile, rules);
     const result = rank(data, record.profile, rules.skills, found, rolePatterns, targetPatterns, { includeIneligible: true });
-    const next = { ...record, ...result, markdown, snapshot: data.generatedAt, version: RANK_VERSION };
+    const next = { ...record, ...result, markdown, snapshot: data.generatedAt,
+      version: RANK_VERSION, assessmentFreshness: "not_assessed", listingFreshness: "current" };
     await store(next);
     return view(next, updated ? "Profile saved and all open postings ranked." : "Open postings ranked against your saved profile.");
   } catch {
     const note = record.snapshot && record.version === RANK_VERSION
-      ? "Using your last saved ranking. The latest listings could not be loaded."
+      ? "Showing a stale ranking from the last available listings. Refresh when the dashboard is online."
       : "Profile saved. Ranking will resume when listings and analysis rules are available.";
-    return view(record.version === RANK_VERSION ? record : { ...record, matches: [], snapshot: null }, note);
+    return view(record.version === RANK_VERSION
+      ? { ...record, listingFreshness: "stale",
+        matches: (record.matches || []).map(match => ({ ...match, listingFreshness: "stale" })) }
+      : { ...record, matches: [], snapshot: null, assessmentFreshness: "not_assessed",
+        listingFreshness: "not_available" }, note);
   }
 }
 
