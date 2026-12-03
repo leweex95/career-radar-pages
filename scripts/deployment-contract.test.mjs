@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const workflow = readFileSync(new URL("../.github/workflows/pages.yml", import.meta.url), "utf8");
+const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const profile = readFileSync(new URL("../profile.mjs", import.meta.url), "utf8");
+
+test("Pages deployment publishes only explicit static assets, not the SQLite repository file", () => {
+  assert.match(workflow, /cp data\/jobs\.json _site\/data\/jobs\.json/);
+  assert.doesNotMatch(workflow, /cp\s+career-radar\.sqlite3|_site\/career-radar\.sqlite3/);
+  assert.doesNotMatch(workflow, /supabase/i);
+});
+
+test("public profile UI uses browser or local runner storage without Supabase", () => {
+  assert.match(index, /id="profile-tab"/);
+  assert.match(profile, /browser|runner/i);
+  assert.doesNotMatch(index, /supabase/i);
+  assert.doesNotMatch(profile, /supabase/i);
+});

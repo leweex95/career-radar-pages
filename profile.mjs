@@ -31,41 +31,18 @@ const linkedinRecoveryMessage = document.querySelector("#linkedin-recovery-messa
 document.querySelector("#linkedin-recovery-close").addEventListener("click", () => linkedinRecoveryDialog.close());
 
 const localBackend = document.querySelector('meta[name="career-profile-backend"]')?.content === "local";
-const profileCloud = await import("./supabase-profile.mjs");
-const signInForm = document.querySelector("#profile-cloud-signin");
-const cloudStatus = document.querySelector("#profile-cloud-status");
 const RUNNER_API = "http://127.0.0.1:8765/api";
-const supabaseConfig = window.CAREER_RADAR_SUPABASE_CONFIG;
-const cloudConfigured = Boolean(supabaseConfig?.url && supabaseConfig?.anonKey);
-const candidateProfilesEnabled = cloudConfigured && profileCloud.candidateProfilesEnabled();
-const cloudSignedIn = () => cloudConfigured && profileCloud.profileSignedIn();
-const loadCloudProfile = (profileId = null) => candidateProfilesEnabled
-  ? profileCloud.loadRemoteProfile(profileId) : profileCloud.loadLegacyProfile();
-const loadCloudProfileHistory = (profileId = null) => candidateProfilesEnabled
-  ? profileCloud.loadRemoteProfileHistory(profileId) : profileCloud.loadLegacyProfileHistory();
-const saveCloudProfile = (record, file, previousPath = null) => candidateProfilesEnabled
-  ? profileCloud.saveRemoteProfile(record, file, previousPath) : profileCloud.saveLegacyProfile(record, file, previousPath);
 let runnerAvailable = false;
 if (localBackend) {
   ai.closest("label").hidden = false;
   document.querySelector("#profile-private-scoring").hidden = false;
   document.querySelector("#profile-storage-note").textContent =
     "Your CV and LinkedIn details are stored in the private Career Radar runner state. After you save a LinkedIn URL, the scheduled private workflow refreshes it and reranks open postings.";
-} else if (cloudConfigured) {
-  document.querySelector("#profile-private-app-link").hidden = true;
-  document.querySelector("#profile-storage-note").textContent = candidateProfilesEnabled
-    ? "Sign in with the same email from any device. Your CV is kept in private cloud storage and your extracted profile is protected by account access."
-    : "The cloud profile upgrade is off. Career Radar uses the existing single-profile storage path until the database migration is verified.";
-  candidateSelectorBox.hidden = !candidateProfilesEnabled;
-  if (candidateProfilesEnabled) {
-    qualifications.hidden = false;
-    document.querySelector("#profile-export-note").hidden = false;
-  }
 } else if (!localBackend) {
   qualifications.hidden = false;
   document.querySelector("#profile-export-note").hidden = false;
   document.querySelector("#profile-storage-note").textContent =
-    "Your profile stays in this browser unless you connect the private Windows runner. Cross-device cloud storage is not configured.";
+    "Your profile stays in this browser unless you connect the private Windows runner. Cross-device encrypted sync is not configured yet.";
   document.querySelector("#profile-private-app-link").hidden = false;
 }
 const launchToken = localBackend && new URLSearchParams(location.hash.slice(1)).get("profile");
@@ -120,15 +97,10 @@ preferenceForm.addEventListener("submit", async (event) => {
       constraints.salary_currency = minimumPay.value ? "EUR" : null;
       const payload = { linkedin_url: state.profile.linkedin_url, manual_text: manualText.value,
         targets: targets.value, ai: false, candidate_profile: candidate };
-      const { saveBrowserProfile, exportBrowserProfileRecord } = await import("./profile-browser.mjs");
+      const { saveBrowserProfile } = await import("./profile-browser.mjs");
       render(await saveBrowserProfile(payload, null));
       if (localBackend) render(await request(payload));
       else if (runnerAvailable) render(await requestRunner(payload));
-      else if (cloudSignedIn()) {
-        const record = await exportBrowserProfileRecord();
-        await saveCloudProfile(record, null, remoteProfile?.cv_object_path || null);
-        remoteProfile = await loadCloudProfile(candidate.profile_id);
-      }
     }
     preferenceStatus.textContent = "Preferences saved separately from your qualifications.";
   } catch (error) {
@@ -170,7 +142,7 @@ function renderMarkdown(markdown) {
 }
 
 function renderLinkedinSyncStatus(syncStatus) {
-  if ((!localBackend && !runnerAvailable && !cloudSignedIn()) || !syncStatus) {
+  if ((!localBackend && !runnerAvailable) || !syncStatus) {
     linkedinSyncState.hidden = true;
     return;
   }
@@ -248,7 +220,7 @@ function render(next) {
   state = next;
   visible = 20;
   renderLinkedinSyncStatus(state.linkedinSyncStatus);
-  const versions = (localBackend || runnerAvailable || cloudSignedIn()) && Array.isArray(state.profileVersions) ? state.profileVersions : [];
+  const versions = (localBackend || runnerAvailable) && Array.isArray(state.profileVersions) ? state.profileVersions : [];
   profileHistoryPanel.hidden = versions.length === 0;
   profileHistory.replaceChildren();
   for (const version of versions) {
@@ -280,7 +252,7 @@ function render(next) {
       ? (state.linkedinSyncedAt
         ? `LinkedIn profile synced ${new Date(state.linkedinSyncedAt).toLocaleString()}; details are included in your analysis.`
         : "Saved LinkedIn details are included in your analysis.")
-      : ((localBackend || cloudSignedIn()) && state.profile.linkedin_url
+      : ((localBackend || runnerAvailable) && state.profile.linkedin_url
         ? "The URL is saved. The private workflow will fetch your profile after its access token is configured."
         : "The URL is saved as a reference.");
     removeLinkedin.closest("label").hidden = !hasLinkedinDetails;
@@ -409,24 +381,7 @@ form.addEventListener("submit", async (event) => {
     payload.candidate_profile = validateCandidateProfile(
       JSON.parse(qualificationsJson.value), state?.profile?.candidate_profile?.profile_id || null,
     );
-    if (!localBackend && cloudConfigured) {
-      if (!cloudSignedIn()) throw new Error("Open your email sign-in link above before saving this profile.");
-      const { saveBrowserProfile, exportBrowserProfileRecord } = await import("./profile-browser.mjs");
-      render(await saveBrowserProfile(payload, cv));
-      const record = await exportBrowserProfileRecord();
-      const cvPath = await saveCloudProfile(record, cv, remoteProfile?.cv_object_path || null);
-      remoteProfile = await loadCloudProfile(record.profile.candidate_profile.profile_id);
-      if (remoteProfile) remoteProfile.cv_object_path = cvPath;
-      const savedProfile = remoteProfile || {
-        profile: record.profile, cv_object_path: cvPath, profile_updated_at: new Date().toISOString(),
-      };
-      const history = await loadCloudProfileHistory(record.profile.candidate_profile.profile_id);
-      render({ ...state, profileVersions: [
-        { savedAt: savedProfile.profile_updated_at, filename: record.profile.filename, targetRoles: record.profile.targets },
-        ...history.map(item => ({ savedAt: item.saved_at, filename: item.profile?.filename, targetRoles: item.profile?.targets })),
-      ] });
-      cloudStatus.textContent = "Saved securely. Sign in with this email on another device to restore your profile.";
-    } else if (localBackend) {
+    if (localBackend) {
       if (cv) payload.cv = { filename: cv.name, content: await encodeFile(cv) };
       render(await request(payload));
     } else {
@@ -507,23 +462,16 @@ scoreDownload.addEventListener("click", () => downloadFile(
 ));
 
 const profileTab = document.querySelector("#profile-tab");
-let remoteProfile = null;
 let profileOptionsLoading = false;
 
 async function refreshCandidateProfileOptions() {
   if (profileOptionsLoading) return;
-  if (!localBackend && cloudConfigured && !candidateProfilesEnabled) {
-    candidateSelectorBox.hidden = true;
-    return;
-  }
   profileOptionsLoading = true;
   try {
     let rows = [];
     if (localBackend || runnerAvailable) {
       const result = await requestRunner(undefined, "/profiles");
       rows = result.profiles || [];
-    } else if (cloudSignedIn()) {
-      rows = await profileCloud.loadRemoteCandidateProfiles();
     } else {
       const { listBrowserProfiles } = await import("./profile-browser.mjs");
       rows = await listBrowserProfiles();
@@ -535,7 +483,6 @@ async function refreshCandidateProfileOptions() {
     candidateSelectorBox.hidden = rows.length === 0;
   } catch (error) {
     candidateSelectorBox.hidden = true;
-    if (cloudSignedIn()) cloudStatus.textContent = error.message || "Saved profiles could not be loaded.";
   } finally {
     profileOptionsLoading = false;
   }
@@ -548,16 +495,6 @@ candidateSelect.addEventListener("change", async () => {
     if (localBackend || runnerAvailable) {
       const next = await requestRunner({ action: "activate", profile_id: id }, "/profiles");
       await (await import("./profile-browser.mjs")).setActiveBrowserProfile(id);
-      render(next);
-    } else if (cloudSignedIn() && candidateProfilesEnabled) {
-      await profileCloud.activateRemoteProfile(id);
-      remoteProfile = await profileCloud.loadRemoteProfile(id);
-      await (await import("./profile-browser.mjs")).setActiveBrowserProfile(id);
-      const next = await (await import("./profile-browser.mjs")).saveImportedProfile(remoteProfile.profile, remoteProfile.analysis_markdown);
-      next.linkedinSyncedAt = remoteProfile.linkedin_synced_at;
-      next.linkedinSyncStatus = remoteProfile.linkedin_sync_status;
-      const versions = await loadCloudProfileHistory(id);
-      next.profileVersions = versions.map(item => ({ savedAt: item.saved_at, filename: item.profile?.filename, targetRoles: item.profile?.targets }));
       render(next);
     } else {
       state = await (await import("./profile-browser.mjs")).activateBrowserProfile(id);
@@ -579,9 +516,6 @@ candidateCreate.addEventListener("click", async () => {
       const created = await requestRunner({ action: "create" }, "/profiles");
       id = created.profile_id;
       await (await import("./profile-browser.mjs")).setActiveBrowserProfile(id);
-    } else if (cloudSignedIn() && candidateProfilesEnabled) {
-      id = crypto.randomUUID();
-      await (await import("./profile-browser.mjs")).setActiveBrowserProfile(id);
     } else {
       id = await (await import("./profile-browser.mjs")).createBrowserProfile();
     }
@@ -598,7 +532,6 @@ candidateCreate.addEventListener("click", async () => {
     pendingReview = false;
     pendingSignature = "";
     submit.textContent = "Review qualifications";
-    cloudStatus.textContent = "";
     candidateSelect.add(new Option("New candidate profile", id));
     candidateSelect.value = id;
     candidateSelectorBox.hidden = false;
@@ -609,48 +542,11 @@ candidateCreate.addEventListener("click", async () => {
   }
 });
 
-const cameFromProfileMagicLink = location.hash.includes("access_token=");
-if (cloudConfigured) profileCloud.acceptProfileMagicLink();
-signInForm.hidden = localBackend || !cloudConfigured || cloudSignedIn();
-signInForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const button = document.querySelector("#profile-signin");
-  button.disabled = true;
-  try {
-    await profileCloud?.sendProfileSignIn(document.querySelector("#profile-email").value);
-    cloudStatus.textContent = "Check your inbox and open the one-time Career Radar sign-in link. Then return to this tab.";
-  } catch (error) {
-    cloudStatus.textContent = error.message || "Could not send the sign-in link.";
-  } finally { button.disabled = false; }
-});
 profileTab.addEventListener("click", async () => {
   if (state) return;
   try {
     const initial = localBackend
       ? await request()
-      : cloudSignedIn()
-        ? await (async () => {
-          signInForm.hidden = true;
-          if (candidateProfilesEnabled) {
-            const remoteProfiles = await profileCloud.loadRemoteCandidateProfiles();
-            remoteProfile = remoteProfiles.find(row => row.active_profile) || remoteProfiles[0] || null;
-          } else {
-            remoteProfile = await profileCloud.loadLegacyProfile();
-          }
-          cloudStatus.textContent = "Signed in. Your private profile is available on this device.";
-          if (!remoteProfile) return (await import("./profile-browser.mjs")).readBrowserProfile();
-          const remoteProfileId = remoteProfile.profile_id || remoteProfile.profile?.candidate_profile?.profile_id;
-          if (remoteProfileId) await (await import("./profile-browser.mjs")).setActiveBrowserProfile(remoteProfileId);
-          const restored = await (await import("./profile-browser.mjs")).saveImportedProfile(remoteProfile.profile, remoteProfile.analysis_markdown);
-          restored.linkedinSyncedAt = remoteProfile.linkedin_synced_at;
-          restored.linkedinSyncStatus = remoteProfile.linkedin_sync_status;
-          const history = await loadCloudProfileHistory(remoteProfileId);
-          restored.profileVersions = [
-            { savedAt: remoteProfile.profile_updated_at, filename: remoteProfile.profile.filename, targetRoles: remoteProfile.profile.targets },
-            ...history.map(item => ({ savedAt: item.saved_at, filename: item.profile?.filename, targetRoles: item.profile?.targets })),
-          ];
-          return restored;
-        })()
       : await connectRunner()
         ? await requestRunner()
         : await (await import("./profile-browser.mjs")).readBrowserProfile();
@@ -664,27 +560,12 @@ profileTab.addEventListener("click", async () => {
     status.textContent = error.message || "Browser storage is unavailable.";
   }
 });
-if (localBackend || location.hash === "#career-profile" || cameFromProfileMagicLink) profileTab.click();
+if (localBackend || location.hash === "#career-profile") profileTab.click();
 {
   window.setInterval(async () => {
     if (!state?.profile) return;
     try {
-      if (!localBackend && !runnerAvailable && !cloudSignedIn()) return;
-      if (!localBackend && !runnerAvailable) {
-        const remote = await loadCloudProfile();
-        const syncedAt = remote?.linkedin_synced_at || "";
-        if (syncedAt && syncedAt !== state.linkedinSyncedAt && remote?.profile) {
-          remoteProfile = remote;
-          const current = await (await import("./profile-browser.mjs")).saveImportedProfile(remote.profile, remote.analysis_markdown);
-          current.linkedinSyncedAt = syncedAt;
-          current.linkedinSyncStatus = remote.linkedin_sync_status;
-          render(current);
-        } else {
-          state.linkedinSyncStatus = remote?.linkedin_sync_status;
-          renderLinkedinSyncStatus(remote?.linkedin_sync_status);
-        }
-        return;
-      }
+      if (!localBackend && !runnerAvailable) return;
       const current = localBackend ? await request() : await requestRunner();
       const profileChanged = current.linkedinSyncedAt && current.linkedinSyncedAt !== state.linkedinSyncedAt;
       if (profileChanged) render(current);
