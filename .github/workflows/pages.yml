@@ -40,6 +40,8 @@ jobs:
               vendor/pdfjs-LICENSE vendor/fflate-LICENSE _site/vendor/
           fi
           cp data/jobs.json _site/data/jobs.json
+          cp career-radar.sqlite3 _site/career-radar.sqlite3
+          cmp --silent career-radar.sqlite3 _site/career-radar.sqlite3
           node --test scripts/validate-public-data.test.mjs
           node scripts/validate-public-data.mjs data/jobs.json _site/data/jobs.json
 

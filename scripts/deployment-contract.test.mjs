@@ -6,9 +6,10 @@ const workflow = readFileSync(new URL("../.github/workflows/pages.yml", import.m
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const profile = readFileSync(new URL("../profile.mjs", import.meta.url), "utf8");
 
-test("Pages deployment publishes only explicit static assets, not the SQLite repository file", () => {
+test("Pages deployment publishes the authoritative SQLite file with the derived JSON", () => {
   assert.match(workflow, /cp data\/jobs\.json _site\/data\/jobs\.json/);
-  assert.doesNotMatch(workflow, /cp\s+career-radar\.sqlite3|_site\/career-radar\.sqlite3/);
+  assert.match(workflow, /cp career-radar\.sqlite3 _site\/career-radar\.sqlite3/);
+  assert.match(workflow, /cmp --silent career-radar\.sqlite3 _site\/career-radar\.sqlite3/);
   assert.doesNotMatch(workflow, /supabase/i);
 });
 
