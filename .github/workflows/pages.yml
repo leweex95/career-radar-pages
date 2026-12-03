@@ -34,7 +34,9 @@ jobs:
             cp assets/career-radar-logo.png _site/assets/
           fi
           if test -f profile.mjs; then
-            cp profile.mjs profile-browser.mjs profile-rules.json _site/
+            cp profile.mjs profile-browser.mjs candidate-intelligence.mjs supabase-profile.mjs profile-rules.json _site/
+            # Keep candidate multi-profile UI disabled until hosted migrations and backup readiness are verified.
+            printf '%s\n' 'window.CAREER_RADAR_SUPABASE_CONFIG = null;' > _site/supabase-config.js
             mkdir -p _site/vendor
             cp vendor/pdf.mjs vendor/pdf.worker.mjs vendor/fflate.mjs \
               vendor/pdfjs-LICENSE vendor/fflate-LICENSE _site/vendor/
@@ -72,9 +74,10 @@ jobs:
       - name: Persist the successful publication timestamp
         run: |
           cp _site/data/jobs.json data/jobs.json
+          cp _site/supabase-config.js supabase-config.js
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data/jobs.json
+          git add data/jobs.json supabase-config.js
           if ! git diff --cached --quiet; then
             git commit -m 'Record successful Pages publication'
             git push origin HEAD:master
