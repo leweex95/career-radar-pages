@@ -377,6 +377,7 @@ export async function previewBrowserProfile(payload, file) {
     filename: file ? file.name : previous?.profile.filename ?? "",
     linkedin_url: linkedinUrl(payload.linkedin_url),
     linkedin_text: (payload.linkedin_text ?? previous?.profile.linkedin_text ?? "").trim().replace(/\r\n/g, "\n"),
+    linkedin_api_text: previous?.profile.linkedin_api_text ?? "",
     manual_text: (payload.manual_text ?? previous?.profile.manual_text ?? "").trim().replace(/\r\n/g, "\n"),
     targets: payload.targets.trim(),
   };
@@ -446,6 +447,7 @@ export function saveBrowserProfile(payload, file) {
       filename: file ? file.name : previous?.profile.filename ?? "",
       linkedin_url: linkedinUrl(payload.linkedin_url),
       linkedin_text: (payload.linkedin_text ?? previous?.profile.linkedin_text ?? "").trim().replace(/\r\n/g, "\n"),
+      linkedin_api_text: previous?.profile.linkedin_api_text ?? "",
       manual_text: (payload.manual_text ?? previous?.profile.manual_text ?? "").trim().replace(/\r\n/g, "\n"),
       targets: payload.targets.trim(),
     };
@@ -459,12 +461,18 @@ export function saveBrowserProfile(payload, file) {
         targets: profile.targets, filename: profile.filename, existing: previous?.profile.candidate_profile,
         profileId,
       });
+    const sourceInputsChanged = Boolean(previous) && ["cv_text", "linkedin_url", "linkedin_text", "linkedin_api_text", "manual_text", "targets"]
+      .some(key => JSON.stringify(previous.profile[key] ?? "") !== JSON.stringify(profile[key] ?? ""));
     if (previous?.profile.candidate_profile) {
       const oldValue = structuredClone(previous.profile.candidate_profile);
       const nextValue = structuredClone(candidateProfile);
       for (const value of [oldValue, nextValue]) { delete value.profile_version; delete value.updated_at; }
       if (JSON.stringify(oldValue) === JSON.stringify(nextValue)) {
         Object.assign(candidateProfile, previous.profile.candidate_profile);
+        if (sourceInputsChanged) {
+          candidateProfile.profile_version = previous.profile.candidate_profile.profile_version + 1;
+          candidateProfile.updated_at = new Date().toISOString();
+        }
       } else {
         candidateProfile.profile_version = previous.profile.candidate_profile.profile_version + 1;
         candidateProfile.created_at = previous.profile.candidate_profile.created_at;
@@ -472,7 +480,7 @@ export function saveBrowserProfile(payload, file) {
       }
     }
     profile.candidate_profile = candidateProfile;
-    const changed = !previous || ["cv_text", "linkedin_url", "linkedin_text", "manual_text", "targets", "candidate_profile"]
+    const changed = !previous || ["cv_text", "linkedin_url", "linkedin_text", "linkedin_api_text", "manual_text", "targets", "candidate_profile"]
       .some(key => JSON.stringify(previous.profile[key]) !== JSON.stringify(profile[key]));
     const record = changed
       ? { profile, version: RANK_VERSION, markdown: "", matches: [], snapshot: null }

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Discover roles from multiple job sources across Europe and compare disclosed salary.">
     <meta name="referrer" content="no-referrer">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' http://127.0.0.1:8765; img-src 'self' data:; base-uri 'self'; object-src 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' http://127.0.0.1:8765 https://api.frankfurter.dev; img-src 'self' data:; base-uri 'self'; object-src 'none'">
     <meta name="theme-color" content="#090e18">
     <title>Career Radar — Job Discovery in Europe</title>
     <link rel="icon" type="image/png" href="./assets/career-radar-logo.png">
@@ -30,6 +30,12 @@
 
     <main class="shell main-content">
       <p class="load-status" id="testing-notice" hidden>Private test preview with sampled Remote Rocketship listings.</p>
+      <section class="currency-bar" aria-label="Salary display currency">
+        <label class="filter-control" for="salary-currency">Show salaries in
+          <select id="salary-currency"><option value="EUR" selected>EUR · €</option><option value="PLN">PLN · zł</option><option value="USD">USD · $</option><option value="GBP">GBP · £</option><option value="HUF">HUF · Ft</option><option value="CZK">CZK · Kč</option><option value="CHF">CHF</option><option value="CAD">CAD · $</option><option value="AUD">AUD · $</option><option value="SEK">SEK · kr</option><option value="NOK">NOK · kr</option><option value="DKK">DKK · kr</option><option value="RON">RON</option><option value="BGN">BGN</option><option value="ISK">ISK</option><option value="TRY">TRY · ₺</option><option value="JPY">JPY · ¥</option><option value="CNY">CNY · ¥</option><option value="INR">INR · ₹</option><option value="BRL">BRL · R$</option><option value="NZD">NZD · $</option><option value="SGD">SGD · $</option><option value="ZAR">ZAR · R</option></select>
+        </label>
+        <p id="salary-rate-status" class="load-status" role="status" aria-live="polite">Loading latest reference rates…</p>
+      </section>
       <div class="tab-bar" role="tablist" aria-label="Career Radar views">
         <button id="profile-tab" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="profile-panel" data-tab-target="profile" tabindex="-1">Career profile</button>
 
@@ -157,10 +163,24 @@
             <label class="filter-control" for="shortlist-source">Source<select id="shortlist-source" aria-label="Source"><option value="">All sources</option></select></label>
             <label class="closed-check" for="shortlist-paid-only"><input id="shortlist-paid-only" type="checkbox"> Disclosed salary only</label>
           </div>
+          <div class="salary-filter-block" data-salary-filter="shortlist">
+            <label class="filter-control" for="shortlist-salary-period">Pay period
+              <select id="shortlist-salary-period"><option value="year" selected>Annual</option><option value="month">Monthly</option><option value="week">Weekly</option><option value="day">Daily</option><option value="hour">Hourly</option></select>
+            </label>
+            <div class="salary-filter-range">
+              <label class="filter-control" for="shortlist-salary-min">Minimum salary<input id="shortlist-salary-min" type="number" min="0" step="1000" placeholder="Min"></label>
+              <label class="filter-control" for="shortlist-salary-max">Maximum salary<input id="shortlist-salary-max" type="number" min="0" step="1000" placeholder="Max"></label>
+              <div class="dual-range" aria-label="Salary range slider">
+                <input id="shortlist-salary-min-range" type="range" min="0" max="250000" value="0" aria-label="Minimum salary slider">
+                <input id="shortlist-salary-max-range" type="range" min="0" max="250000" value="250000" aria-label="Maximum salary slider">
+              </div>
+              <p id="shortlist-salary-range-label" class="table-hint">Adjust the salary bounds in the selected pay period.</p>
+            </div>
+            <label class="closed-check" for="shortlist-hide-without-salary"><input id="shortlist-hide-without-salary" type="checkbox"> Hide jobs without salary range</label>
+          </div>
           <div class="quick-filters">
             <button type="button" class="quiet-button" data-keywords="ai product manager">AI Product Manager</button>
             <button type="button" class="quiet-button" data-keywords="ai product owner">AI Product Owner</button>
-            <a class="source-search" href="https://www.remoterocketship.com/remote-jobs/?page=1&amp;sort=DateAdded&amp;locations=Europe&amp;hideGhostJobs=true&amp;jobTitle=ai" target="_blank" rel="noopener noreferrer">Search Remote Rocketship ↗</a>
           </div>
           <details class="advanced-filters">
             <summary>More filters</summary>
@@ -202,7 +222,7 @@
             </tr></thead><tbody id="shortlist-job-rows"><tr class="empty-row"><td colspan="12">Loading roles…</td></tr></tbody></table>
           </div>
           <button id="shortlist-show-more" class="quiet-button more-results" type="button" hidden>Show more postings</button>
-          <p class="table-hint">Salary sorting uses the bottom of each disclosed range within its currency and pay period. EUR comes first. Roles without disclosed pay appear last.</p>
+          <p class="table-hint">Salary ranges are converted to the selected currency. Salary sorting uses numeric bounds and groups annual, monthly, weekly, daily, and hourly pay separately; unknown amounts appear last. Thresholds compare only the selected pay period.</p>
         </section>
       </section>
 
@@ -223,6 +243,21 @@
             <label class="filter-control" for="collected-minimum-rating">Minimum rating<input id="collected-minimum-rating" type="number" min="0" max="5" step="0.1" placeholder="0–5"></label>
             <label class="filter-control" for="collected-status">Status<select id="collected-status"><option value="">All statuses</option><option value="active">Active</option><option value="pending_absence">Pending review</option><option value="closed">Closed</option></select></label>
             <label class="closed-check" for="collected-show-closed"><input id="collected-show-closed" type="checkbox" checked> Include closed roles</label>
+          </div>
+          <div class="salary-filter-block" data-salary-filter="collected">
+            <label class="filter-control" for="collected-salary-period">Pay period
+              <select id="collected-salary-period"><option value="year" selected>Annual</option><option value="month">Monthly</option><option value="week">Weekly</option><option value="day">Daily</option><option value="hour">Hourly</option></select>
+            </label>
+            <div class="salary-filter-range">
+              <label class="filter-control" for="collected-salary-min">Minimum salary<input id="collected-salary-min" type="number" min="0" step="1000" placeholder="Min"></label>
+              <label class="filter-control" for="collected-salary-max">Maximum salary<input id="collected-salary-max" type="number" min="0" step="1000" placeholder="Max"></label>
+              <div class="dual-range" aria-label="Salary range slider">
+                <input id="collected-salary-min-range" type="range" min="0" max="250000" value="0" aria-label="Minimum salary slider">
+                <input id="collected-salary-max-range" type="range" min="0" max="250000" value="250000" aria-label="Maximum salary slider">
+              </div>
+              <p id="collected-salary-range-label" class="table-hint">Adjust the salary bounds in the selected pay period.</p>
+            </div>
+            <label class="closed-check" for="collected-hide-without-salary"><input id="collected-hide-without-salary" type="checkbox"> Hide jobs without salary range</label>
           </div>
         </section>
         <section class="results-section" aria-labelledby="collected-heading">
@@ -245,7 +280,7 @@
             </tr></thead><tbody id="collected-job-rows"><tr class="empty-row"><td colspan="12">Loading postings…</td></tr></tbody></table>
           </div>
           <button id="collected-show-more" class="quiet-button more-results" type="button" hidden>Show more postings</button>
-          <p class="table-hint">Browse and search the complete collected archive, including closed postings.</p>
+          <p class="table-hint">Browse and search the complete collected archive, including closed postings. Salary sorting uses numeric bounds, with pay periods grouped separately.</p>
         </section>
         <section class="source-section" aria-labelledby="coverage-title">
           <h2 id="coverage-title">Search coverage</h2>

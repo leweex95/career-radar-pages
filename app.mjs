@@ -86,6 +86,126 @@ export function columnValue(job, maps, key) {
   }
 }
 
+const RATE_CACHE_KEY = "career-radar-exchange-rates-v1";
+const RATE_MAX_AGE_MS = 60 * 60 * 1000;
+export function salaryPeriod(job) {
+  const raw = String(salarySource(job).period ?? "").toLowerCase();
+  if (["hour", "hourly", "hr", "per hour"].includes(raw)) return "hour";
+  if (["day", "daily", "per day"].includes(raw)) return "day";
+  if (["week", "weekly", "per week"].includes(raw)) return "week";
+  if (["month", "monthly", "per month"].includes(raw)) return "month";
+  if (["year", "yearly", "annual", "annually", "per year"].includes(raw)) return "year";
+  return null;
+}
+
+export function convertedSalaryRange(job, targetCurrency = "EUR", rates = {}) {
+  const source = salarySource(job);
+  const numeric = value => typeof value === "number" && Number.isFinite(value)
+    ? value : typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value)) ? Number(value) : null;
+  const minimum = numeric(job.salaryMin) ?? numeric(source.minimum);
+  const maximum = numeric(job.salaryMax) ?? numeric(source.maximum);
+  const currency = String(job.salaryCurrency || source.currency || "").toUpperCase();
+  const period = salaryPeriod(job);
+  if (minimum == null && maximum == null) return null;
+  if (!currency || !period) return null;
+  if (currency !== targetCurrency && (!Number.isFinite(rates[currency]) || !Number.isFinite(rates[targetCurrency]))) return null;
+  const factor = currency === targetCurrency ? 1 : rates[targetCurrency] / rates[currency];
+  if (!Number.isFinite(factor) || factor <= 0) return null;
+  return {
+    min: minimum == null ? null : minimum * factor,
+    max: maximum == null ? null : maximum * factor,
+    period,
+    currency: targetCurrency,
+    basis: job.salaryBasis && job.salaryBasis !== "unknown" ? job.salaryBasis : source.basis ?? null,
+  };
+}
+
+function salarySource(job) {
+  let raw = job.salaryOriginal;
+  if (typeof raw === "string" && /^\s*\{/.test(raw)) {
+    try { raw = JSON.parse(raw); } catch { /* keep the original string */ }
+  }
+  const record = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  return {
+    minimum: record.from ?? record.minimum ?? record.min,
+    maximum: record.to ?? record.maximum ?? record.max,
+    currency: record.currency,
+    period: job.salaryPeriod || record.period,
+    basis: record.type ?? record.basis,
+  };
+}
+
+function originalSalaryText(value) {
+  if (typeof value === "string") {
+    if (/^\s*\{/.test(value)) {
+      try { return originalSalaryText(JSON.parse(value)); } catch { /* use the text as supplied */ }
+    }
+    return value;
+  }
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const minimum = value.from ?? value.minimum ?? value.min;
+    const maximum = value.to ?? value.maximum ?? value.max;
+    const currency = value.currency ?? "";
+    const period = value.period ? ` / ${value.period}` : "";
+    if (minimum != null || maximum != null) return `${minimum ?? "—"}${maximum != null && maximum !== minimum ? `–${maximum}` : ""} ${currency}${period}`.trim();
+    return value.containsSalary === "VISIBLE" ? "Listed salary (range not parsed)" : "Salary details unavailable";
+  }
+  return "Not listed";
+}
+
+export async function fetchExchangeRates(fetcher = globalThis.fetch, now = Date.now()) {
+  try {
+    const cached = JSON.parse(globalThis.localStorage?.getItem(RATE_CACHE_KEY) ?? "null");
+    if (cached?.rates && typeof cached.date === "string" && Number.isFinite(cached.fetchedAt)
+        && now >= cached.fetchedAt && now - cached.fetchedAt < RATE_MAX_AGE_MS) return { ...cached, stale: false };
+  } catch { /* storage may be disabled or contain invalid data */ }
+  try {
+    const response = await fetcher("https://api.frankfurter.dev/v1/latest?base=EUR");
+    if (!response.ok) throw new Error("Exchange rate service unavailable");
+    const payload = await response.json();
+    if (typeof payload.date !== "string" || !payload.rates || typeof payload.rates !== "object") throw new Error("Invalid exchange rate response");
+    const rates = { ...payload.rates, EUR: 1 };
+    if (Object.values(rates).some(value => !Number.isFinite(value) || value <= 0)) throw new Error("Invalid exchange rates");
+    const result = { rates, date: payload.date, fetchedAt: now, stale: false };
+    try { globalThis.localStorage?.setItem(RATE_CACHE_KEY, JSON.stringify(result)); } catch { /* storage may be disabled */ }
+    return result;
+  } catch (error) {
+    try {
+      const cached = JSON.parse(globalThis.localStorage?.getItem(RATE_CACHE_KEY) ?? "null");
+      if (cached?.rates && typeof cached.date === "string" && Number.isFinite(cached.fetchedAt)
+          && now >= cached.fetchedAt && now - cached.fetchedAt <= 7 * 24 * 60 * 60 * 1000) {
+        return { ...cached, stale: true, error: error.message };
+      }
+    } catch { /* ignore invalid cache */ }
+    return { rates: { EUR: 1 }, date: null, stale: false, error: error.message };
+  }
+}
+
+export function filterSalaryRange(jobs, filters = {}, currency = "EUR", rates = {}) {
+  const hasBounds = filters.salaryMinimum !== "" && filters.salaryMinimum != null
+    || filters.salaryMaximum !== "" && filters.salaryMaximum != null;
+  const min = filters.salaryMinimum === "" || filters.salaryMinimum == null ? null : Number(filters.salaryMinimum);
+  const max = filters.salaryMaximum === "" || filters.salaryMaximum == null ? null : Number(filters.salaryMaximum);
+  return jobs.filter(job => {
+    const range = convertedSalaryRange(job, currency, rates);
+    if (!range) {
+      const source = salarySource(job);
+      const sourceHasRange = [job.salaryMin, job.salaryMax, source.minimum, source.maximum].some(value =>
+        (typeof value === "number" || typeof value === "string" && value.trim() !== "") && Number.isFinite(Number(value)));
+      return sourceHasRange && !hasBounds || !filters.hideWithoutSalary && !hasBounds;
+    }
+    if (filters.hideWithoutSalary && range.min == null && range.max == null) return false;
+    if (!hasBounds) return true;
+    if (filters.salaryPeriod && range.period !== filters.salaryPeriod) return false;
+    if (hasBounds) {
+      if (min != null && (!Number.isFinite(min) || (range.max != null && range.max < min) || range.max == null)) return false;
+      if (max != null && (!Number.isFinite(max) || (range.min != null && range.min > max) || range.min == null)) return false;
+    }
+    return true;
+  });
+}
+
 export function filterJobs(data, filters = {}, collection = data?.jobs) {
   if (!validatePublicData(data)) return [];
   if (!Array.isArray(collection)) return [];
@@ -115,11 +235,12 @@ export function filterJobs(data, filters = {}, collection = data?.jobs) {
     if (minimumRating != null && (!Number.isFinite(minimumRating) || rating == null || rating < minimumRating)) return false;
     if (filters.paidOnly && isUnknown(job.salaryOriginal)) return false;
     if (filters.keywords && !matchesKeywords(job, filters.keywords)) return false;
-    if (salaryQuery && !String(job.salaryOriginal ?? "").toLocaleLowerCase().includes(salaryQuery)) return false;
+    if (salaryQuery && !originalSalaryText(job.salaryOriginal).toLocaleLowerCase().includes(salaryQuery)) return false;
     if (query) {
       const searchable = [
         company?.name, job.title, job.descriptionText, job.locationOriginal,
-        job.salaryOriginal, job.workplace, job.geographyDecision, job.status,
+        originalSalaryText(job.salaryOriginal), job.salaryCurrency, job.salaryPeriod, job.salaryBasis,
+        job.workplace, job.geographyDecision, job.status,
         job.roleFit, job.roleFitReason, ...(Array.isArray(job.roleFitEvidence) ? job.roleFitEvidence : []),
         job.source, job.boardId, company?.ratingEvidence, company?.identityEvidence,
       ].filter((value) => typeof value === "string").join(" ").toLocaleLowerCase();
@@ -201,6 +322,7 @@ const CURRENCIES = { "€": "EUR", "£": "GBP", "$": "$", "US$": "USD", "CA$": "
 const SALARY_AMOUNT = /^(?:((?:US|CA|C|A)?\$|€|£|[A-Z]{3})\s*)?(\d{1,3}(?:[., \u00a0\u202f]\d{3})+|\d+(?:[.,]\d+)?)\s*([kKmM])?(?:\s*([A-Z]{3}|€|£|\$)\b|\s*([€£$]))?(?=$|[\s–—+/-])/u;
 
 function salaryRank(text) {
+  if (typeof text !== "string") return null;
   if (isUnknown(text)) return null;
   const base = text.split("•", 1)[0].trim();
   const amount = base.replace(/^(?:from|starting at)\s+/i, "").match(SALARY_AMOUNT);
@@ -214,6 +336,13 @@ function salaryRank(text) {
   const code = CURRENCIES[currency] ?? currency;
   const group = `0:${code === "EUR" ? "" : code}:${period === "hr" ? "hour" : period ?? "annual"}`;
   return { group, currency: code, period: period === "hr" ? "hour" : period ?? "annual", amount: numeric * ({ k: 1_000, m: 1_000_000 }[amount[3]?.toLowerCase()] ?? 1) };
+}
+
+function salarySortValue(job, currency, rates) {
+  const converted = convertedSalaryRange(job, currency, rates);
+  if (converted) return { ...converted, group: `0:${({ year: "0", month: "1", week: "2", day: "3", hour: "4" })[converted.period]}` };
+  const legacy = salaryRank(job.salaryOriginal);
+  return legacy ? { ...legacy, group: legacy.group } : null;
 }
 
 export function annualEurLowerBound(salary) {
@@ -300,18 +429,20 @@ function isUnknown(value) {
   return value == null || (typeof value === "string" && value.trim() === "");
 }
 
-export function sortJobs(data, jobs, sortKey = "title", direction = "asc") {
+export function sortJobs(data, jobs, sortKey = "title", direction = "asc", salaryOptions = {}) {
   if (!validatePublicData(data)) return [];
   const maps = mapsFor(data);
   const multiplier = direction === "desc" ? -1 : 1;
-  const ranks = sortKey === "salary" ? new Map(jobs.map((job) => [job, salaryRank(job.salaryOriginal)])) : null;
+  const ranks = sortKey === "salary" ? new Map(jobs.map((job) => [job, salarySortValue(job, salaryOptions.currency ?? "EUR", salaryOptions.rates ?? {})])) : null;
   return [...jobs].sort((left, right) => {
     if (ranks) {
       const first = ranks.get(left);
       const second = ranks.get(right);
       if (Boolean(first) !== Boolean(second)) return first ? -1 : 1;
       if (first && second) {
-        const comparison = first.group.localeCompare(second.group) || (first.amount - second.amount) * multiplier;
+        const comparison = first.group.localeCompare(second.group)
+          || ((first.min ?? first.amount ?? first.max ?? 0) - (second.min ?? second.amount ?? second.max ?? 0)) * multiplier
+          || ((first.max ?? first.amount ?? 0) - (second.max ?? second.amount ?? 0)) * multiplier;
         if (comparison) return comparison;
       }
     }
@@ -389,14 +520,14 @@ function sourceLabel(source, board) {
   return `${source.toUpperCase()} · ${board}`;
 }
 
-function formatColumn(job, maps, key) {
+function formatColumn(job, maps, key, salaryOptions = {}) {
   const company = maps.companies.get(job.companyId);
   const value = columnValue(job, maps, key);
   switch (key) {
     case "workplace": return WORKPLACE_LABELS[job.workplace] ?? WORKPLACE_LABELS.unknown;
     case "source": return sourceLabel(job.source, job.boardId);
     case "geography": return GEOGRAPHY_LABELS[job.geographyDecision] ?? "Uncertain";
-    case "salary": return job.salaryOriginal || "Not listed";
+    case "salary": return formatConvertedSalary(job, salaryOptions.currency, salaryOptions.rates);
     case "rating": {
       if (value == null) return "Not rated";
       return `${value.toFixed(1)} / 5`;
@@ -409,6 +540,18 @@ function formatColumn(job, maps, key) {
     }
     default: return String(value || (key === "location" ? "Not specified" : "?"));
   }
+}
+
+export function formatConvertedSalary(job, currency = "EUR", rates = {}) {
+  const range = convertedSalaryRange(job, currency, rates);
+  if (!range) return originalSalaryText(job.salaryOriginal);
+  const number = new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 });
+  const low = range.min == null ? "—" : number.format(range.min);
+  const high = range.max == null ? "—" : number.format(range.max);
+  const span = range.min != null && range.max != null && range.min === range.max ? low : `${low} – ${high}`;
+  const rawBasis = String(range.basis ?? "").toLowerCase();
+  const basis = ["gross", "net", "b2b", "uop"].includes(rawBasis) ? ` · ${rawBasis}` : "";
+  return `${span} / ${range.period}${basis}`;
 }
 
 function renderSourceChecks(sources) {
@@ -439,13 +582,93 @@ function addDetailField(parent, label, value) {
   parent.append(item);
 }
 
-function renderDetails(job, company, source) {
+let detailTabSequence = 0;
+
+function renderPersonalFit(job, personal) {
+  const section = document.createElement("section");
+  section.className = "personal-fit-panel";
+  appendText(section, "h3", "Your fit for this role");
+  const match = personal?.matches?.get(job.id) ?? null;
+  const profileVersion = personal?.profileVersion ?? null;
+  const assessmentVersion = match?.profileVersion ?? null;
+  const isStale = Boolean(match && (match.assessmentFreshness === "stale"
+    || (profileVersion != null && assessmentVersion != null && profileVersion !== assessmentVersion)));
+  if (!personal?.loaded || personal.loading) {
+    appendText(section, "p", "Checking for your saved private profile and match assessment…", "profile-note");
+  } else if (!personal.profileAvailable) {
+    appendText(section, "p", "No saved profile is available here yet. Save a CV/profile from the Career profile tab to see private fit analysis.", "profile-note");
+  } else if (personal.source === "browser" && (!match || match.assessmentStatus !== "complete")) {
+    const broad = Number.isFinite(match?.retrievalScore) ? ` Broad role relevance: ${Math.round(match.retrievalScore * 100)}%.` : "";
+    appendText(section, "p", `Your browser profile is saved, but this browser does not have a full qualification assessment for this posting.${broad} Connect the private Windows runner to assess it.`, "profile-note");
+  } else if (isStale) {
+    appendText(section, "p", "⚠ Likely outdated: your CV or LinkedIn profile changed after this assessment. Reassess using the active profile.", "assessment-freshness assessment-stale");
+  } else if (match?.assessmentStatus === "complete" && match.assessmentFreshness !== "stale"
+      && (profileVersion == null || assessmentVersion == null || profileVersion === assessmentVersion)) {
+    appendText(section, "p", `✓ Fit assessment up to date${assessmentVersion == null ? "" : ` · profile v${assessmentVersion}`}`, "assessment-freshness assessment-current");
+  } else if (match?.assessmentStatus === "failed") {
+    appendText(section, "p", `⚠ The last fit assessment failed.${match.assessmentError ? ` ${match.assessmentError}` : " Retry it when the private runner is available."}`, "assessment-freshness assessment-stale");
+  } else {
+    appendText(section, "p", "This role has not been assessed against your saved qualifications yet.", "profile-note");
+  }
+
+  const assessment = match?.assessment && typeof match.assessment === "object" ? match.assessment : match;
+  if (match?.assessmentStatus === "complete" && !isStale) {
+    appendText(section, "p", `${match.qualificationScore ?? match.score ?? assessment.qualification_score ?? "—"}/100 qualification fit · ${match.preferenceScore ?? assessment.preference_score ?? "—"}/100 preference fit · ${match.confidence ?? assessment.confidence ?? "unknown"} confidence`, "profile-score");
+    appendText(section, "p", `Mandatory requirements: ${match.mandatoryAssessment ?? assessment.mandatory_assessment ?? "unknown"} · Responsibilities: ${match.responsibilityAlignment ?? assessment.responsibility_alignment ?? "unknown"} · Technical/domain: ${match.technicalDomainAlignment ?? assessment.technical_domain_alignment ?? "unknown"} · Leadership: ${match.leadershipAlignment ?? assessment.leadership_alignment ?? "unknown"}`, "profile-note");
+    if (match.explanation ?? assessment.explanation) appendText(section, "p", match.explanation ?? assessment.explanation, "profile-note");
+    const matched = match.matched ?? (assessment.matched_requirements ?? []).map(item => item.text);
+    const gaps = match.gaps ?? (assessment.confirmed_gaps ?? []).map(item => item.text);
+    const unknown = match.unknown ?? (assessment.unknown_qualifications ?? []).map(item => item.text);
+    const transferable = match.transferableStrengths ?? assessment.transferable_strengths ?? [];
+    if (matched.length) appendText(section, "p", `Supported: ${matched.join("; ")}`, "profile-note");
+    if (gaps.length) appendText(section, "p", `Confirmed gaps: ${gaps.join("; ")}`, "profile-note");
+    if (unknown.length) appendText(section, "p", `Unknown from available evidence: ${unknown.join("; ")}`, "profile-note");
+    if (transferable.length) appendText(section, "p", `Transferable strengths: ${transferable.join("; ")}`, "profile-note");
+  } else if (Number.isFinite(match?.retrievalScore)) {
+    appendText(section, "p", `Broad retrieval relevance ${Math.round(match.retrievalScore * 100)} · detailed qualification assessment not run`, "profile-note");
+  }
+  const action = document.createElement("button");
+  action.type = "button";
+  action.className = "quiet-button reassess-fit";
+  action.dataset.reassessJob = job.id;
+  action.textContent = "↻ Reassess fit";
+  action.disabled = !personal?.runnerAvailable || !personal?.profileAvailable;
+  action.title = personal?.runnerAvailable ? "Reassess this posting with the active private profile" : "Start the private Windows Career Radar runner to reassess a role";
+  section.append(action);
+  if (!personal?.runnerAvailable) appendText(section, "p", "Targeted reassessment requires the private Windows runner; no profile text is sent to GitHub Pages.", "profile-note");
+  return section;
+}
+
+function renderDetails(job, company, source, personal) {
   const content = document.createElement("div");
   content.className = "detail-content";
+  const tabId = `job-details-${++detailTabSequence}`;
+  const tabList = appendText(content, "div", "", "detail-tabs");
+  tabList.setAttribute("role", "tablist");
+  tabList.setAttribute("aria-label", `Details for ${job.title}`);
+  const applicantButton = appendText(tabList, "button", "Applicant information", "detail-tab");
+  applicantButton.type = "button";
+  applicantButton.id = `${tabId}-applicant-tab`;
+  applicantButton.setAttribute("role", "tab");
+  applicantButton.setAttribute("aria-selected", "true");
+  applicantButton.setAttribute("aria-controls", `${tabId}-applicant`);
+  applicantButton.dataset.detailTab = "applicant";
+  const reproducibilityButton = appendText(tabList, "button", "Discovery record", "detail-tab");
+  reproducibilityButton.type = "button";
+  reproducibilityButton.id = `${tabId}-source-tab`;
+  reproducibilityButton.setAttribute("role", "tab");
+  reproducibilityButton.setAttribute("aria-selected", "false");
+  reproducibilityButton.setAttribute("aria-controls", `${tabId}-source`);
+  reproducibilityButton.tabIndex = -1;
+  reproducibilityButton.dataset.detailTab = "source";
+
+  const applicant = appendText(content, "section", "", "detail-tab-panel");
+  applicant.id = `${tabId}-applicant`;
+  applicant.setAttribute("role", "tabpanel");
+  applicant.setAttribute("aria-labelledby", applicantButton.id);
+  applicant.tabIndex = 0;
   const grid = document.createElement("dl");
   grid.className = "detail-grid";
-  addDetailField(grid, "Job ID", job.id);
-  addDetailField(grid, "External source ID", job.sourceJobId);
   addDetailField(grid, "Employment / contract type", [job.employmentType, job.contractType].filter(Boolean).join(" · ") || null);
   addDetailField(grid, "Location as listed", job.locationOriginal);
   addDetailField(grid, "Source workplace label", job.sourceWorkplaceType);
@@ -454,37 +677,22 @@ function renderDetails(job, company, source) {
   addDetailField(grid, "Workplace evidence", job.workplaceEvidence);
   addDetailField(grid, "EU eligibility", GEOGRAPHY_LABELS[job.geographyDecision] ?? "Uncertain");
   addDetailField(grid, "Eligibility evidence", job.geographyEvidence);
-  addDetailField(grid, "Geography decision basis", job.geographyReason);
-  addDetailField(grid, "Salary as published", job.salaryOriginal);
+  addDetailField(grid, "Salary as published", originalSalaryText(job.salaryOriginal));
   const normalizedSalary = job.annualEurMin === null || job.annualEurMin === undefined
     ? null
     : `${new Intl.NumberFormat(undefined, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(job.annualEurMin)}${job.annualEurMax && job.annualEurMax !== job.annualEurMin ? ` – ${new Intl.NumberFormat(undefined, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(job.annualEurMax)}` : ""} / year`;
   addDetailField(grid, "Normalized annual EUR gross (only when source says gross)", normalizedSalary);
   addDetailField(grid, "Salary basis", job.salaryBasis ?? "unknown");
-  addDetailField(grid, "Salary disclosure", job.salaryDisclosureStatus?.replaceAll("_", " "));
-  addDetailField(grid, "First seen", job.firstSeenAt ? formatDate(job.firstSeenAt) : null);
-  addDetailField(grid, "Last seen", job.lastSeenAt ? formatDate(job.lastSeenAt) : null);
-  addDetailField(grid, "Status", ({ active: "Active", pending_absence: "Pending review", closed: "Closed" })[job.status] ?? "Unknown");
-  addDetailField(grid, "Closure reason", job.closureReason);
-  addDetailField(grid, "Source", sourceLabel(job.source, job.boardId));
-  if (Array.isArray(job.sourceProvenance) && job.sourceProvenance.length > 1) {
-    addDetailField(grid, "Also found on", job.sourceProvenance
-      .filter((item) => item.source !== job.source || item.boardId !== job.boardId)
-      .map((item) => sourceLabel(item.source, item.boardId)).join(", "));
-  }
-  addDetailField(grid, "Last complete source observation", source?.lastSuccessfulAt ? formatDate(source.lastSuccessfulAt) : null);
-  addDetailField(grid, "Career Radar fit", ({ strong: "Strong match", adjacent: "Product-adjacent", not_relevant: "Not a match", not_screened: "Not screened" })[job.roleFit] ?? "Not screened");
+  addDetailField(grid, "Role category", ({ strong: "Strong match", adjacent: "Product-adjacent", not_relevant: "Not a match", not_screened: "Not screened" })[job.roleFit] ?? "Not screened");
   addDetailField(grid, "Role family", job.roleFamily?.replaceAll("_", " "));
-  addDetailField(grid, "Fit rationale", job.roleFitReason);
-  addDetailField(grid, "Fit evidence", Array.isArray(job.roleFitEvidence) ? job.roleFitEvidence.join("\n\n") : null);
-  content.append(grid);
-
+  applicant.append(grid);
+  applicant.append(renderPersonalFit(job, personal));
   const description = document.createElement("section");
   description.className = "detail-description";
   const rocketship = job.source === "remote_rocketship";
   appendText(description, "h3", rocketship ? "Listing notes" : "Full description");
   appendText(description, "p", job.descriptionText, "description-text");
-  content.append(description);
+  applicant.append(description);
 
   const links = document.createElement("div");
   links.className = "detail-links";
@@ -492,7 +700,7 @@ function renderDetails(job, company, source) {
   if (!rocketship) appendSafeLink(links, job.jobUrl, "Open source posting", "secondary-link");
   appendSafeLink(links, company?.website, "Company website", "secondary-link");
   appendSafeLink(links, company?.glassdoorProfileUrl, "Glassdoor profile", "secondary-link");
-  content.append(links);
+  applicant.append(links);
 
   if (company?.glassdoorRating != null) {
     const rating = document.createElement("section");
@@ -507,24 +715,163 @@ function renderDetails(job, company, source) {
     if (Array.isArray(company.ratingSourceUrls)) {
       company.ratingSourceUrls.forEach((url, index) => appendSafeLink(rating, url, `Rating source ${index + 1}`, "secondary-link"));
     }
-    content.append(rating);
+    applicant.append(rating);
   }
+
+  const reproducibility = appendText(content, "section", "", "detail-tab-panel");
+  reproducibility.id = `${tabId}-source`;
+  reproducibility.setAttribute("role", "tabpanel");
+  reproducibility.setAttribute("aria-labelledby", reproducibilityButton.id);
+  reproducibility.tabIndex = 0;
+  reproducibility.hidden = true;
+  const record = document.createElement("dl");
+  record.className = "detail-grid";
+  addDetailField(record, "Career Radar job ID", job.id);
+  addDetailField(record, "External source ID", job.sourceJobId);
+  addDetailField(record, "Primary source and board", sourceLabel(job.source, job.boardId));
+  addDetailField(record, "Source job URL", safeApplicationUrl(job.jobUrl) || safeApplicationUrl(job.applyUrl));
+  addDetailField(record, "Salary disclosure state", job.salaryDisclosureStatus?.replaceAll("_", " "));
+  addDetailField(record, "First seen", job.firstSeenAt ? formatDate(job.firstSeenAt) : null);
+  addDetailField(record, "Last seen", job.lastSeenAt ? formatDate(job.lastSeenAt) : null);
+  addDetailField(record, "Listing status", ({ active: "Active", pending_absence: "Pending review", closed: "Closed" })[job.status] ?? "Unknown");
+  addDetailField(record, "Closure reason", job.closureReason);
+  addDetailField(record, "Last complete source observation", source?.lastSuccessfulAt ? formatDate(source.lastSuccessfulAt) : null);
+  addDetailField(record, "Source completeness", source?.complete === true ? "Complete inventory observation" : "Partial or unknown inventory observation");
+  if (Array.isArray(job.sourceProvenance) && job.sourceProvenance.length > 1) {
+    addDetailField(record, "Other discovery sources", job.sourceProvenance
+      .filter((item) => item.source !== job.source || item.boardId !== job.boardId)
+      .map((item) => sourceLabel(item.source, item.boardId)).join(", "));
+  }
+  reproducibility.append(record);
   return content;
 }
 
 function initialize() {
   const publication = document.querySelector("#publication-time");
   if (!publication) return;
-  const filterNames = ["keywords", "paidOnly", "query", "company", "source", "workplace", "geography", "status", "salary", "rating", "minimumRating", "showClosed"];
-  const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "", geography: "", status: "", salary: "", rating: "", minimumRating: "", showClosed: false });
+  const filterNames = ["keywords", "paidOnly", "query", "company", "source", "workplace", "geography", "status", "salary", "rating", "minimumRating", "showClosed", "salaryPeriod", "salaryMinimum", "salaryMaximum", "hideWithoutSalary"];
+  const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "", geography: "", status: "", salary: "", rating: "", minimumRating: "", showClosed: false, salaryPeriod: "year", salaryMinimum: "", salaryMaximum: "", hideWithoutSalary: false });
   const pageSize = 50;
   const views = {
     shortlist: { collection: "discovery", filters: defaultFilters(), sortKey: "salary", direction: "desc", expanded: new Set(), limit: pageSize },
     collected: { collection: "collectedJobs", filters: { ...defaultFilters(), showClosed: true }, sortKey: "title", direction: "asc", expanded: new Set(), limit: pageSize },
   };
+  const controlSuffix = { salaryMinimum: "salary-min", salaryMaximum: "salary-max" };
   const controls = Object.fromEntries(Object.keys(views).map((name) => [name, Object.fromEntries(
-    filterNames.map((key) => [key, document.querySelector(`#${name}-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`)]),
+    filterNames.map((key) => [key, document.querySelector(`#${name}-${controlSuffix[key] ?? key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`)]),
   )]));
+  let currency = "EUR";
+  let rateData = { rates: { EUR: 1 }, date: null, error: null };
+  const currencyControl = document.querySelector("#salary-currency");
+  const rateStatus = document.querySelector("#salary-rate-status");
+  const localBackend = document.querySelector('meta[name="career-profile-backend"]')?.content === "local";
+  const appState = {
+    data: null, discovery: [], scores: null,
+    personal: { loaded: false, loading: false, pending: null, source: null, profileAvailable: false,
+      runnerAvailable: false, profileVersion: null, matches: new Map() },
+  };
+  const renderAll = () => Object.keys(views).forEach(renderTable);
+  currencyControl?.addEventListener("change", () => { currency = currencyControl.value; renderAll(); });
+
+  async function privateRequest(path, payload = null, timeoutMs = 8_000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const headers = {};
+    if (payload) headers["Content-Type"] = "application/json";
+    if (localBackend) headers["X-Career-Profile-Token"] = sessionStorage.getItem("career-profile-token") || "";
+    try {
+      const base = localBackend ? "" : "http://127.0.0.1:8765";
+      const response = await fetch(`${base}/api${path}`, {
+        method: payload ? "POST" : "GET", headers,
+        body: payload ? JSON.stringify(payload) : undefined,
+        cache: "no-store", signal: controller.signal,
+      });
+      const value = await response.json();
+      if (!response.ok) throw new Error(value.error || "Private profile data is unavailable.");
+      return value;
+    } finally { clearTimeout(timer); }
+  }
+
+  function setPersonalProfile(value, source, runnerAvailable) {
+    const candidate = value?.profile?.candidate_profile ?? value?.profile?.candidateProfile ?? null;
+    appState.personal = {
+      ...appState.personal, loaded: true, loading: false, pending: null,
+      source, runnerAvailable, profileAvailable: Boolean(value?.profile),
+      profileVersion: candidate?.profile_version ?? null,
+      matches: new Map((Array.isArray(value?.matches) ? value.matches : []).map(match => [match.id ?? match.job_id, match])),
+    };
+  }
+
+  async function loadPersonalAssessments(force = false) {
+    const personal = appState.personal;
+    if (personal.pending) return personal.pending;
+    if (personal.loaded && !force) return;
+    personal.loading = true;
+    personal.pending = (async () => {
+      try {
+        if (localBackend) {
+          const value = await privateRequest("/profile");
+          setPersonalProfile(value, "runner", true);
+        } else {
+          try {
+            const bridge = await privateRequest("/bridge", null, 2_500);
+            if (bridge.available === true) {
+              const value = await privateRequest("/profile");
+              setPersonalProfile(value, "runner", true);
+            } else throw new Error("Private runner is unavailable.");
+          } catch {
+            const value = await (await import("./profile-browser.mjs")).readBrowserProfile();
+            setPersonalProfile(value, "browser", false);
+          }
+        }
+      } catch {
+        setPersonalProfile(null, "none", false);
+      }
+      renderAll();
+    })();
+    try { await personal.pending; } finally { personal.pending = null; }
+  }
+
+  async function reassessJob(jobId, button) {
+    button.disabled = true;
+    button.textContent = "↻ Reassessing…";
+    try {
+      const result = await privateRequest("/score", { qualifications: null, job_id: jobId, force: true }, 120_000);
+      const match = result.jobs?.find(item => item.id === jobId);
+      if (!match) throw new Error("The runner returned no assessment for this posting.");
+      const previous = appState.personal.matches.get(jobId) ?? {};
+      appState.personal.matches.set(jobId, { ...previous, ...match, assessmentStatus: match.status,
+        assessmentFreshness: match.assessmentFreshness ?? (match.status === "complete" ? "current" : "stale") });
+      if (match.profileVersion != null) appState.personal.profileVersion = match.profileVersion;
+      renderAll();
+    } catch (error) {
+      appState.personal.matches.set(jobId, {
+        ...(appState.personal.matches.get(jobId) ?? {}), status: "failed", assessmentStatus: "failed",
+        assessmentFreshness: "stale", assessmentError: error.message || "Private reassessment could not finish.",
+      });
+      renderAll();
+    }
+  }
+
+  function markProfileChanged() {
+    for (const [id, match] of appState.personal.matches) {
+      appState.personal.matches.set(id, { ...match, assessmentFreshness: "stale" });
+    }
+    appState.personal.loaded = false;
+    appState.scores = null;
+    const scoreFile = document.querySelector("#private-match-file");
+    if (scoreFile) scoreFile.value = "";
+    const scoreStatus = document.querySelector("#private-match-status");
+    if (scoreStatus) scoreStatus.textContent = "Profile changed. Imported scores were cleared; existing role assessments need checking.";
+    renderAll();
+    if (Object.values(views).some(view => view.expanded.size)) void loadPersonalAssessments(true);
+  }
+
+  window.addEventListener("career-profile-changed", markProfileChanged);
+  if (typeof BroadcastChannel !== "undefined") {
+    const profileChannel = new BroadcastChannel("career-radar-profile");
+    profileChannel.addEventListener("message", markProfileChanged);
+  }
 
   function updateFilters(name) {
     views[name].limit = pageSize;
@@ -546,10 +893,30 @@ function initialize() {
     for (const control of Object.values(controls[name])) {
       control?.addEventListener(control.matches("select, [type=checkbox]") ? "change" : "input", () => updateFilters(name));
     }
+    const minRange = document.querySelector(`#${name}-salary-min-range`);
+    const maxRange = document.querySelector(`#${name}-salary-max-range`);
+    const minInput = controls[name].salaryMinimum;
+    const maxInput = controls[name].salaryMaximum;
+    const syncRange = (which, source) => {
+      const low = Number(minRange?.value ?? 0), high = Number(maxRange?.value ?? 0);
+      if (source === "slider") {
+        if (which === "min") minInput.value = String(Math.min(Number(minRange.value), high));
+        else maxInput.value = String(Math.max(Number(maxRange.value), low));
+      } else {
+        if (which === "min" && minInput.value !== "") minRange.value = String(Math.min(Number(minInput.value), high));
+        if (which === "max" && maxInput.value !== "") maxRange.value = String(Math.max(Number(maxInput.value), low));
+      }
+      updateFilters(name);
+    };
+    minRange?.addEventListener("input", () => syncRange("min", "slider"));
+    maxRange?.addEventListener("input", () => syncRange("max", "slider"));
+    minInput?.addEventListener("change", () => syncRange("min", "input"));
+    maxInput?.addEventListener("change", () => syncRange("max", "input"));
     document.querySelector(`#${name}-clear-filters`)?.addEventListener("click", () => {
       for (const control of Object.values(controls[name])) {
         if (!control) continue;
         if (control.type === "checkbox") control.checked = control.defaultChecked;
+        else if (control.tagName === "SELECT") control.selectedIndex = [...control.options].findIndex(option => option.defaultSelected);
         else control.value = "";
       }
       updateFilters(name);
@@ -576,13 +943,42 @@ function initialize() {
       tbody.querySelectorAll("tr[data-job-id]")[firstNewRow]?.querySelector("a, button")?.focus();
     });
     tbody?.addEventListener("click", (event) => {
+      const reassess = event.target.closest("[data-reassess-job]");
+      if (reassess) {
+        event.preventDefault();
+        void reassessJob(reassess.dataset.reassessJob, reassess);
+        return;
+      }
+      const detailTab = event.target.closest("[data-detail-tab]");
+      if (detailTab) {
+        const detailTabs = [...detailTab.closest('[role="tablist"]').querySelectorAll('[role="tab"]')];
+        for (const tab of detailTabs) {
+          const active = tab === detailTab;
+          tab.setAttribute("aria-selected", active ? "true" : "false");
+          tab.tabIndex = active ? 0 : -1;
+          document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
+        }
+        return;
+      }
       const button = event.target.closest("[data-open-job]");
       if (!button) return;
       const id = button.dataset.openJob;
       if (views[name].expanded.has(id)) views[name].expanded.delete(id);
       else views[name].expanded.add(id);
       renderTable(name);
+      if (views[name].expanded.has(id)) void loadPersonalAssessments();
       [...tbody.querySelectorAll("[data-open-job]")].find((item) => item.dataset.openJob === id)?.focus();
+    });
+    tbody?.addEventListener("keydown", (event) => {
+      const current = event.target.closest("[data-detail-tab]");
+      if (!current || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const siblings = [...current.closest('[role="tablist"]').querySelectorAll('[role="tab"]')];
+      const index = siblings.indexOf(current);
+      const next = event.key === "Home" ? siblings[0] : event.key === "End" ? siblings.at(-1)
+        : siblings[(index + (event.key === "ArrowRight" ? 1 : siblings.length - 1)) % siblings.length];
+      next.click();
+      next.focus();
     });
   }
 
@@ -638,21 +1034,22 @@ function initialize() {
         option.textContent = company.name;
         companyFilter?.append(option);
       }
-      if (name === "shortlist") {
-        const providers = [...new Set(data.sources.map((source) => source.ats))].sort();
-        for (const provider of providers) {
-          const option = document.createElement("option");
-          option.value = provider;
-          option.textContent = sourceLabel(provider, "");
-          sourceFilter?.append(option);
-        }
-      }
+      const sourceGroups = new Map();
       for (const source of data.sources) {
-        const option = document.createElement("option");
-        option.value = `${source.ats}:${source.boardId}`;
-        option.textContent = source.ats === "remote_rocketship" && source.boardId === "daily" && name === "shortlist"
-          ? "Remote Rocketship · Daily collection" : sourceLabel(source.ats, source.boardId);
-        sourceFilter?.append(option);
+        if (!sourceGroups.has(source.ats)) sourceGroups.set(source.ats, new Map());
+        sourceGroups.get(source.ats).set(source.boardId, source);
+      }
+      for (const provider of [...sourceGroups.keys()].sort()) {
+        const group = document.createElement("optgroup");
+        group.label = sourceLabel(provider, "");
+        for (const source of [...sourceGroups.get(provider).values()].sort((a, b) => a.boardId.localeCompare(b.boardId))) {
+          const option = document.createElement("option");
+          option.value = `${source.ats}:${source.boardId}`;
+          option.textContent = source.ats === "remote_rocketship" && source.boardId === "daily" && name === "shortlist"
+            ? "Daily collection" : source.boardId;
+          group.append(option);
+        }
+        sourceFilter?.append(group);
       }
     }
     renderSourceChecks(data.sources);
@@ -685,8 +1082,28 @@ function initialize() {
     if (!data || !current || !tbody || !status) return;
     const maps = mapsFor(data);
     const collection = current.collection === "discovery" ? appState.discovery : data[current.collection];
-    const filtered = filterJobs(data, current.filters, collection);
-    const sorted = sortJobs(data, filtered, current.sortKey, current.direction);
+    const filteredBase = filterJobs(data, current.filters, collection);
+    const filtered = filterSalaryRange(filteredBase, current.filters, currency, rateData.rates);
+    const sorted = sortJobs(data, filtered, current.sortKey, current.direction, { currency, rates: rateData.rates });
+    const rangeCandidates = filterJobs(data, { ...current.filters, salaryMinimum: "", salaryMaximum: "", hideWithoutSalary: false }, collection)
+      .map(job => convertedSalaryRange(job, currency, rateData.rates))
+      .filter(range => range && range.period === current.filters.salaryPeriod && range.min != null && range.max != null);
+    const dynamicMax = Math.max(1000, Math.ceil(Math.max(0, ...rangeCandidates.map(range => range.max)) / 1000) * 1000);
+    const minSlider = document.querySelector(`#${name}-salary-min-range`);
+    const maxSlider = document.querySelector(`#${name}-salary-max-range`);
+    for (const slider of [minSlider, maxSlider]) if (slider) slider.max = String(dynamicMax);
+    if (minSlider && current.filters.salaryMinimum === "") minSlider.value = "0";
+    if (maxSlider && current.filters.salaryMaximum === "") maxSlider.value = String(dynamicMax);
+    const rangeTrack = document.querySelector(`[data-salary-filter="${name}"] .dual-range`);
+    if (rangeTrack) {
+      const lower = Number(minSlider?.value ?? 0), upper = Number(maxSlider?.value ?? dynamicMax);
+      rangeTrack.style.setProperty("--range-low", `${Math.max(0, Math.min(100, lower / dynamicMax * 100))}%`);
+      rangeTrack.style.setProperty("--range-high", `${Math.max(0, Math.min(100, upper / dynamicMax * 100))}%`);
+    }
+    const rangeLabel = document.querySelector(`#${name}-salary-range-label`);
+    if (rangeLabel) rangeLabel.textContent = rangeCandidates.length
+      ? `Available ${current.filters.salaryPeriod} range: ${new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(Math.min(...rangeCandidates.map(range => range.min)))} – ${new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(Math.max(...rangeCandidates.map(range => range.max)))}.`
+      : `No convertible ${current.filters.salaryPeriod} salary ranges in this filtered result set.`;
     const rows = [];
     for (const job of sorted.slice(0, current.limit)) {
       const row = document.createElement("tr");
@@ -696,7 +1113,7 @@ function initialize() {
         const cell = document.createElement("td");
         cell.setAttribute("role", "cell");
         cell.dataset.column = column.key;
-        const value = formatColumn(job, maps, column.key);
+        const value = formatColumn(job, maps, column.key, { currency, rates: rateData.rates });
         if (column.key === "rating") cell.className = value === "Not rated" ? "muted-cell" : "rating-cell";
         if (column.key === "status") cell.className = `status-cell status-${job.status}`;
         if (column.key === "geography") cell.className = `geo-cell geo-${job.geographyDecision}`;
@@ -735,7 +1152,7 @@ function initialize() {
         detailRow.id = `${name}-details-${job.id}`;
         const cell = document.createElement("td");
         cell.colSpan = TABLE_COLUMNS.length + 1;
-        cell.append(renderDetails(job, maps.companies.get(job.companyId), maps.sources.get(`${job.source}:${job.boardId}`)));
+        cell.append(renderDetails(job, maps.companies.get(job.companyId), maps.sources.get(`${job.source}:${job.boardId}`), appState.personal));
         detailRow.append(cell);
         rows.push(detailRow);
       }
@@ -769,22 +1186,16 @@ function initialize() {
     });
   }
 
-  const appState = { data: null, discovery: [], scores: null };
+  fetchExchangeRates().then(rates => {
+    rateData = rates;
+    if (rateStatus) rateStatus.textContent = rates.date
+      ? `Latest reference rates: ${rates.date}${rates.stale ? " (cached; refresh unavailable)" : ""}. Converted amounts are approximate.`
+      : "Reference rates unavailable; non-EUR conversions are not shown.";
+    renderAll();
+  });
   const scoreFile = document.querySelector("#private-match-file");
   const scoreStatus = document.querySelector("#private-match-status");
   if (scoreFile) scoreFile.disabled = true;
-  const clearPrivateScores = () => {
-    if (!scoreFile?.value && !appState.scores) return;
-    scoreFile.value = "";
-    appState.scores = null;
-    scoreStatus.textContent = "Profile changed. Import scores for your current qualifications.";
-    renderTable("shortlist");
-  };
-  window.addEventListener("career-profile-changed", clearPrivateScores);
-  if (typeof BroadcastChannel !== "undefined") {
-    const profileChannel = new BroadcastChannel("career-radar-profile");
-    profileChannel.addEventListener("message", clearPrivateScores);
-  }
   scoreFile?.addEventListener("change", async () => {
     const file = scoreFile.files?.[0];
     if (!file) return;

@@ -217,6 +217,15 @@ function renderMatches() {
 }
 
 function render(next) {
+  const previous = state;
+  const profileMarker = value => value?.profile && [
+    value.activeProfileId ?? value.profile.candidate_profile?.profile_id ?? "",
+    value.profile.candidate_profile?.profile_version ?? "",
+    value.profileUpdatedAt ?? value.profile.candidate_profile?.updated_at ?? "",
+    value.linkedinSyncedAt ?? "",
+  ].join("|");
+  const priorMarker = profileMarker(previous);
+  const nextMarker = profileMarker(next);
   state = next;
   visible = 20;
   renderLinkedinSyncStatus(state.linkedinSyncStatus);
@@ -270,6 +279,9 @@ function render(next) {
   if (state.notice) status.textContent = state.notice;
   renderMatches();
   refreshCandidateProfileOptions();
+  if (priorMarker && nextMarker && priorMarker !== nextMarker) {
+    window.dispatchEvent(new Event("career-profile-changed"));
+  }
 }
 
 function selectFile(file) {
