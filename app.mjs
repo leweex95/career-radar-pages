@@ -821,12 +821,13 @@ function initialize() {
   }
   currencyControl?.addEventListener("change", () => { currency = currencyControl.value; renderAll(); });
 
-  async function privateRequest(path, payload = null, timeoutMs = 8_000) {
+  let profileLoadRevision=0;
+  async function privateRequest(path, payload = null, timeoutMs = 25_000, ownerToken = null) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const headers = {};
     if (payload) headers["Content-Type"] = "application/json";
-    if (localBackend) headers["X-Career-Profile-Token"] = sessionStorage.getItem("career-profile-token") || "";
+    if (localBackend || ownerToken) headers["X-Career-Profile-Token"] = ownerToken || sessionStorage.getItem("career-profile-token") || "";
     try {
       const base = localBackend ? "" : "http://127.0.0.1:8765";
       const response = await fetch(`${base}/api${path}`, {
@@ -840,11 +841,11 @@ function initialize() {
     } finally { clearTimeout(timer); }
   }
 
-  function setPersonalProfile(value, source, runnerAvailable) {
+  function setPersonalProfile(value, source, runnerAvailable, bridgeAvailable=runnerAvailable) {
     const candidate = value?.profile?.candidate_profile ?? value?.profile?.candidateProfile ?? null;
     appState.personal = {
       ...appState.personal, loaded: true, loading: false, pending: null,
-      source, runnerAvailable, profileAvailable: Boolean(value?.profile),
+      source, runnerAvailable, bridgeAvailable, profileAvailable: Boolean(value?.profile),
       profileId: candidate?.profile_id ?? value?.activeProfileId ?? null,
       profileVersion: candidate?.profile_version ?? null,
       profileSource: value?.profileSource ?? (source==="browser"?"browser_saved":"runner_saved"),
@@ -857,35 +858,63 @@ function initialize() {
     if (personal.pending) return personal.pending;
     if (personal.loaded && !force) return;
     personal.loading = true;
+    const revision=profileLoadRevision;
+    const apply=(...args)=>{if(revision===profileLoadRevision)setPersonalProfile(...args);};
     personal.pending = (async () => {
       try {
         if (localBackend) {
           const value = await privateRequest("/profile");
-          setPersonalProfile(value, "runner", true);
+          apply(value, "runner", true);
         } else {
           try {
             const bridge = await privateRequest("/bridge", null, 2_500);
             if (bridge.available === true) {
               const value = await privateRequest("/profile");
-              if(value?.profile && value.profileSource!=="repository_summary") setPersonalProfile(value, "runner", true);
-              else {
-                const browserValue=await (await import("./profile-browser.mjs")).readBrowserProfile().catch(()=>null);
-                if(browserValue?.profile) setPersonalProfile(browserValue,"browser",false);
-                else setPersonalProfile(value,"runner",true);
-              }
+              const browserValue=await (await import("./profile-browser.mjs")).readBrowserProfile().catch(()=>null);
+              const browserCandidate=browserValue?.profile?.candidate_profile;
+              const runnerCandidate=value?.profile?.candidate_profile;
+              // Never silently substitute a different or older runner candidate
+              // when the user has an explicitly selected saved browser profile.
+              if(browserCandidate && (!runnerCandidate || value.profileSource==="repository_summary"
+                    || browserCandidate.profile_id!==runnerCandidate.profile_id
+                    || browserCandidate.profile_version>runnerCandidate.profile_version)) apply(browserValue,"browser",false,true);
+              else apply(value,"runner",true,true);
             } else throw new Error("Private runner is unavailable.");
           } catch {
             const value = await (await import("./profile-browser.mjs")).readBrowserProfile();
-            setPersonalProfile(value, "browser", false);
+            apply(value, "browser", false);
           }
         }
       } catch {
-        setPersonalProfile(null, "none", false);
+        apply(null, "none", false);
       }
       renderAll();
     })();
-    try { await personal.pending; } finally { personal.pending = null; }
+    try { await personal.pending; } finally { personal.pending = null; if(revision!==profileLoadRevision){appState.personal.pending=null;void loadPersonalAssessments(true);} }
   }
+
+  async function importSavedBrowserProfile(button) {
+    button.disabled=true;
+    try {
+      const browser=await import("./profile-browser.mjs");
+      const record=await browser.exportBrowserProfileRecord();
+      let token=sessionStorage.getItem("career-profile-token");
+      if(!token)token=window.prompt("Enter the local profile app launch token (from its #profile= link). This authorizes import only to your private localhost runner.");
+      if(!token)throw Error("Local runner pairing was cancelled.");
+      const bridge=await privateRequest("/bridge",null,5000,token);
+      if(bridge.ownerAuthorized!==true)throw Error("Local runner token is invalid or expired.");
+      sessionStorage.setItem("career-profile-token",token);
+      const result=await privateRequest("/profiles",{action:"import_saved",record},120000,token);
+      if(!result.profile)throw Error("The runner did not confirm profile import.");
+      setPersonalProfile(result,"runner",true,true);
+      window.dispatchEvent(new Event("career-profile-imported"));
+      window.dispatchEvent(new Event("career-profile-changed"));
+      renderAll();
+    }catch(error){
+      for(const name of Object.keys(views)){const status=document.querySelector("#"+name+"-fit-profile");if(status)status.textContent=error.message||"Saved browser profile could not be imported.";}
+    }finally{button.disabled=false;}
+  }
+  document.querySelectorAll("[data-import-saved-profile]").forEach(button=>button.addEventListener("click",()=>void importSavedBrowserProfile(button)));
 
   async function reassessJob(jobId, button) {
     if(runningFit.has(jobId))return;
@@ -913,6 +942,7 @@ function initialize() {
   }
 
   function markProfileChanged() {
+    profileLoadRevision++;
     for (const [id, match] of appState.personal.matches) {
       appState.personal.matches.set(id, { ...match, assessmentFreshness: "stale" });
     }
@@ -1163,7 +1193,7 @@ function initialize() {
       row.dataset.jobId = job.id;
       row.setAttribute("role", "row");
       const selection=document.createElement("td");
-      selection.className="selection-cell";selection.dataset.column="selection";
+      selection.className="selection-cell";selection.dataset.column="selection";selection.setAttribute("role","cell");
       const check=document.createElement("input");check.type="checkbox";check.className="row-check";
       check.dataset.selectJob=job.id;check.checked=selectedJobs.has(job.id);check.setAttribute("aria-label","Select "+job.title);
       selection.append(check);row.append(selection);
@@ -1191,7 +1221,7 @@ function initialize() {
         }
         row.append(cell);
       }
-      const fit=document.createElement("td");fit.className="fit-cell";fit.dataset.column="fit";
+      const fit=document.createElement("td");fit.className="fit-cell";fit.dataset.column="fit";fit.setAttribute("role","cell");
       const state=fitState(appState.personal,job,appState.personal.jobFingerprints.get(job.id));
       const match=appState.personal.matches.get(job.id);
       const icon=appendText(fit,"span",state==="current"?"✓":state==="stale"||state==="failed"?"!":state==="checking"?"…":"–","fit-indicator fit-"+state);
@@ -1243,6 +1273,8 @@ function initialize() {
     const selectAll=document.querySelector("#"+name+"-select-visible");
     if(selectAll){selectAll.checked=visible.length>0&&visible.every(job=>selectedJobs.has(job.id));selectAll.indeterminate=!selectAll.checked&&visible.some(job=>selectedJobs.has(job.id));selectAll.disabled=!visible.length;}
     const selectedCount=document.querySelector("#"+name+"-selected-count");if(selectedCount)selectedCount.textContent=selectedJobs.size+" selected";
+    const importButton=document.querySelector("#"+name+"-panel [data-import-saved-profile]");
+    if(importButton)importButton.hidden=!(appState.personal.source==="browser"&&appState.personal.bridgeAvailable&&appState.personal.profileAvailable);
     const fitStatus=document.querySelector("#"+name+"-fit-profile");
     if(fitStatus){
       const person=appState.personal;

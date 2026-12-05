@@ -562,12 +562,11 @@ profileTab.addEventListener("click", async () => {
     else {
       const browser=await import("./profile-browser.mjs");
       const runner=await connectRunner()?await requestRunner().catch(()=>null):null;
-      if(runner?.profile&&runner.profileSource!=="repository_summary")initial=runner;
-      else {
-        const saved=await browser.readBrowserProfile().catch(()=>null);
-        initial=saved?.profile?saved:runner??saved??{profile:null,matches:[]};
-        if(saved?.profile){runnerAvailable=false;document.querySelector("#profile-storage-note").textContent="Reusing your saved browser CV/profile. Full qualification assessment requires the same profile on the private runner.";}
-      }
+      const saved=await browser.readBrowserProfile().catch(()=>null);
+      const localCandidate=saved?.profile?.candidate_profile, remoteCandidate=runner?.profile?.candidate_profile;
+      if(localCandidate&&(!remoteCandidate||runner.profileSource==="repository_summary"||localCandidate.profile_id!==remoteCandidate.profile_id||localCandidate.profile_version>remoteCandidate.profile_version)){
+        initial=saved;runnerAvailable=false;document.querySelector("#profile-storage-note").textContent="Reusing your saved browser CV/profile. Full qualification assessment requires the same profile on the private runner.";
+      }else initial=runner??saved??{profile:null,matches:[]};
     }
     render(initial);
     if (localBackend && initial.activeProfileId) {
@@ -579,6 +578,7 @@ profileTab.addEventListener("click", async () => {
     status.textContent = error.message || "Browser storage is unavailable.";
   }
 });
+window.addEventListener("career-profile-imported",()=>{if(!localBackend){state=null;profileTab.click();}});
 if (localBackend || location.hash === "#career-profile") profileTab.click();
 {
   window.setInterval(async () => {

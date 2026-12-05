@@ -188,7 +188,7 @@
 
         <section class="results-section" aria-labelledby="shortlist-heading">
           <div class="results-heading"><h2 id="shortlist-heading">Matching roles</h2></div>
-          <p class="fit-profile-status" id="shortlist-fit-profile" role="status">Checking private profile…</p>
+          <div class="fit-profile-line"><p class="fit-profile-status" id="shortlist-fit-profile" role="status">Checking private profile…</p><button class="quiet-button" type="button" data-import-saved-profile hidden>Use saved browser profile on runner</button></div>
           <div class="results-toolbar"><p id="shortlist-load-status" class="load-status" role="status" aria-live="polite">Loading validated job data…</p>          <label class="filter-control compact-sort">Sort by<select id="shortlist-compact-sort" aria-label="Sort by"></select></label></div>
           <div class="table-frame" role="region" aria-label="Filterable open job postings" tabindex="0">
             <table id="shortlist-table" role="table"><thead><tr>
@@ -245,7 +245,7 @@
 
         <section class="results-section" aria-labelledby="collected-heading">
           <div class="results-heading"><div><p class="eyebrow">Growing source archive</p><h2 id="collected-heading">All collected postings</h2></div></div>
-          <p class="fit-profile-status" id="collected-fit-profile" role="status">Checking private profile…</p>
+          <div class="fit-profile-line"><p class="fit-profile-status" id="collected-fit-profile" role="status">Checking private profile…</p><button class="quiet-button" type="button" data-import-saved-profile hidden>Use saved browser profile on runner</button></div>
           <div class="results-toolbar"><p id="collected-load-status" class="load-status" role="status" aria-live="polite">Loading collected postings…</p>          <label class="filter-control compact-sort">Sort by<select id="collected-compact-sort" aria-label="Sort by"></select></label></div>
           <div class="table-frame" role="region" aria-label="Filterable collected postings table" tabindex="0">
             <table id="collected-table" role="table"><thead><tr>
@@ -287,7 +287,7 @@
             <h2 id="operational-health-title">Production health</h2><button id="health-recheck" class="health-refresh" type="button" title="Launch a new check of all production providers" aria-label="Re-check production providers">↻</button>
             <span class="health-monitor-label" id="health-monitor-label">Checking</span>
           </div>
-          <p id="health-recheck-status" class="health-recheck-status" role="status" aria-live="polite"></p>
+          <p id="health-recheck-status" class="health-recheck-status" role="status" aria-live="polite"></p><button type="button" id="health-pair" class="health-pair" hidden>Pair local runner</button>
           <p id="health-summary" class="health-summary" role="status" aria-live="polite">Checking independent health feed…</p>
           <h3>Platform</h3>
           <ul class="health-grid" id="health-services" aria-label="Pipeline health"></ul>

@@ -450,3 +450,14 @@ button, input, select, summary { transition: border-color .16s ease, background-
   .header-inner { flex-wrap:wrap; }
   .header-publication { text-align:left; font-size:.67rem; }
 }
+
+.fit-heading { padding:.78rem .45rem; font-size:.72rem; font-weight:760; text-transform:uppercase; }
+.fit-profile-line { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .6rem; }
+.fit-profile-line button { font-size:.7rem; padding:.25rem .4rem; }
+.health-pair { display:block; font-size:.67rem; text-decoration:underline; border:0; background:transparent; color:var(--health-muted); padding:0; cursor:pointer; }
+.health-pair[hidden] { display:none; }
+@container dashboard (max-width:699px) {
+  .table-frame tr:not(.detail-row):not(.empty-row) td.selection-cell { grid-row:1; grid-column:1; }
+  .table-frame tr:not(.detail-row):not(.empty-row) td.fit-cell { grid-row:1; grid-column:2; justify-content:flex-end; }
+  .table-frame tr:not(.detail-row):not(.empty-row) td[data-column="title"] { grid-row:2; }
+}
