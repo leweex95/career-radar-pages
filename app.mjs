@@ -596,6 +596,23 @@ function addDetailField(parent, label, value) {
 
 let detailTabSequence = 0;
 
+// Status means completed assessment against the active identity, revision and posting.
+export function fitState(personal, job, fingerprint) {
+  const match=personal?.matches?.get(job.id);
+  if (personal?.profileAvailable && match?.assessmentFreshness==="stale") return "stale";
+  if (!personal?.loaded || personal.loading) return "checking";
+  if (!personal.profileAvailable) return "no_profile";
+  if (!match) return "unassessed";
+  if (match.assessmentStatus==="failed") return "failed";
+  if (match.assessmentFreshness==="stale") return "stale";
+  if (match.assessmentStatus!=="complete") return "unassessed";
+  return personal.profileId && match.profileId===personal.profileId
+    && Number.isInteger(personal.profileVersion) && match.profileVersion===personal.profileVersion
+    && fingerprint && match.jobFingerprint===fingerprint
+    && match.assessmentFreshness==="current" ? "current" : "stale";
+}
+const FIT_LABELS={checking:"Checking",no_profile:"Profile unavailable",unassessed:"Not assessed",failed:"Assessment failed",stale:"Potentially outdated",current:"Current assessment"};
+
 function renderPersonalFit(job, personal) {
   const section = document.createElement("section");
   section.className = "personal-fit-panel";
@@ -603,19 +620,18 @@ function renderPersonalFit(job, personal) {
   const match = personal?.matches?.get(job.id) ?? null;
   const profileVersion = personal?.profileVersion ?? null;
   const assessmentVersion = match?.profileVersion ?? null;
-  const isStale = Boolean(match && (match.assessmentFreshness === "stale"
-    || (profileVersion != null && assessmentVersion != null && profileVersion !== assessmentVersion)));
+  const state = fitState(personal, job, personal?.jobFingerprints?.get(job.id));
+  const isStale = state === "stale";
   if (!personal?.loaded || personal.loading) {
     appendText(section, "p", "Checking for your saved private profile and match assessment…", "profile-note");
   } else if (!personal.profileAvailable) {
-    appendText(section, "p", "No saved profile is available here yet. Save a CV/profile from the Career profile tab to see private fit analysis.", "profile-note");
+    appendText(section, "p", "No saved profile was found in the connected runner or this browser. The public site cannot read private repository files directly.", "profile-note");
   } else if (personal.source === "browser" && (!match || match.assessmentStatus !== "complete")) {
     const broad = Number.isFinite(match?.retrievalScore) ? ` Broad role relevance: ${Math.round(match.retrievalScore * 100)}%.` : "";
     appendText(section, "p", `Your browser profile is saved, but this browser does not have a full qualification assessment for this posting.${broad} Connect the private Windows runner to assess it.`, "profile-note");
   } else if (isStale) {
     appendText(section, "p", "⚠ Likely outdated: your CV or LinkedIn profile changed after this assessment. Reassess using the active profile.", "assessment-freshness assessment-stale");
-  } else if (match?.assessmentStatus === "complete" && match.assessmentFreshness !== "stale"
-      && (profileVersion == null || assessmentVersion == null || profileVersion === assessmentVersion)) {
+  } else if (state === "current") {
     appendText(section, "p", `✓ Fit assessment up to date${assessmentVersion == null ? "" : ` · profile v${assessmentVersion}`}`, "assessment-freshness assessment-current");
   } else if (match?.assessmentStatus === "failed") {
     appendText(section, "p", `⚠ The last fit assessment failed.${match.assessmentError ? ` ${match.assessmentError}` : " Retry it when the private runner is available."}`, "assessment-freshness assessment-stale");
@@ -624,7 +640,7 @@ function renderPersonalFit(job, personal) {
   }
 
   const assessment = match?.assessment && typeof match.assessment === "object" ? match.assessment : match;
-  if (match?.assessmentStatus === "complete" && !isStale) {
+  if (state === "current") {
     appendText(section, "p", `${match.qualificationScore ?? match.score ?? assessment.qualification_score ?? "—"}/100 qualification fit · ${match.preferenceScore ?? assessment.preference_score ?? "—"}/100 preference fit · ${match.confidence ?? assessment.confidence ?? "unknown"} confidence`, "profile-score");
     appendText(section, "p", `Mandatory requirements: ${match.mandatoryAssessment ?? assessment.mandatory_assessment ?? "unknown"} · Responsibilities: ${match.responsibilityAlignment ?? assessment.responsibility_alignment ?? "unknown"} · Technical/domain: ${match.technicalDomainAlignment ?? assessment.technical_domain_alignment ?? "unknown"} · Leadership: ${match.leadershipAlignment ?? assessment.leadership_alignment ?? "unknown"}`, "profile-note");
     if (match.explanation ?? assessment.explanation) appendText(section, "p", match.explanation ?? assessment.explanation, "profile-note");
@@ -644,7 +660,7 @@ function renderPersonalFit(job, personal) {
   action.className = "quiet-button reassess-fit";
   action.dataset.reassessJob = job.id;
   action.textContent = "↻ Reassess fit";
-  action.disabled = !personal?.runnerAvailable || !personal?.profileAvailable;
+  action.disabled = !personal?.runnerAvailable || !personal?.profileAvailable || !personal?.profileId || !Number.isInteger(personal?.profileVersion) || !["active","pending_absence"].includes(job.status);
   action.title = personal?.runnerAvailable ? "Reassess this posting with the active private profile" : "Start the private Windows Career Radar runner to reassess a role";
   section.append(action);
   if (!personal?.runnerAvailable) appendText(section, "p", "Targeted reassessment requires the private Windows runner; no profile text is sent to GitHub Pages.", "profile-note");
@@ -780,17 +796,39 @@ function initialize() {
   const appState = {
     data: null, discovery: [], scores: null,
     personal: { loaded: false, loading: false, pending: null, source: null, profileAvailable: false,
-      runnerAvailable: false, profileVersion: null, matches: new Map() },
+      runnerAvailable: false, profileId: null, profileVersion: null, matches: new Map(), jobFingerprints: new Map() },
   };
+  let selectedJobs=new Set();
+  try { const saved=JSON.parse(localStorage.getItem("career-radar-selected-job-ids")||"[]"); if(Array.isArray(saved)) selectedJobs=new Set(saved.filter(id=>typeof id==="string")); } catch {}
+  const runningFit=new Set();
+  function saveSelection() {
+    try { localStorage.setItem("career-radar-selected-job-ids",JSON.stringify([...selectedJobs])); } catch {}
+  }
   const renderAll = () => Object.keys(views).forEach(renderTable);
+  document.querySelectorAll("[data-clear-selection]").forEach(button=>button.addEventListener("click",()=>{selectedJobs.clear();saveSelection();renderAll();}));
+  for(const name of Object.keys(views)) {
+    document.querySelector("#"+name+"-select-visible")?.addEventListener("change",event=>{
+      for(const row of document.querySelectorAll("#"+name+"-job-rows tr[data-job-id]")) {
+        if(event.target.checked) selectedJobs.add(row.dataset.jobId); else selectedJobs.delete(row.dataset.jobId);
+      }
+      saveSelection();renderAll();
+    });
+    document.querySelector("#"+name+"-job-rows")?.addEventListener("change",event=>{
+      const check=event.target.closest("[data-select-job]");
+      if(!check)return;
+      if(check.checked)selectedJobs.add(check.dataset.selectJob);else selectedJobs.delete(check.dataset.selectJob);
+      saveSelection();renderAll();
+    });
+  }
   currencyControl?.addEventListener("change", () => { currency = currencyControl.value; renderAll(); });
 
-  async function privateRequest(path, payload = null, timeoutMs = 8_000) {
+  let profileLoadRevision=0;
+  async function privateRequest(path, payload = null, timeoutMs = 25_000, ownerToken = null) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const headers = {};
     if (payload) headers["Content-Type"] = "application/json";
-    if (localBackend) headers["X-Career-Profile-Token"] = sessionStorage.getItem("career-profile-token") || "";
+    if (localBackend || ownerToken) headers["X-Career-Profile-Token"] = ownerToken || sessionStorage.getItem("career-profile-token") || "";
     try {
       const base = localBackend ? "" : "http://127.0.0.1:8765";
       const response = await fetch(`${base}/api${path}`, {
@@ -804,12 +842,14 @@ function initialize() {
     } finally { clearTimeout(timer); }
   }
 
-  function setPersonalProfile(value, source, runnerAvailable) {
+  function setPersonalProfile(value, source, runnerAvailable, bridgeAvailable=runnerAvailable) {
     const candidate = value?.profile?.candidate_profile ?? value?.profile?.candidateProfile ?? null;
     appState.personal = {
       ...appState.personal, loaded: true, loading: false, pending: null,
-      source, runnerAvailable, profileAvailable: Boolean(value?.profile),
+      source, runnerAvailable, bridgeAvailable, profileAvailable: Boolean(value?.profile),
+      profileId: candidate?.profile_id ?? value?.activeProfileId ?? null,
       profileVersion: candidate?.profile_version ?? null,
+      profileSource: value?.profileSource ?? (source==="browser"?"browser_saved":"runner_saved"),
       matches: new Map((Array.isArray(value?.matches) ? value.matches : []).map(match => [match.id ?? match.job_id, match])),
     };
   }
@@ -819,53 +859,97 @@ function initialize() {
     if (personal.pending) return personal.pending;
     if (personal.loaded && !force) return;
     personal.loading = true;
+    const revision=profileLoadRevision;
+    const apply=(...args)=>{if(revision===profileLoadRevision)setPersonalProfile(...args);};
     personal.pending = (async () => {
       try {
         if (localBackend) {
           const value = await privateRequest("/profile");
-          setPersonalProfile(value, "runner", true);
+          apply(value, "runner", true);
         } else {
           try {
             const bridge = await privateRequest("/bridge", null, 2_500);
             if (bridge.available === true) {
               const value = await privateRequest("/profile");
-              setPersonalProfile(value, "runner", true);
+              const browserValue=await (await import("./profile-browser.mjs")).readBrowserProfile().catch(()=>null);
+              const browserCandidate=browserValue?.profile?.candidate_profile;
+              const runnerCandidate=value?.profile?.candidate_profile;
+              // Never silently substitute a different or older runner candidate
+              // when the user has an explicitly selected saved browser profile.
+              if(browserCandidate && (!runnerCandidate || value.profileSource==="repository_summary"
+                    || browserCandidate.profile_id!==runnerCandidate.profile_id
+                    || browserCandidate.profile_version>runnerCandidate.profile_version)) {
+                if(browserCandidate.profile_id===runnerCandidate?.profile_id){
+                  const old=new Map((value.matches??[]).filter(m=>m.assessmentStatus==="complete"||m.assessmentFreshness==="stale").map(m=>[m.id,{...m,assessmentFreshness:"stale"}]));
+                  browserValue.matches=(browserValue.matches??[]).map(m=>old.get(m.id)??m);
+                }
+                apply(browserValue,"browser",false,true);
+              }else apply(value,"runner",true,true);
             } else throw new Error("Private runner is unavailable.");
           } catch {
             const value = await (await import("./profile-browser.mjs")).readBrowserProfile();
-            setPersonalProfile(value, "browser", false);
+            apply(value, "browser", false);
           }
         }
       } catch {
-        setPersonalProfile(null, "none", false);
+        apply(null, "none", false);
       }
       renderAll();
     })();
-    try { await personal.pending; } finally { personal.pending = null; }
+    try { await personal.pending; } finally { personal.pending = null; if(revision!==profileLoadRevision){appState.personal.pending=null;void loadPersonalAssessments(true);} }
   }
 
-  async function reassessJob(jobId, button) {
-    button.disabled = true;
-    button.textContent = "↻ Reassessing…";
+  async function importSavedBrowserProfile(button) {
+    button.disabled=true;
     try {
-      const result = await privateRequest("/score", { qualifications: null, job_id: jobId, force: true }, 120_000);
+      const browser=await import("./profile-browser.mjs");
+      const record=await browser.exportBrowserProfileRecord();
+      let token=sessionStorage.getItem("career-profile-token");
+      if(!token)token=window.prompt("Enter the local profile app launch token (from its #profile= link). This authorizes import only to your private localhost runner.");
+      if(!token)throw Error("Local runner pairing was cancelled.");
+      const bridge=await privateRequest("/bridge",null,5000,token);
+      if(bridge.ownerAuthorized!==true)throw Error("Local runner token is invalid or expired.");
+      sessionStorage.setItem("career-profile-token",token);
+      const result=await privateRequest("/profiles",{action:"import_saved",record},120000,token);
+      if(!result.profile)throw Error("The runner did not confirm profile import.");
+      setPersonalProfile(result,"runner",true,true);
+      window.dispatchEvent(new Event("career-profile-imported"));
+      window.dispatchEvent(new Event("career-profile-changed"));
+      renderAll();
+    }catch(error){
+      for(const name of Object.keys(views)){const status=document.querySelector("#"+name+"-fit-profile");if(status)status.textContent=error.message||"Saved browser profile could not be imported.";}
+    }finally{button.disabled=false;}
+  }
+  document.querySelectorAll("[data-import-saved-profile]").forEach(button=>button.addEventListener("click",()=>void importSavedBrowserProfile(button)));
+
+  async function reassessJob(jobId, button) {
+    if(runningFit.has(jobId))return;
+    const expectedId=appState.personal.profileId, expectedVersion=appState.personal.profileVersion;
+    if(!expectedId||!Number.isInteger(expectedVersion))return;
+    runningFit.add(jobId);
+    button.disabled = true;
+    button.textContent = "…";
+    try {
+      const result = await privateRequest("/score", { qualifications: null, job_id: jobId, force: true, profile_id: expectedId, profile_version: expectedVersion }, 120_000);
       const match = result.jobs?.find(item => item.id === jobId);
       if (!match) throw new Error("The runner returned no assessment for this posting.");
+      if(appState.personal.profileId!==expectedId||appState.personal.profileVersion!==expectedVersion||match.profileId!==expectedId||match.profileVersion!==expectedVersion)throw new Error("Active profile changed. Reloading assessment status.");
       const previous = appState.personal.matches.get(jobId) ?? {};
       appState.personal.matches.set(jobId, { ...previous, ...match, assessmentStatus: match.status,
         assessmentFreshness: match.assessmentFreshness ?? (match.status === "complete" ? "current" : "stale") });
-      if (match.profileVersion != null) appState.personal.profileVersion = match.profileVersion;
       renderAll();
     } catch (error) {
-      appState.personal.matches.set(jobId, {
+      if(appState.personal.profileId===expectedId&&appState.personal.profileVersion===expectedVersion)appState.personal.matches.set(jobId, {
         ...(appState.personal.matches.get(jobId) ?? {}), status: "failed", assessmentStatus: "failed",
         assessmentFreshness: "stale", assessmentError: error.message || "Private reassessment could not finish.",
       });
       renderAll();
-    }
+      if(/profile changed/i.test(error.message||""))void loadPersonalAssessments(true);
+    } finally { runningFit.delete(jobId); renderAll(); }
   }
 
   function markProfileChanged() {
+    profileLoadRevision++;
     for (const [id, match] of appState.personal.matches) {
       appState.personal.matches.set(id, { ...match, assessmentFreshness: "stale" });
     }
@@ -876,7 +960,7 @@ function initialize() {
     const scoreStatus = document.querySelector("#private-match-status");
     if (scoreStatus) scoreStatus.textContent = "Profile changed. Imported scores were cleared; existing role assessments need checking.";
     renderAll();
-    if (Object.values(views).some(view => view.expanded.size)) void loadPersonalAssessments(true);
+    void loadPersonalAssessments(true);
   }
 
   window.addEventListener("career-profile-changed", markProfileChanged);
@@ -1072,9 +1156,10 @@ function initialize() {
       const notice = document.querySelector("#testing-notice");
       if (notice) notice.hidden = false;
     }
-    publication.textContent = formatDate(data.lastSuccessfulPublicationAt) === "Not recorded"
-      ? "No successful publication recorded."
-      : `Last successful publication: ${formatDate(data.lastSuccessfulPublicationAt)}`;
+    const published=formatDate(data.lastSuccessfulPublicationAt);
+    publication.textContent=published==="Not recorded"?"Last updated: not recorded":`Last updated: ${published}`;
+    publication.dataset.verified=String(published!=="Not recorded");
+    if(published!=="Not recorded")publication.title=`Last successful inventory publication: ${data.lastSuccessfulPublicationAt}`;
     const collectedCount = document.querySelector("#collected-count");
     if (collectedCount) collectedCount.textContent = `${data.collectedJobs.length.toLocaleString()} collected postings`;
   }
@@ -1114,6 +1199,11 @@ function initialize() {
       const row = document.createElement("tr");
       row.dataset.jobId = job.id;
       row.setAttribute("role", "row");
+      const selection=document.createElement("td");
+      selection.className="selection-cell";selection.dataset.column="selection";selection.setAttribute("role","cell");
+      const check=document.createElement("input");check.type="checkbox";check.className="row-check";
+      check.dataset.selectJob=job.id;check.checked=selectedJobs.has(job.id);check.setAttribute("aria-label","Select "+job.title);
+      selection.append(check);row.append(selection);
       for (const column of TABLE_COLUMNS) {
         const cell = document.createElement("td");
         cell.setAttribute("role", "cell");
@@ -1138,6 +1228,18 @@ function initialize() {
         }
         row.append(cell);
       }
+      const fit=document.createElement("td");fit.className="fit-cell";fit.dataset.column="fit";fit.setAttribute("role","cell");
+      const state=fitState(appState.personal,job,appState.personal.jobFingerprints.get(job.id));
+      const match=appState.personal.matches.get(job.id);
+      const icon=appendText(fit,"span",state==="current"?"✓":state==="stale"||state==="failed"?"!":state==="checking"?"…":"–","fit-indicator fit-"+state);
+      icon.title=FIT_LABELS[state]+(state==="current"&&Number.isInteger(match?.qualificationScore)?": "+match.qualificationScore+"/100":"")+(appState.personal.profileSource==="repository_summary"?" · repository summary only":"");
+      icon.setAttribute("aria-label",icon.title);icon.tabIndex=0;
+      const refresh=document.createElement("button");refresh.type="button";refresh.className="fit-refresh";
+      refresh.dataset.reassessJob=job.id;refresh.textContent=runningFit.has(job.id)?"…":"↻";
+      refresh.title=appState.personal.runnerAvailable?"Reassess this role using the active private profile":"Connect the private runner for full qualification assessment";
+      refresh.setAttribute("aria-label","Reassess "+job.title);
+      refresh.disabled=runningFit.has(job.id)||!appState.personal.runnerAvailable||!appState.personal.profileAvailable||!appState.personal.profileId||!Number.isInteger(appState.personal.profileVersion)||!["active","pending_absence"].includes(job.status);
+      fit.append(refresh);row.append(fit);
       const actionCell = document.createElement("td");
       actionCell.className = "details-action";
       actionCell.setAttribute("role", "cell");
@@ -1156,7 +1258,7 @@ function initialize() {
         detailRow.className = "detail-row";
         detailRow.id = `${name}-details-${job.id}`;
         const cell = document.createElement("td");
-        cell.colSpan = TABLE_COLUMNS.length + 1;
+        cell.colSpan = TABLE_COLUMNS.length + 3;
         cell.append(renderDetails(job, maps.companies.get(job.companyId), maps.sources.get(`${job.source}:${job.boardId}`), appState.personal));
         detailRow.append(cell);
         rows.push(detailRow);
@@ -1166,7 +1268,7 @@ function initialize() {
       const empty = document.createElement("tr");
       empty.className = "empty-row";
       const cell = document.createElement("td");
-      cell.colSpan = TABLE_COLUMNS.length + 1;
+      cell.colSpan = TABLE_COLUMNS.length + 3;
       cell.textContent = collection.length === 0
         ? (name === "collected" ? "No postings have been collected from the configured boards yet." : "No open postings are available in this snapshot. Browse all collected postings or adjust your filters.")
         : "No positions match these filters. Choose Reset filters to reset this table.";
@@ -1174,6 +1276,17 @@ function initialize() {
       rows.push(empty);
     }
     tbody.replaceChildren(...rows);
+    const visible=sorted.slice(0,current.limit);
+    const selectAll=document.querySelector("#"+name+"-select-visible");
+    if(selectAll){selectAll.checked=visible.length>0&&visible.every(job=>selectedJobs.has(job.id));selectAll.indeterminate=!selectAll.checked&&visible.some(job=>selectedJobs.has(job.id));selectAll.disabled=!visible.length;}
+    const selectedCount=document.querySelector("#"+name+"-selected-count");if(selectedCount)selectedCount.textContent=selectedJobs.size+" selected";
+    const importButton=document.querySelector("#"+name+"-panel [data-import-saved-profile]");
+    if(importButton)importButton.hidden=!(appState.personal.source==="browser"&&appState.personal.bridgeAvailable&&appState.personal.profileAvailable);
+    const fitStatus=document.querySelector("#"+name+"-fit-profile");
+    if(fitStatus){
+      const person=appState.personal;
+      fitStatus.textContent=!person.loaded||person.loading?"Checking saved profile…":!person.profileAvailable?"No accessible saved profile · connect private runner or use saved browser profile":person.profileSource==="repository_summary"?"Fit based on repository career summary (full CV not available) · profile v"+person.profileVersion:person.runnerAvailable?"Private profile v"+person.profileVersion+" · ✓ current · ! outdated":"Saved browser profile · connect private runner for full fit assessments";
+    }
     const tableName = name === "collected" ? "collected postings" : "open postings";
     const shown = Math.min(current.limit, sorted.length);
     const matches = sorted.length < collection.length ? ` (${collection.length.toLocaleString()} total)` : "";
@@ -1222,6 +1335,8 @@ function initialize() {
     }
     renderTable("shortlist");
   });
+  window.addEventListener("focus",()=>{if(appState.data)void loadPersonalAssessments(true);});
+  window.setInterval(()=>{if(appState.data&&!document.hidden)void loadPersonalAssessments(true);},120000);
   const url = new URL("./data/jobs.json", document.baseURI);
   fetch(url, { headers: { Accept: "application/json" } })
     .then((response) => {
@@ -1236,16 +1351,20 @@ function initialize() {
       populateFilters(data);
       renderTable("shortlist");
       renderTable("collected");
+      void Promise.all(data.collectedJobs.map(async job=>[job.id,await matchFingerprint(job)]))
+        .then(entries=>{appState.personal.jobFingerprints=new Map(entries);renderAll();}).catch(()=>{});
+      void loadPersonalAssessments();
     })
     .catch(() => {
-      publication.textContent = "No successful publication recorded.";
+      publication.textContent = "Last updated: unavailable";
+      publication.dataset.verified="false";
       for (const name of Object.keys(views)) {
         const status = document.querySelector(`#${name}-load-status`);
         const tbody = document.querySelector(`#${name}-job-rows`);
         if (status) status.textContent = "Validated job data is currently unavailable.";
         const empty = document.createElement("tr");
         const cell = document.createElement("td");
-        cell.colSpan = TABLE_COLUMNS.length + 1;
+        cell.colSpan = TABLE_COLUMNS.length + 3;
         cell.textContent = "The public data file could not be loaded or did not pass validation.";
         empty.append(cell);
         tbody?.replaceChildren(empty);

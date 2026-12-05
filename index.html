@@ -21,7 +21,7 @@
           <img class="brand-mark" src="./assets/career-radar-logo.png" width="36" height="36" alt="">
           <span>Career Radar</span>
         </a>
-        <span class="header-kicker">JOB DISCOVERY · EUROPE</span>
+        <span id="publication-time" class="header-publication" data-verified="false" title="Last successful validated inventory publication">Last updated: not recorded</span>
       </div>
     </header>
 
@@ -187,10 +187,12 @@
         </section>
 
         <section class="results-section" aria-labelledby="shortlist-heading">
-          <div class="results-heading"><h2 id="shortlist-heading">Matching roles</h2><p id="publication-time" class="publication-time">Last successful publication not recorded.</p></div>
+          <div class="results-heading"><h2 id="shortlist-heading">Matching roles</h2></div>
+          <div class="fit-profile-line"><p class="fit-profile-status" id="shortlist-fit-profile" role="status">Checking private profile…</p><button class="quiet-button" type="button" data-import-saved-profile hidden>Use saved browser profile on runner</button></div>
           <div class="results-toolbar"><p id="shortlist-load-status" class="load-status" role="status" aria-live="polite">Loading validated job data…</p>          <label class="filter-control compact-sort">Sort by<select id="shortlist-compact-sort" aria-label="Sort by"></select></label></div>
           <div class="table-frame" role="region" aria-label="Filterable open job postings" tabindex="0">
             <table id="shortlist-table" role="table"><thead><tr>
+              <th scope="col" class="selection-cell"><input class="row-check" type="checkbox" id="shortlist-select-visible" aria-label="Select visible roles" title="Select all visible rows"></th>
               <th scope="col" data-sort-key="company" aria-sort="none"><button data-view="shortlist" data-sort-key="company" type="button">Company <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="title" aria-sort="none"><button data-view="shortlist" data-sort-key="title" type="button">Position <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="salary" aria-sort="descending"><button data-view="shortlist" data-sort-key="salary" type="button">Salary <span class="sort-indicator" aria-hidden="true">↓</span></button></th>
@@ -201,9 +203,11 @@
               <th scope="col" data-sort-key="rating" aria-sort="none"><button data-view="shortlist" data-sort-key="rating" type="button">Glassdoor <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="status" aria-sort="none"><button data-view="shortlist" data-sort-key="status" type="button">Status <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="sourceFreshness" aria-sort="none"><button data-view="shortlist" data-sort-key="sourceFreshness" type="button">Source success <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
+              <th scope="col" class="fit-heading">Fit</th>
               <th scope="col" class="details-heading">Details</th>
-            </tr></thead><tbody id="shortlist-job-rows"><tr class="empty-row"><td colspan="11">Loading roles…</td></tr></tbody></table>
+            </tr></thead><tbody id="shortlist-job-rows"><tr class="empty-row"><td colspan="13">Loading roles…</td></tr></tbody></table>
           </div>
+          <div class="selection-summary"><span id="shortlist-selected-count">0 selected</span><button class="quiet-button" type="button" data-clear-selection>Clear selection</button></div>
           <button id="shortlist-show-more" class="quiet-button more-results" type="button" hidden>Show more postings</button>
           <p class="table-hint">Salary ranges are converted to the selected currency. Salary sorting uses numeric bounds and groups annual, monthly, weekly, daily, and hourly pay separately; unknown amounts appear last. Thresholds compare only the selected pay period.</p>
         </section>
@@ -241,9 +245,11 @@
 
         <section class="results-section" aria-labelledby="collected-heading">
           <div class="results-heading"><div><p class="eyebrow">Growing source archive</p><h2 id="collected-heading">All collected postings</h2></div></div>
+          <div class="fit-profile-line"><p class="fit-profile-status" id="collected-fit-profile" role="status">Checking private profile…</p><button class="quiet-button" type="button" data-import-saved-profile hidden>Use saved browser profile on runner</button></div>
           <div class="results-toolbar"><p id="collected-load-status" class="load-status" role="status" aria-live="polite">Loading collected postings…</p>          <label class="filter-control compact-sort">Sort by<select id="collected-compact-sort" aria-label="Sort by"></select></label></div>
           <div class="table-frame" role="region" aria-label="Filterable collected postings table" tabindex="0">
             <table id="collected-table" role="table"><thead><tr>
+              <th scope="col" class="selection-cell"><input class="row-check" type="checkbox" id="collected-select-visible" aria-label="Select visible postings" title="Select all visible rows"></th>
               <th scope="col" data-sort-key="company" aria-sort="none"><button data-view="collected" data-sort-key="company" type="button">Company <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="title" aria-sort="ascending"><button data-view="collected" data-sort-key="title" type="button">Position <span class="sort-indicator" aria-hidden="true">↑</span></button></th>
               <th scope="col" data-sort-key="salary" aria-sort="none"><button data-view="collected" data-sort-key="salary" type="button">Salary <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
@@ -254,9 +260,11 @@
               <th scope="col" data-sort-key="rating" aria-sort="none"><button data-view="collected" data-sort-key="rating" type="button">Glassdoor <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="status" aria-sort="none"><button data-view="collected" data-sort-key="status" type="button">Status <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="sourceFreshness" aria-sort="none"><button data-view="collected" data-sort-key="sourceFreshness" type="button">Source success <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
+              <th scope="col" class="fit-heading">Fit</th>
               <th scope="col" class="details-heading">Details</th>
-            </tr></thead><tbody id="collected-job-rows"><tr class="empty-row"><td colspan="11">Loading postings…</td></tr></tbody></table>
+            </tr></thead><tbody id="collected-job-rows"><tr class="empty-row"><td colspan="13">Loading postings…</td></tr></tbody></table>
           </div>
+          <div class="selection-summary"><span id="collected-selected-count">0 selected</span><button class="quiet-button" type="button" data-clear-selection>Clear selection</button></div>
           <button id="collected-show-more" class="quiet-button more-results" type="button" hidden>Show more postings</button>
           <p class="table-hint">Browse and search the complete collected archive, including closed postings. Salary sorting uses numeric bounds, with pay periods grouped separately.</p>
         </section>
@@ -276,9 +284,10 @@
       <aside class="dashboard-sidebar" aria-labelledby="operational-health-title">
         <section id="operational-health" class="health-panel">
           <div class="health-heading">
-            <h2 id="operational-health-title">Production health</h2>
+            <h2 id="operational-health-title">Production health</h2><button id="health-recheck" class="health-refresh" type="button" title="Launch a new check of all production providers" aria-label="Re-check production providers">↻</button>
             <span class="health-monitor-label" id="health-monitor-label">Checking</span>
           </div>
+          <p id="health-recheck-status" class="health-recheck-status" role="status" aria-live="polite"></p><button type="button" id="health-pair" class="health-pair" hidden>Pair local runner</button>
           <p id="health-summary" class="health-summary" role="status" aria-live="polite">Checking independent health feed…</p>
           <h3>Platform</h3>
           <ul class="health-grid" id="health-services" aria-label="Pipeline health"></ul>
