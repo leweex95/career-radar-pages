@@ -891,6 +891,10 @@ function initialize() {
       const control = controls[name][key];
       if (control) views[name].filters[key] = control.type === "checkbox" ? control.checked : control.value;
     }
+    const advancedKeys=["query","company","status","rating","minimumRating","showClosed","salary"];
+    const active=advancedKeys.filter(key=>key==="query"&&name==="collected"?false:key==="showClosed"?views[name].filters[key] !== (name==="collected"):Boolean(views[name].filters[key])).length;
+    const count=document.querySelector("#"+name+"-filter-count");
+    if(count){count.hidden=active===0;count.textContent=active+" active";}
     renderTable(name);
   }
 
