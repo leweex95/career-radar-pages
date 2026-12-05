@@ -233,7 +233,6 @@ export function filterJobs(data, filters = {}, collection = data?.jobs) {
     if (filters.rating === "known" && rating == null) return false;
     if (filters.rating === "unknown" && rating != null) return false;
     if (minimumRating != null && (!Number.isFinite(minimumRating) || rating == null || rating < minimumRating)) return false;
-    if (filters.paidOnly && isUnknown(job.salaryOriginal)) return false;
     if (filters.keywords && !matchesKeywords(job, filters.keywords)) return false;
     if (salaryQuery && !originalSalaryText(job.salaryOriginal).toLocaleLowerCase().includes(salaryQuery)) return false;
     if (query) {
@@ -749,7 +748,7 @@ function renderDetails(job, company, source, personal) {
 function initialize() {
   const publication = document.querySelector("#publication-time");
   if (!publication) return;
-  const filterNames = ["keywords", "paidOnly", "query", "company", "source", "workplace", "geography", "status", "salary", "rating", "minimumRating", "showClosed", "salaryPeriod", "salaryMinimum", "salaryMaximum", "hideWithoutSalary"];
+  const filterNames = ["keywords", "query", "company", "source", "workplace", "geography", "status", "salary", "rating", "minimumRating", "showClosed", "salaryPeriod", "salaryMinimum", "salaryMaximum", "hideWithoutSalary"];
   const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "", geography: "", status: "", salary: "", rating: "", minimumRating: "", showClosed: false, salaryPeriod: "year", salaryMinimum: "", salaryMaximum: "", hideWithoutSalary: false });
   const pageSize = 50;
   const views = {
