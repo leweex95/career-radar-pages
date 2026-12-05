@@ -15,7 +15,7 @@ export const TABLE_COLUMNS = [
   { key: "company", label: "Company" },
   { key: "title", label: "Position" },
   { key: "salary", label: "Salary" },
-  { key: "source", label: "Source board" },
+  { key: "source", label: "Platform" },
   { key: "location", label: "Location" },
   { key: "workplace", label: "Work style" },
   { key: "geography", label: "EU eligibility" },
@@ -68,7 +68,7 @@ export function columnValue(job, maps, key) {
   switch (key) {
     case "company": return company?.name ?? "";
     case "title": return job.title ?? "";
-    case "source": return `${job.source ?? ""}:${job.boardId ?? ""}`;
+    case "source": return sourceLabel(job.source);
     case "location": return job.locationOriginal ?? "";
     case "workplace": return job.workplace ?? "unknown";
     case "geography": return job.geographyDecision ?? "uncertain";
@@ -241,7 +241,7 @@ export function filterJobs(data, filters = {}, collection = data?.jobs) {
         originalSalaryText(job.salaryOriginal), job.salaryCurrency, job.salaryPeriod, job.salaryBasis,
         job.workplace, job.geographyDecision, job.status,
         job.roleFit, job.roleFitReason, ...(Array.isArray(job.roleFitEvidence) ? job.roleFitEvidence : []),
-        job.source, job.boardId, company?.ratingEvidence, company?.identityEvidence,
+        sourceLabel(job.source), company?.ratingEvidence, company?.identityEvidence,
       ].filter((value) => typeof value === "string").join(" ").toLocaleLowerCase();
       if (!searchable.includes(query)) return false;
     }
@@ -511,12 +511,31 @@ function formatDate(value) {
   return Number.isNaN(date.valueOf()) ? "Not recorded" : date.toLocaleString();
 }
 
-function sourceLabel(source, board) {
-  if (source === "remote_rocketship") return ({ test: "Remote Rocketship · Test", manual: "Remote Rocketship · Manual" })[board] ?? "Remote Rocketship";
-  if (source === "nofluffjobs") return "No Fluff Jobs";
-  if (source === "wellfound") return "Wellfound";
-  if (source === "All sources") return source;
-  return `${source.toUpperCase()} · ${board}`;
+export function sourceLabel(source) {
+  return ({greenhouse:"Greenhouse",lever:"Lever",ashby:"Ashby",remote_rocketship:"Remote Rocketship",nofluffjobs:"No Fluff Jobs",wellfound:"Wellfound","All sources":"All sources"})[source] ?? "Other source";
+}
+export function sourceProviders(data) {
+  const providers=new Set(data.sources.map(row=>row.ats));
+  for(const job of data.collectedJobs) {
+    providers.add(job.source);
+    for(const item of Array.isArray(job.sourceProvenance)?job.sourceProvenance:[]) providers.add(item.source);
+  }
+  return [...providers].filter(value=>typeof value==="string"&&value).sort((a,b)=>sourceLabel(a).localeCompare(sourceLabel(b)));
+}
+export function inventoryPlatformChecks(sources) {
+  const groups=new Map();
+  for(const source of sources) {
+    if(!groups.has(source.ats)) groups.set(source.ats,[]);
+    groups.get(source.ats).push(source);
+  }
+  return [...groups].map(([id,rows])=>{
+    const complete=rows.filter(row=>row.complete&&row.lastSuccessfulAt).length;
+    const observed=rows.filter(row=>row.lastSuccessfulAt).length;
+    const status=complete===rows.length?"Complete":observed||rows.some(row=>row.latestAttemptAt)?"Partial":"Unknown";
+    const times=rows.map(row=>row.lastSuccessfulAt).filter(value=>typeof value==="string"&&Number.isFinite(Date.parse(value)));
+    const oldest=times.length===rows.length?times.sort((a,b)=>Date.parse(a)-Date.parse(b))[0]:null;
+    return {id,label:sourceLabel(id),status,reason:complete+"/"+rows.length+" endpoints with complete observations"+(oldest?" · oldest complete success "+formatDate(oldest):"")};
+  }).sort((a,b)=>a.label.localeCompare(b.label));
 }
 
 function formatColumn(job, maps, key, salaryOptions = {}) {
@@ -524,7 +543,7 @@ function formatColumn(job, maps, key, salaryOptions = {}) {
   const value = columnValue(job, maps, key);
   switch (key) {
     case "workplace": return WORKPLACE_LABELS[job.workplace] ?? WORKPLACE_LABELS.unknown;
-    case "source": return sourceLabel(job.source, job.boardId);
+    case "source": return sourceLabel(job.source);
     case "geography": return GEOGRAPHY_LABELS[job.geographyDecision] ?? "Uncertain";
     case "salary": return formatConvertedSalary(job, salaryOptions.currency, salaryOptions.rates);
     case "rating": {
@@ -554,23 +573,17 @@ export function formatConvertedSalary(job, currency = "EUR", rates = {}) {
 }
 
 function renderSourceChecks(sources) {
-  const list = document.querySelector("#source-list");
-  if (!list) return;
-  const rows = sources.map((source) => {
-    const item = document.createElement("li");
-    const label = sourceLabel(source.ats, source.boardId);
-    let status;
-    if (source.complete && source.lastSuccessfulAt) {
-      status = `Complete ? ${source.jobCount ?? "?"} source postings ? ${formatDate(source.lastSuccessfulAt)}`;
-    } else if (source.lastSuccessfulAt) {
-      status = `Latest attempt incomplete ? last complete success ${formatDate(source.lastSuccessfulAt)}`;
-    } else {
-      status = "No complete successful observation";
-    }
-    item.textContent = `${label}: ${status}`;
+  const list=document.querySelector("#source-list");
+  if(!list) return;
+  list.replaceChildren(...inventoryPlatformChecks(sources).map(source=>{
+    const item=document.createElement("li");
+    const label=appendText(item,"span",source.label+": "+source.status,"health-state health-"+({Complete:"healthy",Partial:"degraded",Unknown:"unknown"})[source.status]);
+    label.title=source.reason;
+    label.tabIndex=0;
+    label.dataset.tooltip=source.reason;
+    label.setAttribute("aria-label",label.textContent+". "+source.reason);
     return item;
-  });
-  list.replaceChildren(...rows);
+  }));
 }
 
 function addDetailField(parent, label, value) {
@@ -725,9 +738,9 @@ function renderDetails(job, company, source, personal) {
   reproducibility.hidden = true;
   const record = document.createElement("dl");
   record.className = "detail-grid";
-  addDetailField(record, "Career Radar job ID", job.id);
+  // Internal inventory IDs are intentionally not displayed.
   addDetailField(record, "External source ID", job.sourceJobId);
-  addDetailField(record, "Primary source and board", sourceLabel(job.source, job.boardId));
+  addDetailField(record, "Primary platform", sourceLabel(job.source));
   addDetailField(record, "Source job URL", safeApplicationUrl(job.jobUrl) || safeApplicationUrl(job.applyUrl));
   addDetailField(record, "Salary disclosure state", job.salaryDisclosureStatus?.replaceAll("_", " "));
   addDetailField(record, "First seen", job.firstSeenAt ? formatDate(job.firstSeenAt) : null);
@@ -738,8 +751,8 @@ function renderDetails(job, company, source, personal) {
   addDetailField(record, "Source completeness", source?.complete === true ? "Complete inventory observation" : "Partial or unknown inventory observation");
   if (Array.isArray(job.sourceProvenance) && job.sourceProvenance.length > 1) {
     addDetailField(record, "Other discovery sources", job.sourceProvenance
-      .filter((item) => item.source !== job.source || item.boardId !== job.boardId)
-      .map((item) => sourceLabel(item.source, item.boardId)).join(", "));
+      .filter((item) => item.source !== job.source)
+      .map((item) => sourceLabel(item.source)).filter((label,index,all)=>all.indexOf(label)===index).join(", "));
   }
   reproducibility.append(record);
   return content;
@@ -878,6 +891,10 @@ function initialize() {
       const control = controls[name][key];
       if (control) views[name].filters[key] = control.type === "checkbox" ? control.checked : control.value;
     }
+    const advancedKeys=["query","company","status","rating","minimumRating","showClosed","salary"];
+    const active=advancedKeys.filter(key=>key==="query"&&name==="collected"?false:key==="showClosed"?views[name].filters[key] !== (name==="collected"):Boolean(views[name].filters[key])).length;
+    const count=document.querySelector("#"+name+"-filter-count");
+    if(count){count.hidden=active===0;count.textContent=active+" active";}
     renderTable(name);
   }
 
@@ -915,7 +932,7 @@ function initialize() {
       for (const control of Object.values(controls[name])) {
         if (!control) continue;
         if (control.type === "checkbox") control.checked = control.defaultChecked;
-        else if (control.tagName === "SELECT") control.selectedIndex = [...control.options].findIndex(option => option.defaultSelected);
+        else if (control.tagName === "SELECT") control.selectedIndex = Math.max(0,[...control.options].findIndex(option => option.defaultSelected));
         else control.value = "";
       }
       updateFilters(name);
@@ -1033,22 +1050,11 @@ function initialize() {
         option.textContent = company.name;
         companyFilter?.append(option);
       }
-      const sourceGroups = new Map();
-      for (const source of data.sources) {
-        if (!sourceGroups.has(source.ats)) sourceGroups.set(source.ats, new Map());
-        sourceGroups.get(source.ats).set(source.boardId, source);
-      }
-      for (const provider of [...sourceGroups.keys()].sort()) {
-        const group = document.createElement("optgroup");
-        group.label = sourceLabel(provider, "");
-        for (const source of [...sourceGroups.get(provider).values()].sort((a, b) => a.boardId.localeCompare(b.boardId))) {
-          const option = document.createElement("option");
-          option.value = `${source.ats}:${source.boardId}`;
-          option.textContent = source.ats === "remote_rocketship" && source.boardId === "daily" && name === "shortlist"
-            ? "Daily collection" : source.boardId;
-          group.append(option);
-        }
-        sourceFilter?.append(group);
+      for (const provider of sourceProviders(data)) {
+        const option=document.createElement("option");
+        option.value=provider;
+        option.textContent=sourceLabel(provider);
+        sourceFilter?.append(option);
       }
     }
     renderSourceChecks(data.sources);
@@ -1057,7 +1063,7 @@ function initialize() {
       coverage.replaceChildren();
       for (const [source, counts] of coverageCounts(data)) {
         const row = appendText(coverage, "tr", "");
-        const header = appendText(row, "th", sourceLabel(source, ""));
+        const header = appendText(row, "th", sourceLabel(source));
         header.scope = "row";
         counts.forEach(count => appendText(row, "td", count.toLocaleString()));
       }
@@ -1163,7 +1169,7 @@ function initialize() {
       cell.colSpan = TABLE_COLUMNS.length + 1;
       cell.textContent = collection.length === 0
         ? (name === "collected" ? "No postings have been collected from the configured boards yet." : "No open postings are available in this snapshot. Browse all collected postings or adjust your filters.")
-        : "No positions match these filters. Choose Clear filters to reset this table.";
+        : "No positions match these filters. Choose Reset filters to reset this table.";
       empty.append(cell);
       rows.push(empty);
     }

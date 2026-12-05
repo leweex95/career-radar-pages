@@ -23,27 +23,26 @@
         </a>
         <span class="header-kicker">JOB DISCOVERY · EUROPE</span>
       </div>
-      <div class="shell hero">
-        <h1>Explore roles across <span>Europe</span>.</h1>
-        <p class="intro">Review the current shortlist or browse every collected posting across sources.</p>
-      </div>
     </header>
 
     <div class="dashboard-layout">
       <main class="main-content dashboard-main">
 
       <p class="load-status" id="testing-notice" hidden>Private test preview with sampled Remote Rocketship listings.</p>
-      <section class="currency-bar" aria-label="Salary display currency">
-        <label class="filter-control" for="salary-currency">Show salaries in
-          <select id="salary-currency"><option value="EUR" selected>EUR · €</option><option value="USD">USD · $</option><option value="HUF">HUF · Ft</option></select>
-        </label>
-        <p id="salary-rate-status" class="load-status" role="status" aria-live="polite">Loading latest reference rates…</p>
-      </section>
+
+      <div class="workspace-toolbar">
       <div class="tab-bar" role="tablist" aria-label="Career Radar views">
         <button id="profile-tab" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="profile-panel" data-tab-target="profile" tabindex="-1">Career profile</button>
 
         <button id="shortlist-tab" class="tab-button" type="button" role="tab" aria-selected="true" aria-controls="shortlist-panel" data-tab-target="shortlist">Find roles</button>
         <button id="collected-tab" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="collected-panel" data-tab-target="collected" tabindex="-1">All collected postings <span id="collected-count" class="tab-count">Loading…</span></button>
+      </div>
+      <section class="currency-bar" aria-label="Salary display currency">
+        <label class="filter-control" for="salary-currency">Currency
+          <select id="salary-currency"><option value="EUR" selected>EUR · €</option><option value="USD">USD · $</option><option value="HUF">HUF · Ft</option></select>
+        </label>
+        <p id="salary-rate-status" class="load-status" role="status" aria-live="polite">Loading latest reference rates…</p>
+      </section>
       </div>
 
       <section id="profile-panel" class="tab-panel" role="tabpanel" aria-labelledby="profile-tab" data-tab-panel hidden>
@@ -155,65 +154,47 @@
 </dialog>
 
       <section id="shortlist-panel" class="tab-panel" role="tabpanel" aria-labelledby="shortlist-tab" data-tab-panel>
-        <section class="filters-panel" aria-labelledby="shortlist-filters-heading">
-          <div class="panel-heading">
-            <h2 id="shortlist-filters-heading">Find roles for your career</h2>
-            <button id="shortlist-clear-filters" class="quiet-button" type="button">Clear filters</button>
-          </div>
-          <p class="load-status">Search all open collected roles here. Keywords match any job title or description, so related opportunities with different titles remain discoverable. Open a posting to see its private fit assessment; your profile and full career analysis remain in the Career profile view.</p>
-          <div class="discovery-controls">
-            <label class="filter-control" for="shortlist-keywords">Role keywords<input id="shortlist-keywords" type="search" placeholder="AI product manager, LLM innovation, MLOps" autocomplete="off"></label>
-            <label class="filter-control" for="shortlist-source">Source<select id="shortlist-source" aria-label="Source"><option value="">All sources</option></select></label>
-          </div>
-          <div class="salary-filter-block" data-salary-filter="shortlist">
-            <label class="filter-control" for="shortlist-salary-period">Pay period
+        <section class="filters-panel search-panel" aria-labelledby="shortlist-filters-heading">
+          <div class="panel-heading"><h2 id="shortlist-filters-heading">Find opportunities</h2><button id="shortlist-clear-filters" class="quiet-button" type="button">Reset filters</button></div>
+          <p class="search-intro">Search titles and descriptions. Open a posting to see its private fit assessment.</p>
+          <div class="search-main"><label class="filter-control" for="shortlist-keywords">Search roles<input id="shortlist-keywords" type="search" placeholder="AI product manager, LLM innovation, MLOps" autocomplete="off"></label><div class="quick-filters" aria-label="Quick role searches"><button type="button" class="quiet-button" data-keywords="ai product manager">AI Product Manager</button><button type="button" class="quiet-button" data-keywords="ai product owner">AI Product Owner</button></div></div>
+          <div class="core-filter-layout">
+            <fieldset><legend>Job preferences</legend><div class="primary-grid"><label class="filter-control" for="shortlist-source">Platform<select id="shortlist-source" aria-label="Platform"><option value="">All platforms</option></select></label>
+<label class="filter-control" for="shortlist-workplace">Work arrangement<select id="shortlist-workplace"><option value="">Any arrangement</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Not specified</option></select></label>
+<label class="filter-control" for="shortlist-geography">EU eligibility<select id="shortlist-geography"><option value="">Any eligibility</option><option value="match">EU match</option><option value="uncertain">Uncertain</option><option value="excluded">Outside EU</option></select></label></div></fieldset>
+            <fieldset><legend>Compensation</legend><div class="salary-filter-block"><div class="compensation-grid"><label class="filter-control" for="shortlist-salary-period">Pay period
               <select id="shortlist-salary-period"><option value="year" selected>Annual</option><option value="month">Monthly</option><option value="week">Weekly</option><option value="day">Daily</option><option value="hour">Hourly</option></select>
             </label>
-            <div class="salary-filter-range">
-              <label class="filter-control" for="shortlist-salary-min">Minimum salary<input id="shortlist-salary-min" type="number" min="0" step="1000" placeholder="Min"></label>
-              <label class="filter-control" for="shortlist-salary-max">Maximum salary<input id="shortlist-salary-max" type="number" min="0" step="1000" placeholder="Max"></label>
-              <div class="dual-range" aria-label="Salary range slider">
+<label class="filter-control" for="shortlist-salary-min">Minimum salary<input id="shortlist-salary-min" type="number" min="0" step="1000" placeholder="Min"></label>
+<label class="filter-control" for="shortlist-salary-max">Maximum salary<input id="shortlist-salary-max" type="number" min="0" step="1000" placeholder="Max"></label></div><label class="closed-check" for="shortlist-hide-without-salary"><input id="shortlist-hide-without-salary" type="checkbox"> Only jobs with disclosed pay</label></div></fieldset>
+          </div>
+          <details class="advanced-filters"><summary>Advanced filters <span class="active-filter-count" id="shortlist-filter-count" hidden></span></summary>
+            <fieldset class="advanced-section"><legend>Company, rating and listing status</legend><div class="advanced-grid"><label class="filter-control filter-search" for="shortlist-query">Search all fields<input id="shortlist-query" type="search" placeholder="Skills, company, location…" autocomplete="off"></label>
+<label class="filter-control" for="shortlist-company">Company<select id="shortlist-company"><option value="">All companies</option></select></label>
+<label class="filter-control" for="shortlist-status">Status<select id="shortlist-status"><option value="">Open / pending</option><option value="active">Active</option><option value="pending_absence">Pending review</option><option value="closed">Closed</option></select></label>
+<label class="filter-control" for="shortlist-rating">Glassdoor<select id="shortlist-rating"><option value="">Any rating</option><option value="known">Rated companies</option><option value="unknown">Unknown rating</option></select></label>
+<label class="filter-control" for="shortlist-minimum-rating">Minimum rating<input id="shortlist-minimum-rating" type="number" min="0" max="5" step="0.1" placeholder="0–5"></label>
+<label class="closed-check" for="shortlist-show-closed"><input id="shortlist-show-closed" type="checkbox"> Include closed roles</label></div></fieldset>
+            <fieldset class="advanced-section"><legend>Salary range</legend><div data-salary-filter="shortlist"><div class="dual-range" aria-label="Salary range slider">
                 <input id="shortlist-salary-min-range" type="range" min="0" max="250000" value="0" aria-label="Minimum salary slider">
                 <input id="shortlist-salary-max-range" type="range" min="0" max="250000" value="250000" aria-label="Maximum salary slider">
               </div>
-              <p id="shortlist-salary-range-label" class="table-hint">Adjust the salary bounds in the selected pay period.</p>
-            </div>
-            <label class="closed-check" for="shortlist-hide-without-salary"><input id="shortlist-hide-without-salary" type="checkbox"> Hide jobs without salary range</label>
-          </div>
-          <div class="quick-filters">
-            <button type="button" class="quiet-button" data-keywords="ai product manager">AI Product Manager</button>
-            <button type="button" class="quiet-button" data-keywords="ai product owner">AI Product Owner</button>
-          </div>
-          <details class="advanced-filters">
-            <summary>More filters</summary>
-            <label class="filter-control match-file" for="private-match-file">Private match scores
+              <p id="shortlist-salary-range-label" class="table-hint">Adjust the salary bounds in the selected pay period.</p></div><label class="filter-control" for="shortlist-salary">Salary contains<input id="shortlist-salary" type="search" placeholder="e.g. €90,000"></label></fieldset>
+            <fieldset class="advanced-section"><legend>Private match scores</legend><label class="filter-control match-file" for="private-match-file">Private match scores
               <input id="private-match-file" type="file" accept=".json,application/json">
-            </label>
-            <p id="private-match-status" class="load-status" role="status">Open your score file to see matches in this browser.</p>
-            <div class="filter-grid">
-            <label class="filter-control filter-search" for="shortlist-query">Search all fields<input id="shortlist-query" type="search" placeholder="Skills, company, location…" autocomplete="off"></label>
-            <label class="filter-control" for="shortlist-company">Company<select id="shortlist-company"><option value="">All companies</option></select></label>
-            <label class="filter-control" for="shortlist-workplace">Work style<select id="shortlist-workplace"><option value="">Any / unknown</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Not specified</option></select></label>
-            <label class="filter-control" for="shortlist-geography">EU eligibility<select id="shortlist-geography"><option value="">All decisions</option><option value="match">EU match</option><option value="uncertain">Uncertain</option><option value="excluded">Outside EU</option></select></label>
-            <label class="filter-control" for="shortlist-salary">Salary contains<input id="shortlist-salary" type="search" placeholder="e.g. €90,000"></label>
-            <label class="filter-control" for="shortlist-rating">Glassdoor<select id="shortlist-rating"><option value="">Any rating</option><option value="known">Rated companies</option><option value="unknown">Unknown rating</option></select></label>
-            <label class="filter-control" for="shortlist-minimum-rating">Minimum rating<input id="shortlist-minimum-rating" type="number" min="0" max="5" step="0.1" placeholder="0–5"></label>
-            <label class="filter-control" for="shortlist-status">Status<select id="shortlist-status"><option value="">Open / pending</option><option value="active">Active</option><option value="pending_absence">Pending review</option><option value="closed">Closed</option></select></label>
-            <label class="closed-check" for="shortlist-show-closed"><input id="shortlist-show-closed" type="checkbox"> Include closed roles</label>
-            </div>
+            </label><p id="private-match-status" class="load-status" role="status">Import an existing private score file.</p></fieldset>
           </details>
         </section>
 
         <section class="results-section" aria-labelledby="shortlist-heading">
           <div class="results-heading"><h2 id="shortlist-heading">Matching roles</h2><p id="publication-time" class="publication-time">Last successful publication not recorded.</p></div>
-          <label class="filter-control compact-sort">Sort by<select id="shortlist-compact-sort" aria-label="Sort by"></select></label>
-          <p id="shortlist-load-status" class="load-status" role="status" aria-live="polite">Loading validated job data…</p>
+          <div class="results-toolbar"><p id="shortlist-load-status" class="load-status" role="status" aria-live="polite">Loading validated job data…</p>          <label class="filter-control compact-sort">Sort by<select id="shortlist-compact-sort" aria-label="Sort by"></select></label></div>
           <div class="table-frame" role="region" aria-label="Filterable open job postings" tabindex="0">
             <table id="shortlist-table" role="table"><thead><tr>
               <th scope="col" data-sort-key="company" aria-sort="none"><button data-view="shortlist" data-sort-key="company" type="button">Company <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="title" aria-sort="none"><button data-view="shortlist" data-sort-key="title" type="button">Position <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="salary" aria-sort="descending"><button data-view="shortlist" data-sort-key="salary" type="button">Salary <span class="sort-indicator" aria-hidden="true">↓</span></button></th>
-              <th scope="col" data-sort-key="source" aria-sort="none"><button data-view="shortlist" data-sort-key="source" type="button">Source board <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
+              <th scope="col" data-sort-key="source" aria-sort="none"><button data-view="shortlist" data-sort-key="source" type="button">Platform <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="location" aria-sort="none"><button data-view="shortlist" data-sort-key="location" type="button">Location <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="workplace" aria-sort="none"><button data-view="shortlist" data-sort-key="workplace" type="button">Work style <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="geography" aria-sort="none"><button data-view="shortlist" data-sort-key="geography" type="button">EU eligibility <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
@@ -221,7 +202,7 @@
               <th scope="col" data-sort-key="status" aria-sort="none"><button data-view="shortlist" data-sort-key="status" type="button">Status <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="sourceFreshness" aria-sort="none"><button data-view="shortlist" data-sort-key="sourceFreshness" type="button">Source success <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" class="details-heading">Details</th>
-            </tr></thead><tbody id="shortlist-job-rows"><tr class="empty-row"><td colspan="12">Loading roles…</td></tr></tbody></table>
+            </tr></thead><tbody id="shortlist-job-rows"><tr class="empty-row"><td colspan="11">Loading roles…</td></tr></tbody></table>
           </div>
           <button id="shortlist-show-more" class="quiet-button more-results" type="button" hidden>Show more postings</button>
           <p class="table-hint">Salary ranges are converted to the selected currency. Salary sorting uses numeric bounds and groups annual, monthly, weekly, daily, and hourly pay separately; unknown amounts appear last. Thresholds compare only the selected pay period.</p>
@@ -229,49 +210,44 @@
       </section>
 
       <section id="collected-panel" class="tab-panel" role="tabpanel" aria-labelledby="collected-tab" data-tab-panel hidden>
-        <section class="filters-panel" aria-labelledby="collected-filters-heading">
-          <div class="panel-heading">
-            <div><p class="eyebrow">Complete authorized-board archive</p><h2 id="collected-filters-heading">Filter collected postings</h2></div>
-            <button id="collected-clear-filters" class="quiet-button" type="button">Clear filters</button>
-          </div>
-          <div class="filter-grid">
-            <label class="filter-control filter-search" for="collected-query">Search all fields<input id="collected-query" type="search" placeholder="Title, description, company, salary…" autocomplete="off"></label>
-            <label class="filter-control" for="collected-company">Company<select id="collected-company"><option value="">All companies</option></select></label>
-            <label class="filter-control" for="collected-source">Source board<select id="collected-source"><option value="">All sources</option></select></label>
-            <label class="filter-control" for="collected-workplace">Work style<select id="collected-workplace"><option value="">Any / unknown</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Not specified</option></select></label>
-            <label class="filter-control" for="collected-geography">EU eligibility<select id="collected-geography"><option value="">All decisions</option><option value="match">EU match</option><option value="uncertain">Uncertain</option><option value="excluded">Outside EU</option></select></label>
-            <label class="filter-control" for="collected-salary">Salary contains<input id="collected-salary" type="search" placeholder="e.g. €90,000"></label>
-            <label class="filter-control" for="collected-rating">Glassdoor<select id="collected-rating"><option value="">Any rating</option><option value="known">Rated companies</option><option value="unknown">Unknown rating</option></select></label>
-            <label class="filter-control" for="collected-minimum-rating">Minimum rating<input id="collected-minimum-rating" type="number" min="0" max="5" step="0.1" placeholder="0–5"></label>
-            <label class="filter-control" for="collected-status">Status<select id="collected-status"><option value="">All statuses</option><option value="active">Active</option><option value="pending_absence">Pending review</option><option value="closed">Closed</option></select></label>
-            <label class="closed-check" for="collected-show-closed"><input id="collected-show-closed" type="checkbox" checked> Include closed roles</label>
-          </div>
-          <div class="salary-filter-block" data-salary-filter="collected">
-            <label class="filter-control" for="collected-salary-period">Pay period
+        <section class="filters-panel search-panel" aria-labelledby="collected-filters-heading">
+          <div class="panel-heading"><h2 id="collected-filters-heading">Browse inventory</h2><button id="collected-clear-filters" class="quiet-button" type="button">Reset filters</button></div>
+          <p class="search-intro">Search all collected postings, including historical listings.</p>
+          <div class="search-main"><label class="filter-control filter-search" for="collected-query">Search postings<input id="collected-query" type="search" placeholder="Title, description, company, salary…" autocomplete="off"></label></div>
+          <div class="core-filter-layout">
+            <fieldset><legend>Job preferences</legend><div class="primary-grid"><label class="filter-control" for="collected-source">Platform<select id="collected-source"><option value="">All platforms</option></select></label>
+<label class="filter-control" for="collected-workplace">Work arrangement<select id="collected-workplace"><option value="">Any arrangement</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Not specified</option></select></label>
+<label class="filter-control" for="collected-geography">EU eligibility<select id="collected-geography"><option value="">Any eligibility</option><option value="match">EU match</option><option value="uncertain">Uncertain</option><option value="excluded">Outside EU</option></select></label></div></fieldset>
+            <fieldset><legend>Compensation</legend><div class="salary-filter-block"><div class="compensation-grid"><label class="filter-control" for="collected-salary-period">Pay period
               <select id="collected-salary-period"><option value="year" selected>Annual</option><option value="month">Monthly</option><option value="week">Weekly</option><option value="day">Daily</option><option value="hour">Hourly</option></select>
             </label>
-            <div class="salary-filter-range">
-              <label class="filter-control" for="collected-salary-min">Minimum salary<input id="collected-salary-min" type="number" min="0" step="1000" placeholder="Min"></label>
-              <label class="filter-control" for="collected-salary-max">Maximum salary<input id="collected-salary-max" type="number" min="0" step="1000" placeholder="Max"></label>
-              <div class="dual-range" aria-label="Salary range slider">
+<label class="filter-control" for="collected-salary-min">Minimum salary<input id="collected-salary-min" type="number" min="0" step="1000" placeholder="Min"></label>
+<label class="filter-control" for="collected-salary-max">Maximum salary<input id="collected-salary-max" type="number" min="0" step="1000" placeholder="Max"></label></div><label class="closed-check" for="collected-hide-without-salary"><input id="collected-hide-without-salary" type="checkbox"> Only jobs with disclosed pay</label></div></fieldset>
+          </div>
+          <details class="advanced-filters"><summary>Advanced filters <span class="active-filter-count" id="collected-filter-count" hidden></span></summary>
+            <fieldset class="advanced-section"><legend>Company, rating and listing status</legend><div class="advanced-grid"><label class="filter-control" for="collected-company">Company<select id="collected-company"><option value="">All companies</option></select></label>
+<label class="filter-control" for="collected-status">Status<select id="collected-status"><option value="">All statuses</option><option value="active">Active</option><option value="pending_absence">Pending review</option><option value="closed">Closed</option></select></label>
+<label class="filter-control" for="collected-rating">Glassdoor<select id="collected-rating"><option value="">Any rating</option><option value="known">Rated companies</option><option value="unknown">Unknown rating</option></select></label>
+<label class="filter-control" for="collected-minimum-rating">Minimum rating<input id="collected-minimum-rating" type="number" min="0" max="5" step="0.1" placeholder="0–5"></label>
+<label class="closed-check" for="collected-show-closed"><input id="collected-show-closed" type="checkbox" checked> Include closed roles</label></div></fieldset>
+            <fieldset class="advanced-section"><legend>Salary range</legend><div data-salary-filter="collected"><div class="dual-range" aria-label="Salary range slider">
                 <input id="collected-salary-min-range" type="range" min="0" max="250000" value="0" aria-label="Minimum salary slider">
                 <input id="collected-salary-max-range" type="range" min="0" max="250000" value="250000" aria-label="Maximum salary slider">
               </div>
-              <p id="collected-salary-range-label" class="table-hint">Adjust the salary bounds in the selected pay period.</p>
-            </div>
-            <label class="closed-check" for="collected-hide-without-salary"><input id="collected-hide-without-salary" type="checkbox"> Hide jobs without salary range</label>
-          </div>
+              <p id="collected-salary-range-label" class="table-hint">Adjust the salary bounds in the selected pay period.</p></div><label class="filter-control" for="collected-salary">Salary contains<input id="collected-salary" type="search" placeholder="e.g. €90,000"></label></fieldset>
+            
+          </details>
         </section>
+
         <section class="results-section" aria-labelledby="collected-heading">
           <div class="results-heading"><div><p class="eyebrow">Growing source archive</p><h2 id="collected-heading">All collected postings</h2></div></div>
-          <label class="filter-control compact-sort">Sort by<select id="collected-compact-sort" aria-label="Sort by"></select></label>
-          <p id="collected-load-status" class="load-status" role="status" aria-live="polite">Loading collected postings…</p>
+          <div class="results-toolbar"><p id="collected-load-status" class="load-status" role="status" aria-live="polite">Loading collected postings…</p>          <label class="filter-control compact-sort">Sort by<select id="collected-compact-sort" aria-label="Sort by"></select></label></div>
           <div class="table-frame" role="region" aria-label="Filterable collected postings table" tabindex="0">
             <table id="collected-table" role="table"><thead><tr>
               <th scope="col" data-sort-key="company" aria-sort="none"><button data-view="collected" data-sort-key="company" type="button">Company <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="title" aria-sort="ascending"><button data-view="collected" data-sort-key="title" type="button">Position <span class="sort-indicator" aria-hidden="true">↑</span></button></th>
               <th scope="col" data-sort-key="salary" aria-sort="none"><button data-view="collected" data-sort-key="salary" type="button">Salary <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
-              <th scope="col" data-sort-key="source" aria-sort="none"><button data-view="collected" data-sort-key="source" type="button">Source board <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
+              <th scope="col" data-sort-key="source" aria-sort="none"><button data-view="collected" data-sort-key="source" type="button">Platform <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="location" aria-sort="none"><button data-view="collected" data-sort-key="location" type="button">Location <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="workplace" aria-sort="none"><button data-view="collected" data-sort-key="workplace" type="button">Work style <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="geography" aria-sort="none"><button data-view="collected" data-sort-key="geography" type="button">EU eligibility <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
@@ -279,7 +255,7 @@
               <th scope="col" data-sort-key="status" aria-sort="none"><button data-view="collected" data-sort-key="status" type="button">Status <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="sourceFreshness" aria-sort="none"><button data-view="collected" data-sort-key="sourceFreshness" type="button">Source success <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" class="details-heading">Details</th>
-            </tr></thead><tbody id="collected-job-rows"><tr class="empty-row"><td colspan="12">Loading postings…</td></tr></tbody></table>
+            </tr></thead><tbody id="collected-job-rows"><tr class="empty-row"><td colspan="11">Loading postings…</td></tr></tbody></table>
           </div>
           <button id="collected-show-more" class="quiet-button more-results" type="button" hidden>Show more postings</button>
           <p class="table-hint">Browse and search the complete collected archive, including closed postings. Salary sorting uses numeric bounds, with pay periods grouped separately.</p>
@@ -306,12 +282,12 @@
           <p id="health-summary" class="health-summary" role="status" aria-live="polite">Checking independent health feed…</p>
           <h3>Platform</h3>
           <ul class="health-grid" id="health-services" aria-label="Pipeline health"></ul>
-          <h3>Job sources</h3>
-          <ul class="health-grid" id="health-boards" aria-label="Grouped source health"></ul>
+          <h3>Job platforms</h3>
+          <ul class="health-grid" id="health-boards" aria-label="Platform health"></ul>
           <details class="health-disclosure" id="health-technical">
-            <summary>Technical details</summary>
-            <ul class="health-grid health-technical-grid" id="health-board-details" aria-label="Individual board diagnostics"></ul>
-            <details class="health-disclosure health-inventory"><summary>Inventory snapshot checks</summary><ul id="source-list" class="source-list"></ul></details>
+            <summary>Platform diagnostics</summary>
+            <ul class="health-grid health-technical-grid" id="health-board-details" aria-label="Platform diagnostics"></ul>
+            <details class="health-disclosure health-inventory"><summary>Inventory coverage</summary><ul id="source-list" class="source-list"></ul></details>
           </details>
           <details class="health-disclosure"><summary>Recent status changes</summary><ul id="health-history" class="health-history"></ul></details>
           <p class="health-footnote">Last observed collection results. Status refreshes every 30 seconds; board checks are not continuous.</p>

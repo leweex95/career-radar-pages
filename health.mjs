@@ -8,10 +8,12 @@ export const BOARDS = [
 ];
 const STATES = new Set(["healthy","degraded","blocked","unavailable","rate_limited","stale","unknown","disabled","running"]);
 const LABELS = {healthy:"Healthy",degraded:"Degraded",blocked:"Blocked",unavailable:"Unavailable",rate_limited:"Rate limited",stale:"Stale",unknown:"Unknown",disabled:"Disabled",running:"Running"};
-// Product-facing source groups; internal boards remain available in diagnostics.
+// Product-facing platform identity, never an employer-specific board label.
 export const SOURCE_GROUPS = [
-  {id:"ats",label:"ATS boards",members:BOARDS.slice(0,6).map(([id])=>id)},
-  {id:"rocketship",label:"Remote Rocketship",members:["remote_rocketship/daily"]},
+  {id:"greenhouse",label:"Greenhouse",members:BOARDS.slice(0,2).map(([id])=>id)},
+  {id:"lever",label:"Lever",members:BOARDS.slice(2,4).map(([id])=>id)},
+  {id:"ashby",label:"Ashby",members:BOARDS.slice(4,6).map(([id])=>id)},
+  {id:"remote_rocketship",label:"Remote Rocketship",members:["remote_rocketship/daily"]},
   {id:"nofluffjobs",label:"No Fluff Jobs",members:["nofluffjobs/hu"]},
   {id:"wellfound",label:"Wellfound",members:["wellfound/public"]},
 ];
@@ -22,11 +24,38 @@ export function groupHealth(rows) {
     const states=children.map(row=>STATES.has(row.status)?row.status:"unknown");
     const active=states.filter(status=>status!=="disabled");
     let status=SEVERITY.find(value=>active.includes(value)) ?? "disabled";
-    // A group with disabled members must not claim complete health.
     if(status==="healthy" && active.length!==states.length) status="degraded";
     const healthy=states.filter(value=>value==="healthy").length;
-    return {id:group.id,label:group.label,status,children,healthy,total:children.length,record:children.length===1?children[0].record:null};
+    const records=children.map(row=>row.record).filter(Boolean);
+    const reasons=[...new Set(records.map(rec=>rec.reason).filter(reason=>typeof reason==="string"))];
+    const aggregate={reason:reasons.join(" · ") || "No verified result"};
+    const times=records.map(rec=>rec.checkedAt).filter(value=>typeof value==="string"&&Number.isFinite(Date.parse(value)));
+    if(times.length===children.length) aggregate.checkedAt=times.sort((a,b)=>Date.parse(a)-Date.parse(b))[0];
+    for(const field of ["attempted","succeeded","failed","rateLimited","jobCount"]) {
+      if(records.length===children.length&&records.every(rec=>Number.isSafeInteger(rec[field]))) aggregate[field]=records.reduce((sum,rec)=>sum+rec[field],0);
+    }
+    return {id:group.id,label:group.label,status,healthy,total:children.length,record:aggregate};
   });
+}
+export function platformHistory(events) {
+  const valid=(Array.isArray(events)?events:[]).filter(e=>e&&typeof e.id==="string"&&STATES.has(e.status)&&typeof e.at==="string"&&Number.isFinite(Date.parse(e.at)));
+  const current=new Map(), transitions=[];
+  // A truncated history starts unknown; never infer platform health from one healthy child.
+  for(const event of valid) {
+    const group=SOURCE_GROUPS.find(g=>g.members.includes(event.id));
+    if(group) {
+      const before=groupHealth([...current.values()]).find(g=>g.id===group.id).status;
+      current.set(event.id,{id:event.id,status:event.status});
+      const after=groupHealth([...current.values()]).find(g=>g.id===group.id).status;
+      if(before!==after) transitions.push({label:group.label,status:after,at:event.at});
+    } else {
+      const label={runner:"Windows runner",collection:"Collection",matching:"Candidate matching"}[event.id];
+      if(label&&current.get(event.id)?.status!==event.status) {
+        current.set(event.id,event); transitions.push({label,status:event.status,at:event.at});
+      }
+    }
+  }
+  return transitions.slice(-12).reverse();
 }
 const FEED = "https://raw.githubusercontent.com/leweex95/career-radar-pages/health/health.json";
 const age = (value, now) => typeof value === "string" && Number.isFinite(Date.parse(value)) ? now-Date.parse(value) : Infinity;
@@ -61,19 +90,19 @@ function item(row, technical=false) {
   const li=textNode("li","","health-row");
   li.dataset.healthId=row.id;
   const rec=row.record;
-  const label=LABELS[row.status];
-  li.append(textNode("span",row.label+": "+label,"health-state health-"+row.status));
-  const reason=typeof rec?.reason==="string" ? rec.reason.slice(0,180) : "No verified result";
-  if(technical) {
-    li.append(textNode("p",reason+" · "+elapsed(rec?.checkedAt),"health-detail"));
-    if(Number.isSafeInteger(rec?.attempted)&&Number.isSafeInteger(rec?.succeeded))
-      li.append(textNode("p",rec.succeeded+"/"+rec.attempted+" HTTP requests succeeded"+(Number.isSafeInteger(rec.jobCount)?" · "+rec.jobCount+" listings":""),"health-detail"));
-  } else if(row.total>1) {
-    if(row.status!=="healthy") li.append(textNode("p",row.healthy+"/"+row.total+" boards healthy · details below","health-detail"));
-  } else if(row.status!=="healthy" && row.status!=="unknown" && row.status!=="stale") {
-    li.append(textNode("p",reason,"health-detail"));
-  } else if((row.status==="unknown"||row.status==="stale") && rec?.reason && !row.total) {
-    li.append(textNode("p",reason,"health-detail"));
+  const pill=textNode("span",row.label+": "+LABELS[row.status],"health-state health-"+row.status);
+  const parts=[];
+  if(row.total>1) parts.push(row.healthy+"/"+row.total+" monitored endpoints healthy");
+  parts.push(typeof rec?.reason==="string"?rec.reason.slice(0,360):"No verified result");
+  parts.push(elapsed(rec?.checkedAt));
+  const explanation=parts.join(" · ");
+  pill.title=explanation;
+  pill.tabIndex=0;
+  pill.setAttribute("aria-label",pill.textContent+". "+explanation);
+  pill.dataset.tooltip=explanation;
+  li.append(pill);
+  if(technical && Number.isSafeInteger(rec?.attempted)&&Number.isSafeInteger(rec?.succeeded)) {
+    li.append(textNode("span",rec.succeeded+"/"+rec.attempted+" HTTP requests succeeded","health-detail"));
   }
   return li;
 }
@@ -99,15 +128,14 @@ function initialize() {
       const healthy=grouped.filter(x=>x.status==="healthy").length;
       monitor.textContent=failed?"Feed unavailable":stale?"Stale feed":"Updated "+elapsed(previous?.generatedAt);
       summary.textContent=!previous?"No verified health data. Retrying automatically.":
-        (failed?"Refresh failed; last received data. ":stale?"Monitor is stale. ":"")+healthy+"/"+grouped.length+" sources healthy";
+        (failed?"Refresh failed; last received data. ":stale?"Monitor is stale. ":"")+healthy+"/"+grouped.length+" platforms healthy";
       boards.replaceChildren(...grouped.map(row=>item(row)));
       services.replaceChildren(...system.map(row=>item(row)));
-      technical.replaceChildren(...rows.map(row=>item(row,true)));
+      technical.replaceChildren(...grouped.map(row=>item(row,true)));
       const history=panel.querySelector("#health-history");
       if(history) {
-        const labels=new Map([...rows,...system].map(row=>[row.id,row.label]));
-        const events=(Array.isArray(previous?.history)?previous.history:[]).slice(-12).reverse().filter(e=>e&&labels.has(e.id)&&STATES.has(e.status)&&typeof e.at==="string");
-        history.replaceChildren(...(events.length?events.map(e=>textNode("li",labels.get(e.id)+" → "+LABELS[e.status]+" · "+elapsed(e.at))):[textNode("li","No recorded changes")]));
+        const events=platformHistory(previous?.history);
+        history.replaceChildren(...(events.length?events.map(e=>textNode("li",e.label+" → "+LABELS[e.status]+" · "+elapsed(e.at))):[textNode("li","No recorded platform changes")]));
       }
     } finally {pending=false;}
   }
