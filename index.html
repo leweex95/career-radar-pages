@@ -5,12 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Discover roles from multiple job sources across Europe and compare disclosed salary.">
     <meta name="referrer" content="no-referrer">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' http://127.0.0.1:8765 https://api.frankfurter.dev; img-src 'self' data:; base-uri 'self'; object-src 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' http://127.0.0.1:8765 https://api.frankfurter.dev https://raw.githubusercontent.com; img-src 'self' data:; base-uri 'self'; object-src 'none'">
     <meta name="theme-color" content="#090e18">
     <title>Career Radar — Job Discovery in Europe</title>
     <link rel="icon" type="image/png" href="./assets/career-radar-logo.png">
     <link rel="stylesheet" href="./styles.css">
     <script type="module" src="./app.mjs"></script>
+    <script type="module" src="./health.mjs"></script>
     <script type="module" src="./profile.mjs"></script>
   </head>
   <body>
@@ -29,6 +30,15 @@
     </header>
 
     <main class="shell main-content">
+      <section id="operational-health" class="health-panel" aria-labelledby="operational-health-title">
+        <h2 id="operational-health-title">Operational health</h2>
+        <p id="health-summary" class="load-status" role="status" aria-live="polite">Checking independent health feed…</p>
+        <ul class="health-grid" id="health-services" aria-label="Pipeline health"></ul>
+        <h3>Job boards</h3>
+        <ul class="health-grid" id="health-boards"></ul>
+        <details><summary>Recent status changes</summary><ul id="health-history"></ul></details>
+      </section>
+
       <p class="load-status" id="testing-notice" hidden>Private test preview with sampled Remote Rocketship listings.</p>
       <section class="currency-bar" aria-label="Salary display currency">
         <label class="filter-control" for="salary-currency">Show salaries in
