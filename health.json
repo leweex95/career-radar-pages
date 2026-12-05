@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-05T20:00:44.341192+00:00",
+  "boards": [
+    {
+      "id": "greenhouse/yld",
+      "status": "unknown",
+      "checkedAt": "2026-12-05T16:04:11Z",
+      "reason": "Collector ran; result telemetry unavailable"
+    },
+    {
+      "id": "greenhouse/cloudflare",
+      "status": "unknown",
+      "checkedAt": "2026-12-05T16:04:11Z",
+      "reason": "Collector ran; result telemetry unavailable"
+    },
+    {
+      "id": "lever/swissborg",
+      "status": "unknown",
+      "checkedAt": "2026-12-05T16:04:11Z",
+      "reason": "Collector ran; result telemetry unavailable"
+    },
+    {
+      "id": "lever/weloglobal",
+      "status": "unknown",
+      "checkedAt": "2026-12-05T16:04:11Z",
+      "reason": "Collector ran; result telemetry unavailable"
+    },
+    {
+      "id": "ashby/n8n",
+      "status": "unknown",
+      "checkedAt": "2026-12-05T16:04:11Z",
+      "reason": "Collector ran; result telemetry unavailable"
+    },
+    {
+      "id": "ashby/coder",
+      "status": "unknown",
+      "checkedAt": "2026-12-05T16:04:11Z",
+      "reason": "Collector ran; result telemetry unavailable"
+    },
+    {
+      "id": "remote_rocketship/daily",
+      "status": "unknown",
+      "checkedAt": "2026-12-05T16:04:40Z",
+      "reason": "Collector ran; result telemetry unavailable"
+    },
+    {
+      "id": "nofluffjobs/hu",
+      "status": "unknown",
+      "checkedAt": "2026-12-05T16:04:55Z",
+      "reason": "Collector ran; result telemetry unavailable"
+    },
+    {
+      "id": "wellfound/public",
+      "status": "unknown",
+      "checkedAt": "2026-12-05T16:04:55Z",
+      "reason": "Collector ran; result telemetry unavailable"
+    }
+  ],
+  "runner": {
+    "status": "unknown",
+    "checkedAt": "2026-12-05T19:06:22Z",
+    "reason": "Recent runner job heartbeat; live inventory unavailable"
+  },
+  "collection": {
+    "status": "degraded",
+    "checkedAt": "2026-12-05T16:09:10Z",
+    "reason": "One or more board or pipeline results need attention"
+  },
+  "matching": {
+    "status": "healthy",
+    "checkedAt": "2026-12-05T17:31:18Z",
+    "reason": "Matching command completed (may reuse cached assessments)"
+  },
+  "history": [
+    {
+      "id": "greenhouse/yld",
+      "status": "unknown",
+      "at": "2026-12-05T20:00:44.341192+00:00"
+    },
+    {
+      "id": "greenhouse/cloudflare",
+      "status": "unknown",
+      "at": "2026-12-05T20:00:44.341192+00:00"
+    },
+    {
+      "id": "lever/swissborg",
+      "status": "unknown",
+      "at": "2026-12-05T20:00:44.341192+00:00"
+    },
+    {
+      "id": "lever/weloglobal",
+      "status": "unknown",
+      "at": "2026-12-05T20:00:44.341192+00:00"
+    },
+    {
+      "id": "ashby/n8n",
+      "status": "unknown",
+      "at": "2026-12-05T20:00:44.341192+00:00"
+    },
+    {
+      "id": "ashby/coder",
+      "status": "unknown",
+      "at": "2026-12-05T20:00:44.341192+00:00"
+    },
+    {
+      "id": "remote_rocketship/daily",
+      "status": "unknown",
+      "at": "2026-12-05T20:00:44.341192+00:00"
+    },
+    {
+      "id": "nofluffjobs/hu",
+      "status": "unknown",
+      "at": "2026-12-05T20:00:44.341192+00:00"
+    },
+    {
+      "id": "wellfound/public",
+      "status": "unknown",
+      "at": "2026-12-05T20:00:44.341192+00:00"
+    },
+    {
+      "id": "runner",
+      "status": "unknown",
+      "at": "2026-12-05T20:00:44.341192+00:00"
+    },
+    {
+      "id": "collection",
+      "status": "degraded",
+      "at": "2026-12-05T20:00:44.341192+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "healthy",
+      "at": "2026-12-05T20:00:44.341192+00:00"
+    }
+  ]
+}
