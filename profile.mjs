@@ -557,11 +557,18 @@ candidateCreate.addEventListener("click", async () => {
 profileTab.addEventListener("click", async () => {
   if (state) return;
   try {
-    const initial = localBackend
-      ? await request()
-      : await connectRunner()
-        ? await requestRunner()
-        : await (await import("./profile-browser.mjs")).readBrowserProfile();
+    let initial;
+    if(localBackend) initial=await request();
+    else {
+      const browser=await import("./profile-browser.mjs");
+      const runner=await connectRunner()?await requestRunner().catch(()=>null):null;
+      if(runner?.profile&&runner.profileSource!=="repository_summary")initial=runner;
+      else {
+        const saved=await browser.readBrowserProfile().catch(()=>null);
+        initial=saved?.profile?saved:runner??saved??{profile:null,matches:[]};
+        if(saved?.profile){runnerAvailable=false;document.querySelector("#profile-storage-note").textContent="Reusing your saved browser CV/profile. Full qualification assessment requires the same profile on the private runner.";}
+      }
+    }
     render(initial);
     if (localBackend && initial.activeProfileId) {
       await (await import("./profile-browser.mjs")).setActiveBrowserProfile(initial.activeProfileId);
