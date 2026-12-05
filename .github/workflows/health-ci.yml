@@ -1,0 +1,12 @@
+name: Health UI tests
+on:
+  pull_request:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  health-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: node --test health.test.mjs scripts/validate-public-data.test.mjs
