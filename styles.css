@@ -40,7 +40,7 @@ h1 span { color: var(--accent); }
 .currency-bar { display: flex; align-items: end; gap: 1rem; margin: 0 0 .75rem; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: .72rem; background: var(--panel); }
 .currency-bar > .filter-control { width: min(220px, 42vw); }
 .currency-bar .load-status { margin: 0 0 .35rem; }
-.salary-filter-block { display: grid; grid-template-columns: minmax(170px, .72fr) minmax(320px, 2fr) minmax(210px, .85fr); align-items: end; gap: .8rem 1rem; margin-top: .9rem; padding: .8rem; border: 1px solid var(--line); border-radius: .65rem; background: #0c1421; }
+.salary-filter-block { display: grid; grid-template-columns: minmax(0, .72fr) minmax(0, 2fr) minmax(0, .85fr); align-items: end; gap: .8rem 1rem; margin-top: .9rem; padding: .8rem; border: 1px solid var(--line); border-radius: .65rem; background: #0c1421; }
 .salary-filter-range { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(90px, 1fr); gap: .5rem .7rem; }
 .dual-range { grid-column: 1 / -1; position: relative; height: 1.4rem; margin: 0 .25rem; }
 .dual-range::before { position: absolute; top: .55rem; right: calc(100% - var(--range-high, 100%)); left: var(--range-low, 0%); height: 4px; border-radius: 3px; background: var(--accent); content: ""; }
@@ -209,7 +209,7 @@ button, input, select, summary { transition: border-color .16s ease, background-
 
 .more-results { margin-top: .75rem; }
 .compact-sort { display: none; }
-@media (max-width: 1230px) {
+@container dashboard (max-width: 1120px) {
   .compact-sort { display: grid; max-width: 17rem; margin-bottom: .65rem; }
   .table-frame { overflow: visible; }
   .table-frame table, .table-frame tbody { display: block; min-width: 0; width: 100%; }
@@ -252,14 +252,85 @@ button, input, select, summary { transition: border-color .16s ease, background-
 .linkedin-recovery-dialog li { margin-block: .75rem; }
 
 
-/* Operational health is visible above the job filters, independent of inventory load. */
-.health-panel{margin:0 0 1.25rem;padding:1rem;border:1px solid #475569;border-radius:12px}
-.health-panel h2{margin:0 0 .4rem;font-size:1.15rem}.health-panel h3{margin:.8rem 0 .35rem;font-size:.95rem}
-.health-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.5rem;list-style:none;padding:0;margin:0}
-.health-row{padding:.6rem .75rem;border:1px solid #475569;border-radius:8px;min-width:0}
-.health-row-top{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap;font-size:.86rem}
-.health-state{font-size:.77rem;font-weight:700;white-space:nowrap;color:#cbd5e1}
-.health-healthy{color:#4ade80}.health-degraded,.health-rate_limited,.health-running{color:#fbbf24}
-.health-blocked,.health-unavailable,.health-stale{color:#f87171}
-.health-detail{font-size:.75rem;margin:.25rem 0 0;overflow-wrap:anywhere;color:inherit;opacity:.82}
-.health-panel details{margin-top:.7rem;font-size:.8rem}
+
+/* M4.2 — compact source health sidebar; YouTubeSum status-pill palette. */
+.dashboard-layout {
+  width: min(100% - 2.5rem, 1600px);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(244px, 280px);
+  grid-template-areas: "main health";
+  gap: 1.25rem;
+  align-items: start;
+  padding-top: 1.25rem;
+}
+.dashboard-main { grid-area: main; min-width: 0; container: dashboard / inline-size; padding-top: 0; }
+.dashboard-sidebar { grid-area: health; min-width: 0; position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow-y: auto; scrollbar-width: thin; }
+.health-panel {
+  --health-panel: #1a2025; --health-raised: #20272d; --health-line: #2c363c;
+  --health-line-strong: #3b474e; --health-text: #edf1f2; --health-muted: #a5afb3;
+  --health-faint: #7d898e; --health-green: #83d2aa; --health-green-soft: #1e3029;
+  --health-green-line: #365044; --health-warning: #e6c17c; --health-danger: #ffc1b9;
+  border: 1px solid var(--health-line);
+  border-radius: 12px;
+  padding: .9rem;
+  background: var(--health-panel);
+  color: var(--health-text);
+}
+.health-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem; }
+.health-heading h2 { font-size: .99rem; font-weight: 720; letter-spacing: -.015em; }
+.health-monitor-label { font-size: .68rem; color: var(--health-muted); }
+.health-summary { color: var(--health-muted); font-size: .76rem; margin: .35rem 0 .75rem; line-height: 1.4; }
+.health-panel h3 { margin: .75rem 0 .4rem; font-size: .68rem; text-transform: uppercase; letter-spacing: .085em; color: var(--health-muted); font-weight: 700; }
+.health-grid { display: grid; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; gap: .45rem; }
+.health-row { min-width: 0; margin: 0; padding: 0; }
+.health-state {
+  display: inline-flex; align-items: center; gap: 7px; max-width: 100%; margin: 0; padding: 7px 9px;
+  border: 1px solid var(--health-line-strong); border-radius: 999px;
+  background: var(--health-raised); color: var(--health-muted);
+  font-size: 11px; font-weight: 680; line-height: 1.2; letter-spacing: 0;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.health-state::before { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--health-faint); content: ""; }
+.health-healthy { border-color: var(--health-green-line); background: var(--health-green-soft); color: var(--health-green); }
+.health-healthy::before { background: var(--health-green); }
+.health-degraded, .health-rate_limited, .health-stale { border-color: #675638; background: #30291f; color: var(--health-warning); }
+.health-degraded::before, .health-rate_limited::before, .health-stale::before { background: var(--health-warning); }
+.health-blocked, .health-unavailable { border-color: #704b48; background: #332627; color: var(--health-danger); }
+.health-blocked::before, .health-unavailable::before { background: var(--health-danger); }
+.health-running { color: var(--health-text); }
+.health-detail { color: var(--health-muted); margin: .2rem .15rem 0; font-size: .71rem; line-height: 1.45; overflow-wrap: anywhere; }
+.health-disclosure { margin-top: .75rem; padding-top: .65rem; border-top: 1px solid var(--health-line); font-size: .74rem; }
+.health-disclosure > summary { cursor: pointer; color: var(--health-muted); font-weight: 650; }
+.health-disclosure > summary:focus-visible { outline: 2px solid var(--health-green); outline-offset: 3px; border-radius: 3px; }
+.health-technical-grid { margin-top: .6rem; }
+.health-technical-grid .health-row { padding-bottom: .45rem; border-bottom: 1px solid var(--health-line); }
+.health-history { padding-left: 1rem; margin: .4rem 0 0; color: var(--health-muted); overflow-wrap: anywhere; }
+.health-history li { margin: .25rem 0; }
+.health-inventory .source-list { display: block; }
+.health-inventory .source-list li { border-color: var(--health-line); color: var(--health-muted); overflow-wrap: anywhere; }
+.health-footnote { margin: .75rem 0 0; font-size: .65rem; line-height: 1.4; color: var(--health-muted); }
+/* The dashboard column, not the full viewport, determines filter layout. */
+@container dashboard (max-width: 850px) {
+  .salary-filter-block { grid-template-columns: minmax(0, 1fr); }
+  .filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .detail-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .profile-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@container dashboard (max-width: 600px) {
+  .discovery-controls, .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filter-search { grid-column: 1 / -1; }
+  .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container dashboard (max-width: 420px) {
+  .discovery-controls, .filter-grid, .detail-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 960px) {
+  .dashboard-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "health" "main"; gap: .9rem; }
+  .dashboard-sidebar { position: static; max-height: none; overflow: visible; }
+  .health-grid:not(.health-technical-grid) { display: flex; flex-wrap: wrap; align-items: start; gap: .45rem; }
+  .health-grid:not(.health-technical-grid) .health-row { max-width: 100%; }
+  .health-grid:not(.health-technical-grid) .health-detail { max-width: 16rem; }
+  .health-panel { padding: .75rem; }
+}
+@media (max-width: 680px) { .dashboard-layout { width: calc(100% - 1.2rem); } }

@@ -29,15 +29,8 @@
       </div>
     </header>
 
-    <main class="shell main-content">
-      <section id="operational-health" class="health-panel" aria-labelledby="operational-health-title">
-        <h2 id="operational-health-title">Operational health</h2>
-        <p id="health-summary" class="load-status" role="status" aria-live="polite">Checking independent health feed…</p>
-        <ul class="health-grid" id="health-services" aria-label="Pipeline health"></ul>
-        <h3>Job boards</h3>
-        <ul class="health-grid" id="health-boards"></ul>
-        <details><summary>Recent status changes</summary><ul id="health-history"></ul></details>
-      </section>
+    <div class="dashboard-layout">
+      <main class="main-content dashboard-main">
 
       <p class="load-status" id="testing-notice" hidden>Private test preview with sampled Remote Rocketship listings.</p>
       <section class="currency-bar" aria-label="Salary display currency">
@@ -301,12 +294,30 @@
             </tr></thead><tbody id="coverage-rows"></tbody></table>
           </div>
         </section>
-        <section class="source-section" aria-labelledby="source-heading">
-          <div class="results-heading"><div><p class="eyebrow">Collection health</p><h2 id="source-heading">Source checks</h2></div></div>
-          <ul id="source-list" class="source-list"></ul>
-        </section>
+        
       </section>
-    </main>
+      </main>
+      <aside class="dashboard-sidebar" aria-labelledby="operational-health-title">
+        <section id="operational-health" class="health-panel">
+          <div class="health-heading">
+            <h2 id="operational-health-title">Production health</h2>
+            <span class="health-monitor-label" id="health-monitor-label">Checking</span>
+          </div>
+          <p id="health-summary" class="health-summary" role="status" aria-live="polite">Checking independent health feed…</p>
+          <h3>Platform</h3>
+          <ul class="health-grid" id="health-services" aria-label="Pipeline health"></ul>
+          <h3>Job sources</h3>
+          <ul class="health-grid" id="health-boards" aria-label="Grouped source health"></ul>
+          <details class="health-disclosure" id="health-technical">
+            <summary>Technical details</summary>
+            <ul class="health-grid health-technical-grid" id="health-board-details" aria-label="Individual board diagnostics"></ul>
+            <details class="health-disclosure health-inventory"><summary>Inventory snapshot checks</summary><ul id="source-list" class="source-list"></ul></details>
+          </details>
+          <details class="health-disclosure"><summary>Recent status changes</summary><ul id="health-history" class="health-history"></ul></details>
+          <p class="health-footnote">Last observed collection results. Status refreshes every 30 seconds; board checks are not continuous.</p>
+        </section>
+      </aside>
+    </div>
 
     <footer class="site-footer"><div class="shell footer-inner"><p>Only source-backed facts are shown. Unknown salary, rating, workplace, or eligibility is never estimated.</p><p>Career Radar</p></div></footer>
   </body>
