@@ -598,9 +598,10 @@ let detailTabSequence = 0;
 
 // Status means completed assessment against the active identity, revision and posting.
 export function fitState(personal, job, fingerprint) {
+  const match=personal?.matches?.get(job.id);
+  if (personal?.profileAvailable && match?.assessmentFreshness==="stale") return "stale";
   if (!personal?.loaded || personal.loading) return "checking";
   if (!personal.profileAvailable) return "no_profile";
-  const match=personal.matches?.get(job.id);
   if (!match) return "unassessed";
   if (match.assessmentStatus==="failed") return "failed";
   if (match.assessmentFreshness==="stale") return "stale";
@@ -877,8 +878,13 @@ function initialize() {
               // when the user has an explicitly selected saved browser profile.
               if(browserCandidate && (!runnerCandidate || value.profileSource==="repository_summary"
                     || browserCandidate.profile_id!==runnerCandidate.profile_id
-                    || browserCandidate.profile_version>runnerCandidate.profile_version)) apply(browserValue,"browser",false,true);
-              else apply(value,"runner",true,true);
+                    || browserCandidate.profile_version>runnerCandidate.profile_version)) {
+                if(browserCandidate.profile_id===runnerCandidate?.profile_id){
+                  const old=new Map((value.matches??[]).filter(m=>m.assessmentStatus==="complete"||m.assessmentFreshness==="stale").map(m=>[m.id,{...m,assessmentFreshness:"stale"}]));
+                  browserValue.matches=(browserValue.matches??[]).map(m=>old.get(m.id)??m);
+                }
+                apply(browserValue,"browser",false,true);
+              }else apply(value,"runner",true,true);
             } else throw new Error("Private runner is unavailable.");
           } catch {
             const value = await (await import("./profile-browser.mjs")).readBrowserProfile();
@@ -938,6 +944,7 @@ function initialize() {
         assessmentFreshness: "stale", assessmentError: error.message || "Private reassessment could not finish.",
       });
       renderAll();
+      if(/profile changed/i.test(error.message||""))void loadPersonalAssessments(true);
     } finally { runningFit.delete(jobId); renderAll(); }
   }
 
@@ -1225,7 +1232,7 @@ function initialize() {
       const state=fitState(appState.personal,job,appState.personal.jobFingerprints.get(job.id));
       const match=appState.personal.matches.get(job.id);
       const icon=appendText(fit,"span",state==="current"?"✓":state==="stale"||state==="failed"?"!":state==="checking"?"…":"–","fit-indicator fit-"+state);
-      icon.title=FIT_LABELS[state]+(state==="current"&&Number.isInteger(match?.qualificationScore)?": "+match.qualificationScore+"/100":"");
+      icon.title=FIT_LABELS[state]+(state==="current"&&Number.isInteger(match?.qualificationScore)?": "+match.qualificationScore+"/100":"")+(appState.personal.profileSource==="repository_summary"?" · repository summary only":"");
       icon.setAttribute("aria-label",icon.title);icon.tabIndex=0;
       const refresh=document.createElement("button");refresh.type="button";refresh.className="fit-refresh";
       refresh.dataset.reassessJob=job.id;refresh.textContent=runningFit.has(job.id)?"…":"↻";
