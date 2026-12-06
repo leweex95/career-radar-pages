@@ -1,98 +1,121 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-06T14:27:19.877039+00:00",
+  "generatedAt": "2026-12-06T15:00:03.027839+00:00",
   "boards": [
     {
       "id": "greenhouse/yld",
-      "status": "unknown",
-      "checkedAt": "2026-12-05T22:11:43Z",
-      "reason": "Collector ran; result telemetry unavailable"
+      "status": "healthy",
+      "checkedAt": "2026-12-06T14:55:05.580001Z",
+      "reason": "Collection complete",
+      "attempted": 1,
+      "succeeded": 1,
+      "failed": 0,
+      "rateLimited": 0,
+      "jobCount": 4
     },
     {
       "id": "greenhouse/cloudflare",
-      "status": "unknown",
-      "checkedAt": "2026-12-05T22:11:43Z",
-      "reason": "Collector ran; result telemetry unavailable"
+      "status": "healthy",
+      "checkedAt": "2026-12-06T14:55:05.580001Z",
+      "reason": "Collection complete",
+      "attempted": 1,
+      "succeeded": 1,
+      "failed": 0,
+      "rateLimited": 0,
+      "jobCount": 540
     },
     {
       "id": "lever/swissborg",
-      "status": "unknown",
-      "checkedAt": "2026-12-05T22:11:43Z",
-      "reason": "Collector ran; result telemetry unavailable"
+      "status": "healthy",
+      "checkedAt": "2026-12-06T14:55:05.580001Z",
+      "reason": "Collection complete",
+      "attempted": 1,
+      "succeeded": 1,
+      "failed": 0,
+      "rateLimited": 0,
+      "jobCount": 8
     },
     {
       "id": "lever/weloglobal",
-      "status": "unknown",
-      "checkedAt": "2026-12-05T22:11:43Z",
-      "reason": "Collector ran; result telemetry unavailable"
+      "status": "healthy",
+      "checkedAt": "2026-12-06T14:55:05.580001Z",
+      "reason": "Collection complete",
+      "attempted": 5,
+      "succeeded": 5,
+      "failed": 0,
+      "rateLimited": 0,
+      "jobCount": 472
     },
     {
       "id": "ashby/n8n",
-      "status": "unknown",
-      "checkedAt": "2026-12-05T22:11:43Z",
-      "reason": "Collector ran; result telemetry unavailable"
+      "status": "healthy",
+      "checkedAt": "2026-12-06T14:55:05.580001Z",
+      "reason": "Collection complete",
+      "attempted": 1,
+      "succeeded": 1,
+      "failed": 0,
+      "rateLimited": 0,
+      "jobCount": 87
     },
     {
       "id": "ashby/coder",
-      "status": "unknown",
-      "checkedAt": "2026-12-05T22:11:43Z",
-      "reason": "Collector ran; result telemetry unavailable"
+      "status": "healthy",
+      "checkedAt": "2026-12-06T14:55:05.580001Z",
+      "reason": "Collection complete",
+      "attempted": 1,
+      "succeeded": 1,
+      "failed": 0,
+      "rateLimited": 0,
+      "jobCount": 29
     },
     {
       "id": "remote_rocketship/daily",
       "status": "healthy",
-      "checkedAt": "2026-12-05T22:12:18.283838Z",
+      "checkedAt": "2026-12-06T14:55:26.582939Z",
       "reason": "Successful incremental collection",
       "attempted": 15,
       "succeeded": 15,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 2
+      "jobCount": 18
     },
     {
       "id": "nofluffjobs/hu",
       "status": "degraded",
-      "checkedAt": "2026-12-05T22:13:39.067038Z",
-      "reason": "Collection incomplete; prior inventory retained",
-      "attempted": 10,
-      "succeeded": 9,
-      "failed": 1,
+      "checkedAt": "2026-12-06T14:55:40.705545Z",
+      "reason": "Requests succeeded; pagination or scope coverage incomplete",
+      "attempted": 5,
+      "succeeded": 5,
+      "failed": 0,
       "rateLimited": 0,
-      "jobCount": 157
+      "jobCount": 98
     },
     {
       "id": "wellfound/public",
-      "status": "healthy",
-      "checkedAt": "2026-12-05T22:13:39.067038Z",
-      "reason": "Configured role-search scans succeeded; full inventory not claimed",
-      "attempted": 26,
-      "succeeded": 26,
+      "status": "rate_limited",
+      "checkedAt": "2026-12-06T14:55:40.705545Z",
+      "reason": "Rate limit or request quota encountered",
+      "attempted": 0,
+      "succeeded": 0,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 645
+      "jobCount": 0
     }
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-06T14:27:04Z",
+    "checkedAt": "2026-12-06T14:59:37Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
     "status": "degraded",
-    "checkedAt": "2026-12-05T22:23:27Z",
+    "checkedAt": "2026-12-06T14:59:33Z",
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "unavailable",
-    "checkedAt": "2026-12-06T14:27:04Z",
-    "reason": "Matching execution failed",
-    "executionStatus": "failed",
-    "coverageStatus": "unknown",
-    "pendingCount": 0,
-    "failedCount": 0,
-    "currentCount": 0,
-    "assessableCount": 0,
-    "llmCalls": 0
+    "status": "degraded",
+    "checkedAt": "2026-12-06T14:59:37Z",
+    "reason": "Matching workflow failed"
   },
   "history": [
     {
@@ -269,6 +292,46 @@
       "id": "matching",
       "status": "unavailable",
       "at": "2026-12-06T14:27:19.877039+00:00"
+    },
+    {
+      "id": "greenhouse/yld",
+      "status": "healthy",
+      "at": "2026-12-06T15:00:03.027839+00:00"
+    },
+    {
+      "id": "greenhouse/cloudflare",
+      "status": "healthy",
+      "at": "2026-12-06T15:00:03.027839+00:00"
+    },
+    {
+      "id": "lever/swissborg",
+      "status": "healthy",
+      "at": "2026-12-06T15:00:03.027839+00:00"
+    },
+    {
+      "id": "lever/weloglobal",
+      "status": "healthy",
+      "at": "2026-12-06T15:00:03.027839+00:00"
+    },
+    {
+      "id": "ashby/n8n",
+      "status": "healthy",
+      "at": "2026-12-06T15:00:03.027839+00:00"
+    },
+    {
+      "id": "ashby/coder",
+      "status": "healthy",
+      "at": "2026-12-06T15:00:03.027839+00:00"
+    },
+    {
+      "id": "wellfound/public",
+      "status": "rate_limited",
+      "at": "2026-12-06T15:00:03.027839+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "degraded",
+      "at": "2026-12-06T15:00:03.027839+00:00"
     }
   ]
 }
