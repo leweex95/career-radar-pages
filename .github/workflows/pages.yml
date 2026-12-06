@@ -54,6 +54,17 @@ jobs:
           test -f _site/staging/pr-9/index.html
           test ! -f _site/staging/pr-9/career-radar.sqlite3
 
+      - name: Build isolated PR 11 staging preview
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 4974eaff316519912875b4d8811d42954513ce34
+          test "$(git rev-parse FETCH_HEAD)" = "4974eaff316519912875b4d8811d42954513ce34"
+          mkdir -p "$RUNNER_TEMP/preview-pr-11"
+          git archive FETCH_HEAD index.html styles.css app.mjs health.mjs profile.mjs profile-browser.mjs candidate-intelligence.mjs profile-rules.json assets/career-radar-logo.png data/jobs.json vendor/pdf.mjs vendor/pdf.worker.mjs vendor/fflate.mjs vendor/pdfjs-LICENSE vendor/fflate-LICENSE | tar -xf - -C "$RUNNER_TEMP/preview-pr-11"
+          node scripts/build-staging-preview.mjs "$RUNNER_TEMP/preview-pr-11" _site/staging/pr-11 11 4974eaff316519912875b4d8811d42954513ce34
+          test -f _site/staging/pr-11/index.html
+          test ! -f _site/staging/pr-11/career-radar.sqlite3
+
       - name: Upload Pages artifact
         id: pages-artifact
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
@@ -88,6 +99,29 @@ jobs:
             if curl --fail --silent --show-error --max-time 15 "$url/preview.json?v=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/preview-live.json" && node -e 'const p=require(process.argv[1]); if(p.commit!=="306d077008cfc4d50c47595ad2ad74950a3d8a9a") process.exit(1)' "$RUNNER_TEMP/preview-live.json"; then
               curl --fail --silent --show-error --max-time 15 "$url/?v=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/preview-live.html"
               grep -q 'STAGING · PR #9' "$RUNNER_TEMP/preview-live.html"
+              curl --fail --silent --show-error --max-time 15 "$url/app.mjs?v=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/preview-live.mjs"
+              grep -q 'fitState' "$RUNNER_TEMP/preview-live.mjs"
+              curl --fail --silent --show-error --max-time 20 "$url/data/jobs.json?v=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/preview-live-jobs.json"
+              node -e 'const p=require(process.argv[1]); if(!Array.isArray(p.collectedJobs)) process.exit(1); console.log("Staging listings:",p.collectedJobs.length)' "$RUNNER_TEMP/preview-live-jobs.json"
+              echo "Verified preview: $url/"
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+
+      - name: Verify published profile-intake staging preview
+        run: |
+          set -euo pipefail
+          url="https://leweex95.github.io/career-radar-pages/staging/pr-11"
+          for attempt in {1..12}; do
+            if curl --fail --silent --show-error --max-time 15 "$url/preview.json?v=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/preview-live.json" && node -e 'const p=require(process.argv[1]); if(p.commit!=="4974eaff316519912875b4d8811d42954513ce34") process.exit(1)' "$RUNNER_TEMP/preview-live.json"; then
+              curl --fail --silent --show-error --max-time 15 "$url/?v=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/preview-live.html"
+              grep -q 'STAGING · PR #11' "$RUNNER_TEMP/preview-live.html"
+              grep -q 'Download qualifications JSON' "$RUNNER_TEMP/preview-live.html"
+              ! grep -q 'profile-private-app-link' "$RUNNER_TEMP/preview-live.html"
+              curl --fail --silent --show-error --max-time 15 "$url/profile.mjs?v=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/preview-live-profile.mjs"
+              grep -q 'career-qualifications-draft.json' "$RUNNER_TEMP/preview-live-profile.mjs"
               curl --fail --silent --show-error --max-time 15 "$url/app.mjs?v=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/preview-live.mjs"
               grep -q 'fitState' "$RUNNER_TEMP/preview-live.mjs"
               curl --fail --silent --show-error --max-time 20 "$url/data/jobs.json?v=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/preview-live-jobs.json"

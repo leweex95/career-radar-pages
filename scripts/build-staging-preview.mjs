@@ -5,7 +5,7 @@ import { validatePublicDocument } from "./validate-public-data.mjs";
 
 export const PR = 9;
 export const COMMIT = "306d077008cfc4d50c47595ad2ad74950a3d8a9a";
-const NAMESPACE = "career-radar-staging-pr-9";
+
 const FILES = [
   "index.html", "styles.css", "app.mjs", "health.mjs", "profile.mjs",
   "profile-browser.mjs", "candidate-intelligence.mjs", "profile-rules.json",
@@ -16,12 +16,13 @@ const FILES = [
 const KEYS = ["career-radar-exchange-rates-v1", "career-radar-selected-job-ids",
   "career-profile-token", "career-radar-profile", "career-radar-job-preferences", "linkedin-auth-error-shown"];
 
-export function isolateSource(name, source) {
+export function isolateSource(name, source, pr = PR) {
+  const namespace = "career-radar-staging-pr-" + pr;
   if (name === "index.html") {
     if (!source.includes('http://127.0.0.1:8765 https://api.frankfurter.dev')) throw Error("Unexpected preview CSP");
     return source.replace("http://127.0.0.1:8765 https://api.frankfurter.dev", "https://api.frankfurter.dev")
       .replace("<title>", '<meta name="robots" content="noindex,nofollow"><title>STAGING · ')
-      .replace('<span>Career Radar</span>', '<span>Career Radar <small class="preview-label">STAGING · PR #9</small></span>')
+      .replace('<span>Career Radar</span>', '<span>Career Radar <small class="preview-label">STAGING · PR #' + pr + '</small></span>')
       .replace('href="http://127.0.0.1:8765/#career-profile"', 'href="#career-profile"')
       .replace('<button id="health-recheck"', '<button id="health-recheck"')
       .replace('title="Launch a new check of all production providers"', 'title="Preview: reload the read-only health feed"')
@@ -29,7 +30,7 @@ export function isolateSource(name, source) {
   }
   if (name === "styles.css") return source + "\n.preview-label { display:inline-block; margin-left:.6rem; padding:.2rem .4rem; border:1px solid #e6c17c; border-radius:4px; color:#e6c17c; font-size:.65rem; letter-spacing:.06em; white-space:nowrap; }\n";
   if (!["app.mjs","profile.mjs","profile-browser.mjs","health.mjs"].includes(name)) return source;
-  for (const key of KEYS) source = source.replaceAll('"' + key + '"', '"' + NAMESPACE + ':' + key + '"');
+  for (const key of KEYS) source = source.replaceAll('"' + key + '"', '"' + namespace + ':' + key + '"');
   if (name === "app.mjs") {
     source = source.replace('    const controller = new AbortController();\n    const timer = setTimeout(() => controller.abort(), timeoutMs);',
       '    throw new Error("Local runner is disabled in this staging preview.");\n    const controller = new AbortController();\n    const timer = setTimeout(() => controller.abort(), timeoutMs);');
@@ -51,7 +52,8 @@ export function isolateSource(name, source) {
   return source;
 }
 
-export function buildPreview(source, output) {
+export function buildPreview(source, output, pr = PR, commit = COMMIT) {
+  if (!Number.isSafeInteger(pr) || pr < 1 || !/^[a-f0-9]{40}$/.test(commit)) throw Error('Invalid pinned preview identity');
   for (const name of FILES) {
     const input=join(source,name), destination=join(output,name);
     mkdirSync(dirname(destination), {recursive:true});
@@ -61,12 +63,12 @@ export function buildPreview(source, output) {
       data.lastSuccessfulPublicationAt=new Date().toISOString();
       writeFileSync(destination, JSON.stringify(data));
     } else if (["index.html","styles.css","app.mjs","profile.mjs","profile-browser.mjs","health.mjs"].includes(name)) {
-      writeFileSync(destination,isolateSource(name,readFileSync(input,"utf8")));
+      writeFileSync(destination,isolateSource(name,readFileSync(input,"utf8"),pr));
     } else copyFileSync(input,destination);
   }
-  writeFileSync(join(output,"preview.json"),JSON.stringify({pr:PR,commit:COMMIT,mode:"read-only-production-preview"}));
+  writeFileSync(join(output,"preview.json"),JSON.stringify({pr,commit,mode:"read-only-production-preview"}));
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!process.argv[2] || !process.argv[3]) throw Error("Usage: build-staging-preview.mjs source output");
-  buildPreview(process.argv[2],process.argv[3]);
+  buildPreview(process.argv[2],process.argv[3],process.argv[4]===undefined?PR:Number(process.argv[4]),process.argv[5]??COMMIT);
 }

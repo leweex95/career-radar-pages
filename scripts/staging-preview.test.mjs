@@ -18,3 +18,9 @@ test("pinned staging does not use production runner or production browser keys",
  assert.match(app,/career-radar-staging-pr-9:career-radar-selected-job-ids/);
  assert.match(read(".github/workflows/pages.yml"),new RegExp(COMMIT));
 });
+
+test("each pinned preview uses independent browser state",()=>{
+ assert.match(isolateSource("index.html",read("index.html"),11),/STAGING · PR #11/);
+ assert.match(isolateSource("profile-browser.mjs",read("profile-browser.mjs"),11),/indexedDB\.open\("career-radar-staging-pr-11:career-radar-profile"/);
+ assert.doesNotMatch(isolateSource("profile-browser.mjs",read("profile-browser.mjs"),11),/career-radar-staging-pr-9:/);
+});
