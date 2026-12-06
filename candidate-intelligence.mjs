@@ -42,9 +42,19 @@ const CANDIDATE_SKILL_CUE = /\b(?:experience|proficien(?:t|cy)|knowledge|experti
 const MEASURED_OUTCOME = /(?:[$€£]\s*)?\d[\d,.]*\s*(?:%|x\b|users?\b|customers?\b|people\b|employees\b|teams?\b|hours?\b|days?\b|weeks?\b|months?\b|years?\b|million\b|billion\b)/i;
 const DATE_RANGE = /(?:(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+)?((?:19|20)\d{2})\s*(?:-|–|—|to)\s*(present|current|now|(?:(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+)?((?:19|20)\d{2}))/i;
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-const EXPERIENCE_SECTIONS = new Set(["experience", "work experience", "professional experience", "employment history"]);
-const HEADINGS = new Set([...EXPERIENCE_SECTIONS, "skills", "technical skills", "education", "certifications", "languages", "projects", "about", "summary"]);
+const EXPERIENCE_SECTIONS = new Set(["experience", "work experience", "professional experience", "employment history", "career history", "employment", "work history", "professional history", "career experience"]);
+const HEADINGS = new Set([...EXPERIENCE_SECTIONS, "skills", "technical skills", "education", "certifications", "languages", "projects", "about", "summary", "academic background", "qualifications", "personal projects", "interests", "professional summary"]);
 const TITLE_ONLY = /^(?:(?:chief|vp|vice president|head|director|principal|staff|lead|senior|junior|associate|assistant)\s+)*(?:ai\s+)?(?:product|program|project|engineering|data|marketing|sales|operations|design|research)\s+(?:manager|management|owner|lead|director|engineer|analyst|designer|researcher|consultant|specialist|executive)$/i;
+
+// A dated standalone role must look like an occupation, not a bullet
+// or a school degree. Require the exact supported dates; an open "2025 -"
+// alone is not proof of present employment.
+const ROLE_HEADER = /^(?:(?:senior|junior|lead|staff|principal|head of|chief|group|technical|associate)\s+)*(?=.{3,160}$)(?:[A-Za-z0-9/&+().'-]+\s+){0,9}(?:manager|owner|engineer|scientist|architect|analyst|consultant|lead|director|developer|specialist|researcher|officer)(?:\s*[/&]\s*[A-Za-z0-9 /&+().'-]+)?$/i;
+const RESPONSIBILITY_START = /^(?:led|managed|built|worked|owned|developed|implemented|delivered|driving|drove|designed|responsible|supported|created|improved|reduced|increased|collaborated|directed|supervised|oversaw|maintained|automated)\b/i;
+const headingOf = line => line.replace(/^[#: ]+|[#: ]+$/g, "").trim().toLowerCase();
+const roleHeader = line => ROLE_HEADER.test(line.trim()) && !RESPONSIBILITY_START.test(line);
+const allowedRoleSection = row => EXPERIENCE_SECTIONS.has(row.section) || row.section === "profile and other evidence";
+const rowProof = row => evidence(row.source, row.label, row.section, row.line);
 
 const evidence = (source, label, section, quote) => ({ source, source_label: label, section, quote: quote.slice(0, 3000) });
 const claim = (statement, proof, basis = "documented") => ({ statement: statement.slice(0, 500), basis, evidence: [proof], confidence: basis === "documented" ? "high" : "medium" });
@@ -87,7 +97,7 @@ export function extractCandidateProfile({ cvText = "", linkedinText = "", manual
   for (const [source, label, text] of [["cv", filename || "CV", cvText], ["linkedin", "LinkedIn profile", linkedinText], ["manual", "Additional career text", manualText]]) {
     let section = "profile and other evidence";
     for (const raw of text.split(/\r?\n/)) {
-      const line = raw.trim().replace(/^[•*\-]\s*/, "");
+      const line = raw.trim().replace(/^[•*\-]\s*/, "").replace(/[\t\u00a0 ]+/g, " ");
       if (!line) continue;
       const heading = line.replace(/^[#: ]+|[#: ]+$/g, "").toLowerCase();
       if (HEADINGS.has(heading)) section = heading;
@@ -96,30 +106,58 @@ export function extractCandidateProfile({ cvText = "", linkedinText = "", manual
   }
 
   const experience = [];
-  let current = null;
-  for (const row of sections) {
-    if (EXPERIENCE_SECTIONS.has(row.line.trim().toLowerCase())) { current = null; continue; }
+  let current = null, lastHeader = -1;
+  for (let i = 0; i < sections.length; i++) {
+    const row = sections[i], heading = headingOf(row.line);
+    if (HEADINGS.has(heading) || (i > 0 && sections[i-1].source !== row.source)) current = null;
+    if (HEADINGS.has(heading)) { lastHeader = -1; continue; }
     const match = row.line.match(DATE_RANGE);
-    if (match && EXPERIENCE_SECTIONS.has(row.section)) {
+    if (match && allowedRoleSection(row)) {
       const startMonth = parseMonth(match[1]);
       const startYear = Number(match[2]);
       const isCurrent = /^(present|current|now)$/i.test(match[3]);
       const endMonth = isCurrent ? null : parseMonth(match[4], true);
       const endYear = isCurrent ? null : Number(match[5]);
-      let title = row.line.slice(0, match.index).trim().replace(/[ ,|–—-]+$/, "") || row.line;
-      let employer = null;
+      if (!isCurrent && monthIndex(endYear, endMonth) < monthIndex(startYear, startMonth)) continue;
+      const before = row.line.slice(0, match.index).trim().replace(/[ ,|–—-]+$/, "");
+      const after = row.line.slice(match.index + match[0].length).trim().replace(/^[ ,|–—-]+/, "");
+      let title = before || after, employer = null, proofs = [rowProof(row)], headerIndex = i;
+      // LinkedIn/PDF commonly has title, employer and date on separate lines.
+      if (!title) {
+        for (let j = i-1; j >= Math.max(0, i-2); j--) {
+          const prior = sections[j];
+          if (prior.source !== row.source || prior.section !== row.section || HEADINGS.has(headingOf(prior.line))) break;
+          if (!roleHeader(prior.line)) continue;
+          title = prior.line;
+          headerIndex = j;
+          proofs = [rowProof(prior), rowProof(row)];
+          if (j === i-2 && !RESPONSIBILITY_START.test(sections[j+1].line) && !DATE_RANGE.test(sections[j+1].line)) {
+            employer = sections[j+1].line.slice(0, 255);
+            proofs.splice(1, 0, rowProof(sections[j+1]));
+          }
+          break;
+        }
+      }
       const employerMatch = title.match(/^(.+?)\s+(?:at|@)\s+(.+)$/i);
       if (employerMatch) [, title, employer] = employerMatch;
+      // Outside an explicit work section require a strong title signal.
+      // Within a work section retain the previous supported inline format.
+      if (!title || RESPONSIBILITY_START.test(title) ||
+          (!EXPERIENCE_SECTIONS.has(row.section) && !roleHeader(title)) ||
+          (headerIndex < i && headerIndex <= lastHeader)) continue;
+      if (current && headerIndex < i) current.responsibilities = current.responsibilities.filter(
+        item => !proofs.some(proof => proof.quote === item.evidence[0]?.quote));
       current = {
         title: title.slice(0, 255), employer: employer?.slice(0, 255) || null, start_month: startMonth, start_year: startYear,
         end_month: endMonth, end_year: endYear, current: isCurrent, responsibilities: [],
-        evidence: [evidence(row.source, row.label, row.section, row.line)],
+        evidence: proofs,
       };
+      lastHeader = i;
       experience.push(current);
       continue;
     }
-    if (EXPERIENCE_SECTIONS.has(row.section) && current && !TITLE_ONLY.test(row.line)) {
-      current.responsibilities.push(claim(row.line, evidence(row.source, row.label, row.section, row.line)));
+    if (allowedRoleSection(row) && current && !roleHeader(row.line) && !DATE_RANGE.test(row.line)) {
+      current.responsibilities.push(claim(row.line, rowProof(row)));
     }
   }
 
