@@ -1,4 +1,5 @@
 import { compareCandidateMatches, evaluateProfilePreferences, profileCountries, safeApplicationUrl } from "./app.mjs";
+import { validateCandidateProfile } from "./candidate-intelligence.mjs";
 
 const form = document.querySelector("#profile-form");
 const input = document.querySelector("#profile-cv");
@@ -20,6 +21,9 @@ const ai = document.querySelector("#profile-ai");
 const report = document.querySelector("#profile-report");
 const download = document.querySelector("#profile-download");
 const qualifications = document.querySelector("#profile-export-qualifications");
+const exportStatus = document.querySelector("#profile-export-status");
+const reviewSave = document.querySelector("#profile-review-save");
+const evidenceWarning = document.querySelector("#profile-evidence-warning");
 const matchCount = document.querySelector("#profile-match-count");
 const list = document.querySelector("#profile-matches");
 const more = document.querySelector("#profile-show-more");
@@ -39,11 +43,8 @@ if (localBackend) {
   document.querySelector("#profile-storage-note").textContent =
     "Your CV and LinkedIn details are stored in the private Career Radar runner state. After you save a LinkedIn URL, the scheduled private workflow refreshes it and reranks open postings.";
 } else if (!localBackend) {
-  qualifications.hidden = false;
-  document.querySelector("#profile-export-note").hidden = false;
   document.querySelector("#profile-storage-note").textContent =
     "Your profile stays in this browser unless you connect the private Windows runner. Cross-device encrypted sync is not configured yet.";
-  document.querySelector("#profile-private-app-link").hidden = false;
 }
 const launchToken = localBackend && new URLSearchParams(location.hash.slice(1)).get("profile");
 if (launchToken) {
@@ -56,6 +57,23 @@ let state = null;
 let visible = 20;
 let pendingReview = false;
 let pendingSignature = "";
+let pendingIdentity = null;
+
+function showEvidenceWarning(candidate) {
+  const gaps = [];
+  if (!candidate?.experience?.length) gaps.push("No employment records extracted.");
+  if (!candidate?.experience_by_competency?.length) gaps.push("No supported competency durations extracted.");
+  if (!candidate?.management_leadership?.length && !candidate?.leadership_scope?.length) gaps.push("No leadership evidence extracted.");
+  evidenceWarning.hidden = gaps.length === 0;
+  evidenceWarning.textContent = gaps.length ? gaps.join(" ") + " Missing evidence is unknown, not zero experience. Review or add dated career text before relying on seniority matches." : "";
+}
+function resetReview() {
+  pendingReview = false;
+  pendingSignature = "";
+  pendingIdentity = null;
+  reviewSave.hidden = true;
+  submit.textContent = "Review qualifications";
+}
 
 const preferenceForm = document.querySelector("#profile-preferences");
 const country = document.querySelector("#profile-country");
@@ -270,11 +288,16 @@ function render(next) {
     if (state.markdown) renderMarkdown(state.markdown);
     else report.textContent = "Your profile is saved. The analysis is pending.";
     download.disabled = !state.markdown;
-    qualifications.disabled = false;
+    qualifications.disabled = !state.profile.candidate_profile;
+    qualifications.textContent = "Download qualifications JSON";
     if (state.profile.candidate_profile && !pendingReview) {
       qualificationsJson.value = JSON.stringify(state.profile.candidate_profile, null, 2);
       qualificationsReview.hidden = false;
+      showEvidenceWarning(state.profile.candidate_profile);
     }
+  } else {
+    qualifications.disabled = true;
+    evidenceWarning.hidden = true;
   }
   if (state.notice) status.textContent = state.notice;
   renderMatches();
@@ -371,7 +394,8 @@ drop.addEventListener("drop", (event) => {
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   submit.disabled = true;
-  status.textContent = pendingReview ? "Saving your reviewed profile and ranking open postings…" : "Extracting supported qualifications for your review…";
+  reviewSave.disabled = true;
+  status.textContent = pendingReview ? "Saving your reviewed profile…" : "Extracting supported qualifications for your review…";
   try {
     const payload = { linkedin_url: link.value, manual_text: manualText.value, targets: targets.value, ai: ai.checked };
     if (removeLinkedin.checked) payload.linkedin_text = "";
@@ -379,46 +403,50 @@ form.addEventListener("submit", async (event) => {
       cv: cv ? [cv.name, cv.size, cv.lastModified] : null, removeLinkedin: removeLinkedin.checked });
     if (!pendingReview || signature !== pendingSignature) {
       const { previewBrowserProfile } = await import("./profile-browser.mjs");
-      const preview = await previewBrowserProfile(payload, cv);
+      const preview = await previewBrowserProfile(payload, cv, (localBackend || runnerAvailable) ? state : null);
       pendingReview = true;
       pendingSignature = signature;
+      pendingIdentity = preview.candidate_profile.profile_id;
       qualificationsJson.value = JSON.stringify(preview.candidate_profile, null, 2);
       qualificationsReview.hidden = false;
       qualificationsReview.open = true;
       submit.textContent = "Save reviewed profile";
-      status.textContent = "Review and correct the extracted evidence before it affects your career matches.";
+      reviewSave.hidden = false;
+      qualifications.disabled = false;
+      qualifications.textContent = "Download draft qualifications JSON";
+      exportStatus.textContent = "";
+      showEvidenceWarning(preview.candidate_profile);
+      status.textContent = "Draft only. Review and correct the evidence, then confirm and save your profile.";
       return;
     }
-    const { validateCandidateProfile } = await import("./candidate-intelligence.mjs");
-    payload.candidate_profile = validateCandidateProfile(
-      JSON.parse(qualificationsJson.value), state?.profile?.candidate_profile?.profile_id || null,
-    );
+    payload.candidate_profile = validateCandidateProfile(JSON.parse(qualificationsJson.value), pendingIdentity);
+    let saved;
     if (localBackend) {
       if (cv) payload.cv = { filename: cv.name, content: await encodeFile(cv) };
-      render(await request(payload));
+      saved = await request(payload);
     } else {
       if (runnerAvailable) {
         if (cv) payload.cv = { filename: cv.name, content: await encodeFile(cv) };
-        render(await requestRunner(payload));
-        status.textContent = "Saved to private runner storage. LinkedIn sync will pick it up automatically.";
+        saved = await requestRunner(payload);
       } else {
         const { saveBrowserProfile } = await import("./profile-browser.mjs");
-        render(await saveBrowserProfile(payload, cv));
+        saved = await saveBrowserProfile(payload, cv);
         document.querySelector("#profile-storage-note").textContent =
           "This profile was saved in this browser only. For automatic LinkedIn sync, open this dashboard on your Windows runner while its Career Radar app is running, then submit again.";
       }
     }
+    resetReview();
+    render(saved);
+    if (localBackend || runnerAvailable) status.textContent = "Reviewed profile saved to private runner storage.";
     cv = null;
     input.value = "";
     removeLinkedin.checked = false;
     ai.checked = false;
-    pendingReview = false;
-    pendingSignature = "";
-    submit.textContent = "Review qualifications";
   } catch (error) {
     status.textContent = error.message || "The profile could not be saved.";
   } finally {
     submit.disabled = false;
+    reviewSave.disabled = false;
   }
 });
 
@@ -428,19 +456,25 @@ function downloadFile(value, name, mimeType) {
   const action = document.createElement("a");
   action.href = url;
   action.download = name;
+  document.body.append(action);
   action.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  action.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 download.addEventListener("click", () => downloadFile(
   state.markdown, "career-qualifications-analysis.md", "text/markdown;charset=utf-8",
 ));
-qualifications.addEventListener("click", async () => {
+qualifications.addEventListener("click", () => {
   try {
-    const { exportBrowserQualifications } = await import("./profile-browser.mjs");
-    const result = await exportBrowserQualifications();
-    downloadFile(JSON.stringify(result, null, 2), "career-qualifications.json", "application/json");
+    const result = validateCandidateProfile(
+      pendingReview ? JSON.parse(qualificationsJson.value) : state?.profile?.candidate_profile,
+      pendingReview ? pendingIdentity : state?.profile?.candidate_profile?.profile_id,
+    );
+    const name = pendingReview ? "career-qualifications-draft.json" : "career-qualifications.json";
+    downloadFile(JSON.stringify(result, null, 2), name, "application/json");
+    exportStatus.textContent = "Download requested: " + name + (pendingReview ? " (unsaved draft)." : " (saved profile revision " + result.profile_version + ").");
   } catch (error) {
-    status.textContent = error.message || "Qualifications could not be exported.";
+    exportStatus.textContent = error.message || "Qualifications could not be exported.";
   }
 });
 more.addEventListener("click", () => {
@@ -512,8 +546,9 @@ candidateSelect.addEventListener("change", async () => {
       state = await (await import("./profile-browser.mjs")).activateBrowserProfile(id);
       render(state);
     }
-    pendingReview = false;
-    pendingSignature = "";
+    resetReview();
+    render(state);
+    exportStatus.textContent = "";
   } catch (error) {
     status.textContent = error.message || "The selected profile could not be opened.";
   } finally {
@@ -541,9 +576,10 @@ candidateCreate.addEventListener("click", async () => {
     qualificationsJson.value = "";
     qualificationsReview.hidden = true;
     qualificationsReview.open = false;
-    pendingReview = false;
-    pendingSignature = "";
-    submit.textContent = "Review qualifications";
+    resetReview();
+    qualifications.disabled = true;
+    exportStatus.textContent = "";
+    evidenceWarning.hidden = true;
     candidateSelect.add(new Option("New candidate profile", id));
     candidateSelect.value = id;
     candidateSelectorBox.hidden = false;

@@ -56,7 +56,6 @@
         </label>
         <button id="candidate-profile-create" class="quiet-button" type="button">Create another profile</button>
       </div>
-      <a id="profile-private-app-link" class="secondary-link" href="http://127.0.0.1:8765/#career-profile" hidden>Open the private Career Radar app on this computer</a>
       <form id="profile-form">
         <label id="profile-drop" class="profile-drop" for="profile-cv">
           <strong>Drop your CV here or choose a file</strong>
@@ -87,13 +86,16 @@
         <p id="profile-status" class="profile-note" role="status" aria-live="polite"></p>
         <details id="candidate-qualifications-review" class="profile-preferences" hidden>
           <summary>Review and correct extracted qualifications</summary>
-          <p class="profile-note">Evidence-backed qualifications below are used for matching after you save. Edit the JSON to correct unsupported claims, employment dates, or skills. Preferences and employment constraints remain separate.</p>
+          <p class="profile-note">Review employment dates, responsibilities and evidence. Save the reviewed profile before it is used for matching. A LinkedIn URL alone is not imported experience.</p>
           <label class="filter-control" for="candidate-qualifications-json">Structured candidate profile (versioned JSON)
             <textarea id="candidate-qualifications-json" rows="16" spellcheck="false" autocomplete="off"></textarea>
           </label>
+          <button id="profile-review-save" class="primary-link" type="submit" hidden>Confirm and save profile</button>
+          <p id="profile-evidence-warning" class="profile-note" role="status" hidden></p>
         </details>
       </form>
-      <button id="profile-export-qualifications" class="quiet-button" type="button" hidden disabled>Export qualifications for private scoring</button>
+      <button id="profile-export-qualifications" class="quiet-button" type="button" disabled>Download qualifications JSON</button>
+      <p id="profile-export-status" class="profile-note" role="status" aria-live="polite"></p>
       <section id="profile-history-panel" class="profile-private-scoring" hidden>
         <h3>Saved profile versions</h3>
         <ol id="profile-history" class="profile-scores"></ol>
@@ -106,7 +108,7 @@
         <p id="profile-score-status" class="profile-note" role="status"></p>
         <ol id="profile-scores"></ol>
       </section>
-      <p id="profile-export-note" class="profile-note" hidden>Export your structured qualifications for a private local matching run. Your CV, LinkedIn text, and URL stay in your profile storage.</p>
+      <p id="profile-export-note" class="profile-note">Download the structured profile with evidence excerpts. Drafts are not saved or used for matching. Keep this file private.</p>
     </section>
     <section class="filters-panel profile-analysis" aria-labelledby="profile-analysis-title">
       <div class="panel-heading">

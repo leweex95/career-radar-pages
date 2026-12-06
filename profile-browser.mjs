@@ -144,6 +144,25 @@ function linkedinUrl(raw) {
   throw new Error("Enter a LinkedIn personal profile URL such as linkedin.com/in/name.");
 }
 
+// PDF.js sometimes omits hasEOL, especially in positioned CV layouts.
+// Preserve source order (not a global column re-sort); restore physical line
+// breaks when successive baselines differ. Never join separate date rows.
+export function pdfTextLines(items) {
+  let text = "", previous = null;
+  for (const item of items) {
+    if (typeof item.str !== "string") continue;
+    const position = Array.isArray(item.transform) ? item.transform : null;
+    const y = position?.[5];
+    const height = Math.abs(item.height || position?.[3] || 10);
+    if (previous && Number.isFinite(y) && Number.isFinite(previous.y)
+        && Math.abs(y - previous.y) > Math.max(2, Math.min(height, previous.height) * .55)
+        && !text.endsWith("\n")) text = text.trimEnd() + "\n";
+    text += item.str + (item.hasEOL ? "\n" : " ");
+    if (item.str.trim()) previous = { y, height };
+  }
+  return text;
+}
+
 async function extract(file) {
   if (!file.size || file.size > MAX_FILE) throw new Error("Choose a nonempty CV up to 8 MB.");
   const suffix = file.name.split(".").pop().toLowerCase();
@@ -162,7 +181,7 @@ async function extract(file) {
         for (let index = 1; index <= document.numPages; index++) {
           const page = await document.getPage(index);
           const content = await page.getTextContent();
-          pages.push(content.items.map(item => (item.str ?? "") + (item.hasEOL ? "\n" : " ")).join(""));
+          pages.push(pdfTextLines(content.items));
         }
         text = pages.join("\n");
       } finally {
@@ -369,25 +388,25 @@ export async function exportBrowserQualifications() {
   };
 }
 
-export async function previewBrowserProfile(payload, file) {
-  const previous = await storedProfile();
-  const profileId = await activeProfileKey();
+export async function previewBrowserProfile(payload, file, runnerState = null) {
+  const previous = runnerState ?? await storedProfile();
+  const profileId = runnerState ? runnerState.activeProfileId ?? runnerState.profile?.candidate_profile?.profile_id : await activeProfileKey();
   const profile = {
-    cv_text: file ? await extract(file) : previous?.profile.cv_text ?? "",
-    filename: file ? file.name : previous?.profile.filename ?? "",
+    cv_text: file ? await extract(file) : previous?.profile?.cv_text ?? "",
+    filename: file ? file.name : previous?.profile?.filename ?? "",
     linkedin_url: linkedinUrl(payload.linkedin_url),
-    linkedin_text: (payload.linkedin_text ?? previous?.profile.linkedin_text ?? "").trim().replace(/\r\n/g, "\n"),
-    linkedin_api_text: previous?.profile.linkedin_api_text ?? "",
-    manual_text: (payload.manual_text ?? previous?.profile.manual_text ?? "").trim().replace(/\r\n/g, "\n"),
+    linkedin_text: (payload.linkedin_text ?? previous?.profile?.linkedin_text ?? "").trim().replace(/\r\n/g, "\n"),
+    linkedin_api_text: previous?.profile?.linkedin_api_text ?? "",
+    manual_text: (payload.manual_text ?? previous?.profile?.manual_text ?? "").trim().replace(/\r\n/g, "\n"),
     targets: payload.targets.trim(),
   };
   if (!profile.cv_text && !profile.linkedin_text && !profile.manual_text) throw new Error("Add a CV or additional career text before submitting.");
   if (profile.linkedin_text.length > MAX_TEXT || profile.manual_text.length > MAX_TEXT || profile.targets.length > 400) throw new Error("The profile text is too long.");
   const candidateProfile = extractCandidateProfile({
     cvText: profile.cv_text,
-    linkedinText: [profile.linkedin_text, previous?.profile.linkedin_api_text || ""].filter(Boolean).join("\n"),
+    linkedinText: [profile.linkedin_text, previous?.profile?.linkedin_api_text || ""].filter(Boolean).join("\n"),
     manualText: profile.manual_text,
-    targets: profile.targets, filename: profile.filename, existing: previous?.profile.candidate_profile,
+    targets: profile.targets, filename: profile.filename, existing: previous?.profile?.candidate_profile,
     profileId,
   });
   return { profile, candidate_profile: candidateProfile };
@@ -447,23 +466,23 @@ export function saveBrowserProfile(payload, file) {
       filename: file ? file.name : previous?.profile.filename ?? "",
       linkedin_url: linkedinUrl(payload.linkedin_url),
       linkedin_text: (payload.linkedin_text ?? previous?.profile.linkedin_text ?? "").trim().replace(/\r\n/g, "\n"),
-      linkedin_api_text: previous?.profile.linkedin_api_text ?? "",
+      linkedin_api_text: previous?.profile?.linkedin_api_text ?? "",
       manual_text: (payload.manual_text ?? previous?.profile.manual_text ?? "").trim().replace(/\r\n/g, "\n"),
       targets: payload.targets.trim(),
     };
     if (!profile.cv_text && !profile.linkedin_text && !profile.manual_text) throw new Error("Add a CV or additional career text before submitting.");
     if (profile.linkedin_text.length > MAX_TEXT || profile.manual_text.length > MAX_TEXT || profile.targets.length > 400) throw new Error("The profile text is too long.");
     const candidateProfile = payload.candidate_profile
-      ? validateCandidateProfile(payload.candidate_profile, previous?.profile.candidate_profile?.profile_id || null)
+      ? validateCandidateProfile(payload.candidate_profile, previous?.profile?.candidate_profile?.profile_id || null)
       : extractCandidateProfile({
-        cvText: profile.cv_text, linkedinText: [profile.linkedin_text, previous?.profile.linkedin_api_text || ""].filter(Boolean).join("\n"),
+        cvText: profile.cv_text, linkedinText: [profile.linkedin_text, previous?.profile?.linkedin_api_text || ""].filter(Boolean).join("\n"),
         manualText: profile.manual_text,
-        targets: profile.targets, filename: profile.filename, existing: previous?.profile.candidate_profile,
+        targets: profile.targets, filename: profile.filename, existing: previous?.profile?.candidate_profile,
         profileId,
       });
     const sourceInputsChanged = Boolean(previous) && ["cv_text", "linkedin_url", "linkedin_text", "linkedin_api_text", "manual_text", "targets"]
       .some(key => JSON.stringify(previous.profile[key] ?? "") !== JSON.stringify(profile[key] ?? ""));
-    if (previous?.profile.candidate_profile) {
+    if (previous?.profile?.candidate_profile) {
       const oldValue = structuredClone(previous.profile.candidate_profile);
       const nextValue = structuredClone(candidateProfile);
       for (const value of [oldValue, nextValue]) { delete value.profile_version; delete value.updated_at; }
