@@ -9,4 +9,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - run: node --test health.test.mjs scripts/validate-public-data.test.mjs
+      - run: node --test health.test.mjs scripts/validate-public-data.test.mjs scripts/staging-preview.test.mjs scripts/deployment-contract.test.mjs
