@@ -605,13 +605,14 @@ export function fitState(personal, job, fingerprint) {
   if (!match) return "unassessed";
   if (match.assessmentStatus==="failed") return "failed";
   if (match.assessmentFreshness==="stale") return "stale";
-  if (match.assessmentStatus!=="complete") return "unassessed";
+  if (match.assessmentStatus!=="complete") return ["pending","running","deferred","not_assessable"].includes(match.processingState)?match.processingState:"unassessed";
+  if(match.postingContentHash && job.contentHash && match.postingContentHash!==job.contentHash)return "stale";
   return personal.profileId && match.profileId===personal.profileId
     && Number.isInteger(personal.profileVersion) && match.profileVersion===personal.profileVersion
     && fingerprint && match.jobFingerprint===fingerprint
     && match.assessmentFreshness==="current" ? "current" : "stale";
 }
-const FIT_LABELS={checking:"Checking",no_profile:"Profile unavailable",unassessed:"Not assessed",failed:"Assessment failed",stale:"Potentially outdated",current:"Current assessment"};
+const FIT_LABELS={checking:"Checking",no_profile:"Profile unavailable",unassessed:"Not assessed",failed:"Assessment failed",stale:"Potentially outdated",current:"Current assessment",pending:"Queued for matching",running:"Assessment running",deferred:"Deferred by retrieval policy",not_assessable:"Job description unavailable"};
 
 function renderPersonalFit(job, personal) {
   const section = document.createElement("section");
@@ -636,7 +637,7 @@ function renderPersonalFit(job, personal) {
   } else if (match?.assessmentStatus === "failed") {
     appendText(section, "p", `⚠ The last fit assessment failed.${match.assessmentError ? ` ${match.assessmentError}` : " Retry it when the private runner is available."}`, "assessment-freshness assessment-stale");
   } else {
-    appendText(section, "p", "This role has not been assessed against your saved qualifications yet.", "profile-note");
+    appendText(section, "p", FIT_LABELS[state] ?? "This role has not been assessed against your saved qualifications yet.", "profile-note");
   }
 
   const assessment = match?.assessment && typeof match.assessment === "object" ? match.assessment : match;
@@ -850,6 +851,8 @@ function initialize() {
       profileId: candidate?.profile_id ?? value?.activeProfileId ?? null,
       profileVersion: candidate?.profile_version ?? null,
       profileSource: value?.profileSource ?? (source==="browser"?"browser_saved":"runner_saved"),
+      profileEvidence: value?.profileEvidence ?? null,
+      matchingCoverage: value?.matchingCoverage ?? null,
       matches: new Map((Array.isArray(value?.matches) ? value.matches : []).map(match => [match.id ?? match.job_id, match])),
     };
   }
@@ -1231,7 +1234,7 @@ function initialize() {
       const fit=document.createElement("td");fit.className="fit-cell";fit.dataset.column="fit";fit.setAttribute("role","cell");
       const state=fitState(appState.personal,job,appState.personal.jobFingerprints.get(job.id));
       const match=appState.personal.matches.get(job.id);
-      const icon=appendText(fit,"span",state==="current"?"✓":state==="stale"||state==="failed"?"!":state==="checking"?"…":"–","fit-indicator fit-"+state);
+      const icon=appendText(fit,"span",state==="current"?"✓":state==="stale"||state==="failed"?"!":["checking","pending","running"].includes(state)?"…":"–","fit-indicator fit-"+state);
       icon.title=FIT_LABELS[state]+(state==="current"&&Number.isInteger(match?.qualificationScore)?": "+match.qualificationScore+"/100":"")+(appState.personal.profileSource==="repository_summary"?" · repository summary only":"");
       icon.setAttribute("aria-label",icon.title);icon.tabIndex=0;
       const refresh=document.createElement("button");refresh.type="button";refresh.className="fit-refresh";
@@ -1286,6 +1289,12 @@ function initialize() {
     if(fitStatus){
       const person=appState.personal;
       fitStatus.textContent=!person.loaded||person.loading?"Checking saved profile…":!person.profileAvailable?"No accessible saved profile · connect private runner or use saved browser profile":person.profileSource==="repository_summary"?"Fit based on repository career summary (full CV not available) · profile v"+person.profileVersion:person.runnerAvailable?"Private profile v"+person.profileVersion+" · ✓ current · ! outdated":"Saved browser profile · connect private runner for full fit assessments";
+    }
+    if(fitStatus && appState.personal.runnerAvailable && appState.personal.profileEvidence){
+      const evidence=appState.personal.profileEvidence, coverage=appState.personal.matchingCoverage;
+      fitStatus.textContent += " · "+(evidence.hasCV?"Saved CV":"No CV document")+" · "+evidence.documentedRoles+" documented roles";
+      if(evidence.linkedinSyncedAt)fitStatus.textContent+=" · LinkedIn synced "+formatDate(evidence.linkedinSyncedAt);
+      if(coverage)fitStatus.textContent+=" · "+coverage.complete+" current / "+coverage.pending+" queued / "+coverage.not_assessable+" missing description";
     }
     const tableName = name === "collected" ? "collected postings" : "open postings";
     const shown = Math.min(current.limit, sorted.length);
