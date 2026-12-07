@@ -218,7 +218,7 @@
       <section id="collected-panel" class="tab-panel" role="tabpanel" aria-labelledby="collected-tab" data-tab-panel hidden>
         <section class="filters-panel search-panel" aria-labelledby="collected-filters-heading">
           <div class="panel-heading"><h2 id="collected-filters-heading">Browse inventory</h2><button id="collected-clear-filters" class="quiet-button" type="button">Reset filters</button></div>
-          <p class="search-intro">Search all collected postings, including historical listings.</p>
+          <p class="search-intro">Search complete collected postings, including historical listings. Incomplete postings stay in the recovery backlog.</p>
           <div class="search-main"><label class="filter-control filter-search" for="collected-query">Search postings<input id="collected-query" type="search" placeholder="Title, description, company, salary…" autocomplete="off"></label></div>
           <div class="core-filter-layout">
             <fieldset><legend>Job preferences</legend><div class="primary-grid"><label class="filter-control" for="collected-source">Platform<select id="collected-source"><option value="">All platforms</option></select></label>
@@ -278,6 +278,11 @@
               <th scope="col">Source</th><th scope="col">Collected</th><th scope="col">Open</th>
               <th scope="col">With description</th><th scope="col">With salary</th><th scope="col">With location</th>
             </tr></thead><tbody id="coverage-rows"></tbody></table>
+          </div>
+          <h3>Open posting completeness</h3>
+          <p class="load-status">Incomplete core records are withheld from both job views. Optional field gaps are monitored but do not alone hide postings. Missing counts overlap.</p>
+          <div class="coverage-frame" role="region" aria-label="Missing fields by provider" tabindex="0">
+            <table class="coverage-table"><thead><tr><th scope="col">Source</th><th scope="col">Open</th><th scope="col">Ready</th><th scope="col">Withheld</th><th scope="col">Missing full description</th><th scope="col">Missing location</th><th scope="col">Unknown work style</th><th scope="col">Missing title</th><th scope="col">Missing employer</th><th scope="col">Invalid application link</th><th scope="col">Missing pay</th><th scope="col">Unparsed pay</th><th scope="col">Missing employment type</th><th scope="col">Missing contract type</th><th scope="col">Missing publication date</th><th scope="col">Uncertain geography</th></tr></thead><tbody id="completeness-rows"></tbody></table>
           </div>
         </section>
         

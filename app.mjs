@@ -269,6 +269,55 @@ export function careerEligibility(job) {
   return job.geographyDecision === "match" ? "eligible" : "uncertain";
 }
 
+// Visibility is independent of candidate eligibility and ranking. Do not remove
+// incomplete rows from the underlying archive: they remain recovery candidates.
+const FULL_DESCRIPTION_SOURCES = new Set(["ashby", "greenhouse", "lever"]);
+function present(value) {
+  return typeof value === "string" && value.trim() !== "" && !/^(?:unknown|not specified|not available|n\/a|unspecified|not disclosed|-)$/i.test(value.trim());
+}
+export function missingCrucialFields(job, company) {
+  const missing = [];
+  if (!present(job.title)) missing.push("title");
+  if (!present(company?.name)) missing.push("company");
+  // Legacy public schema has no description-provenance flag. Only the ATS
+  // collectors currently require full descriptions, and search sources export
+  // link-only metadata. Do not allow arbitrary nonempty snippets to qualify.
+  if (!present(job.descriptionText) || !FULL_DESCRIPTION_SOURCES.has(job.source)) missing.push("description");
+  if (!present(job.locationOriginal)) missing.push("location");
+  if (!["remote", "hybrid", "onsite"].includes(job.workplace)) missing.push("workplace");
+  if (!/^https:\/\//i.test(job.applyUrl ?? "") || !safeApplicationUrl(job.applyUrl)) missing.push("application");
+  return missing;
+}
+export function completeJobs(data, collection = data?.collectedJobs) {
+  if (!validatePublicData(data) || !Array.isArray(collection)) return [];
+  const companies = mapsFor(data).companies;
+  return collection.filter(job => missingCrucialFields(job, companies.get(job.companyId)).length === 0);
+}
+export function completenessCounts(data) {
+  const result = new Map();
+  if (!validatePublicData(data)) return result;
+  const companies = mapsFor(data).companies;
+  const empty = () => ({open:0, ready:0, description:0, title:0, company:0, location:0, workplace:0, application:0, salaryMissing:0, salaryUnparsed:0, employment:0, contract:0, published:0, geography:0});
+  result.set("All sources", empty());
+  for (const job of data.collectedJobs) {
+    if (!["active","pending_absence"].includes(job.status)) continue;
+    if (!result.has(job.source)) result.set(job.source, empty());
+    const missing = missingCrucialFields(job, companies.get(job.companyId));
+    for (const counts of [result.get("All sources"), result.get(job.source)]) {
+      counts.open++;
+      if (!missing.length) counts.ready++;
+      for (const key of missing) counts[key]++;
+      if (!present(job.salaryOriginal)) counts.salaryMissing++;
+      else if (job.salaryDisclosureStatus === "disclosed_unparsed" || job.salaryMin == null && job.salaryMax == null || !present(job.salaryCurrency) || !present(job.salaryPeriod)) counts.salaryUnparsed++;
+      if (!present(job.employmentType)) counts.employment++;
+      if (!present(job.contractType)) counts.contract++;
+      if (!job.publishedAt || !Number.isFinite(Date.parse(job.publishedAt))) counts.published++;
+      if (!["match","excluded"].includes(job.geographyDecision)) counts.geography++;
+    }
+  }
+  return result;
+}
+
 export function coverageCounts(data) {
   const buckets = new Map([["All sources", [0, 0, 0, 0, 0]]]);
   for (const job of data.collectedJobs) {
@@ -1155,6 +1204,17 @@ function initialize() {
         counts.forEach(count => appendText(row, "td", count.toLocaleString()));
       }
     }
+    const quality = document.querySelector("#completeness-rows");
+    if (quality) {
+      quality.replaceChildren();
+      for (const [source, counts] of completenessCounts(data)) {
+        const row = appendText(quality, "tr", "");
+        appendText(row, "th", sourceLabel(source)).scope = "row";
+        for (const value of [counts.open, counts.ready, counts.open-counts.ready, counts.description, counts.location, counts.workplace, counts.title, counts.company, counts.application, counts.salaryMissing, counts.salaryUnparsed, counts.employment, counts.contract, counts.published, counts.geography]) {
+          appendText(row, "td", value.toLocaleString());
+        }
+      }
+    }
     if (data.sources.some((source) => source.ats === "remote_rocketship" && source.boardId === "test")) {
       const notice = document.querySelector("#testing-notice");
       if (notice) notice.hidden = false;
@@ -1164,7 +1224,7 @@ function initialize() {
     publication.dataset.verified=String(published!=="Not recorded");
     if(published!=="Not recorded")publication.title=`Last successful inventory publication: ${data.lastSuccessfulPublicationAt}`;
     const collectedCount = document.querySelector("#collected-count");
-    if (collectedCount) collectedCount.textContent = `${data.collectedJobs.length.toLocaleString()} collected postings`;
+    if (collectedCount) collectedCount.textContent = `${completeJobs(data).length.toLocaleString()} complete postings`;
   }
 
   function renderTable(name) {
@@ -1174,7 +1234,9 @@ function initialize() {
     const status = document.querySelector(`#${name}-load-status`);
     if (!data || !current || !tbody || !status) return;
     const maps = mapsFor(data);
-    const collection = current.collection === "discovery" ? appState.discovery : data[current.collection];
+    const rawCollection = current.collection === "discovery" ? discoveryJobs(data) : data[current.collection];
+    const collection = completeJobs(data, rawCollection);
+    const withheld = rawCollection.length - collection.length;
     const filteredBase = filterJobs(data, current.filters, collection);
     const filtered = filterSalaryRange(filteredBase, current.filters, currency, rateData.rates);
     const sorted = sortJobs(data, filtered, current.sortKey, current.direction, { currency, rates: rateData.rates });
@@ -1273,7 +1335,7 @@ function initialize() {
       const cell = document.createElement("td");
       cell.colSpan = TABLE_COLUMNS.length + 3;
       cell.textContent = collection.length === 0
-        ? (name === "collected" ? "No postings have been collected from the configured boards yet." : "No open postings are available in this snapshot. Browse all collected postings or adjust your filters.")
+        ? (withheld ? "No complete postings are available. Incomplete postings remain in the recovery backlog." : name === "collected" ? "No postings have been collected from the configured boards yet." : "No open postings are available in this snapshot.")
         : "No positions match these filters. Choose Reset filters to reset this table.";
       empty.append(cell);
       rows.push(empty);
@@ -1296,10 +1358,10 @@ function initialize() {
       if(evidence.linkedinSyncedAt)fitStatus.textContent+=" · LinkedIn synced "+formatDate(evidence.linkedinSyncedAt);
       if(coverage)fitStatus.textContent+=" · "+coverage.complete+" current / "+coverage.pending+" queued / "+coverage.not_assessable+" missing description";
     }
-    const tableName = name === "collected" ? "collected postings" : "open postings";
+    const tableName = name === "collected" ? "complete collected postings" : "complete open postings";
     const shown = Math.min(current.limit, sorted.length);
     const matches = sorted.length < collection.length ? ` (${collection.length.toLocaleString()} total)` : "";
-    status.textContent = `Showing ${shown.toLocaleString()} of ${sorted.length.toLocaleString()} ${tableName}${matches} · sorted by ${TABLE_COLUMNS.find((column) => column.key === current.sortKey)?.label ?? current.sortKey} (${current.direction === "asc" ? "ascending" : "descending"})`;
+    status.textContent = `Showing ${shown.toLocaleString()} of ${sorted.length.toLocaleString()} ${tableName}${matches} · ${withheld.toLocaleString()} withheld pending data recovery · sorted by ${TABLE_COLUMNS.find((column) => column.key === current.sortKey)?.label ?? current.sortKey} (${current.direction === "asc" ? "ascending" : "descending"})`;
     const more = document.querySelector(`#${name}-show-more`);
     if (more) more.hidden = shown >= sorted.length;
     const compactSort = document.querySelector(`#${name}-compact-sort`);
@@ -1355,7 +1417,10 @@ function initialize() {
     .then((data) => {
       if (!validatePublicData(data)) throw new Error("public data failed schema validation");
       appState.data = data;
-      appState.discovery = discoveryJobs(data);
+      appState.discovery = completeJobs(data, discoveryJobs(data));
+      const availableIds = new Set(completeJobs(data).map(job => job.id));
+      selectedJobs = new Set([...selectedJobs].filter(id => availableIds.has(id)));
+      saveSelection();
       if (scoreFile) scoreFile.disabled = false;
       populateFilters(data);
       renderTable("shortlist");
