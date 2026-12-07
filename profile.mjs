@@ -301,6 +301,7 @@ function render(next) {
   }
   if (state.notice) status.textContent = state.notice;
   renderMatches();
+  if (localBackend) window.dispatchEvent(new Event("career-geography-profile-changed"));
   refreshCandidateProfileOptions();
   if (priorMarker && nextMarker && priorMarker !== nextMarker) {
     window.dispatchEvent(new Event("career-profile-changed"));
@@ -535,6 +536,7 @@ async function refreshCandidateProfileOptions() {
 }
 
 candidateSelect.addEventListener("change", async () => {
+  if (localBackend) window.dispatchEvent(new Event("career-geography-profile-changing"));
   const id = candidateSelect.value;
   submit.disabled = true;
   try {
@@ -553,10 +555,12 @@ candidateSelect.addEventListener("change", async () => {
     status.textContent = error.message || "The selected profile could not be opened.";
   } finally {
     submit.disabled = false;
+    if (localBackend) window.dispatchEvent(new Event("career-geography-profile-changed"));
   }
 });
 
 candidateCreate.addEventListener("click", async () => {
+  if (localBackend) window.dispatchEvent(new Event("career-geography-profile-changing"));
   try {
     let id;
     if (localBackend || runnerAvailable) {
@@ -567,6 +571,7 @@ candidateCreate.addEventListener("click", async () => {
       id = await (await import("./profile-browser.mjs")).createBrowserProfile();
     }
     state = null;
+    if (localBackend) window.dispatchEvent(new Event("career-geography-profile-changed"));
     cv = null;
     input.value = "";
     link.value = "";
@@ -587,6 +592,8 @@ candidateCreate.addEventListener("click", async () => {
     status.textContent = "Started a new private candidate profile. Your existing profiles remain saved.";
   } catch (error) {
     status.textContent = error.message || "A new candidate profile could not be created.";
+  } finally {
+    if (localBackend) window.dispatchEvent(new Event("career-geography-profile-changed"));
   }
 });
 
