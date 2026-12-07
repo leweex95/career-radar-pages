@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-07T22:28:46.796941+00:00",
+  "generatedAt": "2026-12-07T23:00:17.063601+00:00",
   "boards": [
     {
       "id": "greenhouse/yld",
@@ -102,7 +102,7 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-07T21:36:35Z",
+    "checkedAt": "2026-12-07T22:59:32Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
@@ -111,9 +111,16 @@
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "degraded",
-    "checkedAt": "2026-12-07T21:36:35Z",
-    "reason": "Matching workflow failed"
+    "status": "unavailable",
+    "checkedAt": "2026-12-07T22:59:32Z",
+    "reason": "Matching execution failed",
+    "executionStatus": "failed",
+    "coverageStatus": "unknown",
+    "pendingCount": 0,
+    "failedCount": 0,
+    "currentCount": 0,
+    "assessableCount": 0,
+    "llmCalls": 0
   },
   "history": [
     {
@@ -370,6 +377,11 @@
       "id": "matching",
       "status": "degraded",
       "at": "2026-12-07T21:37:01.715476+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "unavailable",
+      "at": "2026-12-07T23:00:17.063601+00:00"
     }
   ]
 }
