@@ -1,0 +1,56 @@
+name: Independent public heartbeat
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  pull_request:
+    branches: [master]
+    paths: ['scripts/observe-heartbeat.mjs', 'scripts/observe-heartbeat.test.mjs', '.github/workflows/independent-heartbeat.yml']
+permissions:
+  contents: read
+concurrency:
+  group: independent-public-heartbeat
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --test scripts/observe-heartbeat.test.mjs
+  observe:
+    needs: verify
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: true
+      - name: Observe public feed without private runner
+        run: node scripts/observe-heartbeat.mjs "$RUNNER_TEMP/heartbeat.json"
+      - name: Publish isolated public heartbeat
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/heartbeat-worktree"
+          remote="https://github.com/${GITHUB_REPOSITORY}.git"
+          git config user.name career-radar-heartbeat
+          git config user.email career-radar-heartbeat@users.noreply.github.com
+          if git ls-remote --exit-code origin refs/heads/heartbeat >/dev/null; then
+            git fetch --depth=1 origin heartbeat
+            git worktree add --detach "$work" FETCH_HEAD
+          else
+            git worktree add --detach "$work" HEAD
+            git -C "$work" switch --orphan heartbeat
+          fi
+          cp "$RUNNER_TEMP/heartbeat.json" "$work/heartbeat.json"
+          git -C "$work" add -- heartbeat.json
+          git -C "$work" commit -m 'Observe public runner heartbeat'
+          git -C "$work" push origin HEAD:refs/heads/heartbeat
+      - name: Require recent verified public report
+        run: |
+          node -e 'const p=require(process.argv[1]);if(p.status!=="recent"){console.error("Public runner report is stale or unavailable; actual runner availability unknown");process.exit(1)}' "$RUNNER_TEMP/heartbeat.json"
