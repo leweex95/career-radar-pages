@@ -18,10 +18,12 @@ export function makeObservation(feed,heartbeat,now){
     const found=rows.filter(x=>x?.id===id);
     return [id,found.length===1?status(found[0],now,30*HOUR):"unknown"];
   }));
+  const scopeMatches=valid&&rows.length===IDS.length&&IDS.every(id=>rows.filter(x=>x?.id===id).length===1);
   const current=valid?count(feed.matching?.currentCount):null;
   const assessable=valid?count(feed.matching?.assessableCount):null;
   return {at:new Date(now).toISOString(),heartbeat:heartbeat.status,
-    boards,collection:valid?status(feed.collection,now,30*HOUR):"unknown",
+    boards,scopeMatches,runner:valid?status(feed.runner,now,HOUR):"unknown",
+    collection:valid?status(feed.collection,now,30*HOUR):"unknown",
     matching:valid?status(feed.matching,now,HOUR):"unknown",
     matchingCurrent:current!==null&&assessable!==null&&current<=assessable?current:null,
     matchingAssessable:current!==null&&assessable!==null&&current<=assessable?assessable:null};
@@ -33,6 +35,8 @@ function normalize(sample){
   const boards=Object.fromEntries(IDS.map(id=>[id,STATES.has(sample.boards?.[id])?sample.boards[id]:"unknown"]));
   const current=count(sample.matchingCurrent), assessable=count(sample.matchingAssessable);
   return {at:new Date(at).toISOString(),heartbeat:sample.heartbeat,boards,
+    scopeMatches:sample.scopeMatches===true,
+    runner:STATES.has(sample.runner)?sample.runner:"unknown",
     collection:STATES.has(sample.collection)?sample.collection:"unknown",
     matching:STATES.has(sample.matching)?sample.matching:"unknown",
     matchingCurrent:current!==null&&assessable!==null&&current<=assessable?current:null,
@@ -40,7 +44,8 @@ function normalize(sample){
 }
 
 function healthy(sample){
-  return sample.heartbeat==="recent"&&sample.collection==="healthy"&&sample.matching==="healthy"
+  return sample.heartbeat==="recent"&&sample.scopeMatches===true&&sample.runner==="healthy"
+    &&sample.collection==="healthy"&&sample.matching==="healthy"
     &&IDS.every(id=>sample.boards[id]==="healthy")
     &&sample.matchingAssessable>0&&sample.matchingCurrent/sample.matchingAssessable>=.99;
 }
