@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-08T07:33:05.350162+00:00",
+  "generatedAt": "2026-12-08T07:42:46.849658+00:00",
   "boards": [
     {
       "id": "greenhouse/yld",
       "status": "healthy",
-      "checkedAt": "2026-12-07T08:13:11.508695Z",
+      "checkedAt": "2026-12-08T07:36:38.203253Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -16,18 +16,18 @@
     {
       "id": "greenhouse/cloudflare",
       "status": "healthy",
-      "checkedAt": "2026-12-07T08:13:11.508695Z",
+      "checkedAt": "2026-12-08T07:36:38.203253Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 539
+      "jobCount": 540
     },
     {
       "id": "lever/swissborg",
       "status": "healthy",
-      "checkedAt": "2026-12-07T08:13:11.508695Z",
+      "checkedAt": "2026-12-08T07:36:38.203253Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -38,89 +38,84 @@
     {
       "id": "lever/weloglobal",
       "status": "healthy",
-      "checkedAt": "2026-12-07T08:13:11.508695Z",
+      "checkedAt": "2026-12-08T07:36:38.203253Z",
       "reason": "Collection complete",
       "attempted": 5,
       "succeeded": 5,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 472
+      "jobCount": 468
     },
     {
       "id": "ashby/n8n",
       "status": "healthy",
-      "checkedAt": "2026-12-07T08:13:11.508695Z",
+      "checkedAt": "2026-12-08T07:36:38.203253Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 87
+      "jobCount": 85
     },
     {
       "id": "ashby/coder",
       "status": "healthy",
-      "checkedAt": "2026-12-07T08:13:11.508695Z",
+      "checkedAt": "2026-12-08T07:36:38.203253Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 29
+      "jobCount": 30
     },
     {
       "id": "remote_rocketship/daily",
       "status": "healthy",
-      "checkedAt": "2026-12-07T08:13:36.649834Z",
+      "checkedAt": "2026-12-08T07:37:03.116092Z",
       "reason": "Successful incremental collection",
-      "attempted": 15,
-      "succeeded": 15,
+      "attempted": 16,
+      "succeeded": 16,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 3
+      "jobCount": 74
     },
     {
       "id": "nofluffjobs/hu",
       "status": "degraded",
-      "checkedAt": "2026-12-07T08:14:58.276022Z",
-      "reason": "Collection incomplete; prior inventory retained",
-      "attempted": 10,
-      "succeeded": 9,
-      "failed": 1,
-      "rateLimited": 0
+      "checkedAt": "2026-12-08T07:37:18.491599Z",
+      "reason": "Requests succeeded; pagination or scope coverage incomplete",
+      "attempted": 5,
+      "succeeded": 5,
+      "failed": 0,
+      "rateLimited": 0,
+      "jobCount": 94
     },
     {
       "id": "wellfound/public",
-      "status": "healthy",
-      "checkedAt": "2026-12-07T08:14:58.276022Z",
-      "reason": "Configured role-search scans succeeded; full inventory not claimed",
-      "attempted": 26,
-      "succeeded": 26,
+      "status": "degraded",
+      "checkedAt": "2026-12-08T07:37:18.491599Z",
+      "reason": "Collection incomplete; prior inventory retained",
+      "attempted": 0,
+      "succeeded": 0,
       "failed": 0,
-      "rateLimited": 0
+      "rateLimited": 0,
+      "jobCount": 0
     }
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-08T07:30:29Z",
-    "reason": "Recent runner job heartbeat; live inventory unavailable; job queued"
+    "checkedAt": "2026-12-08T07:42:10Z",
+    "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
     "status": "degraded",
-    "checkedAt": "2026-12-07T08:23:56Z",
+    "checkedAt": "2026-12-08T07:42:05Z",
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "unavailable",
-    "checkedAt": "2026-12-08T07:30:29Z",
-    "reason": "Matching execution failed",
-    "executionStatus": "failed",
-    "coverageStatus": "unknown",
-    "pendingCount": 0,
-    "failedCount": 0,
-    "currentCount": 0,
-    "assessableCount": 0,
-    "llmCalls": 0
+    "status": "degraded",
+    "checkedAt": "2026-12-08T07:42:10Z",
+    "reason": "Matching workflow failed"
   },
   "history": [
     {
@@ -382,6 +377,16 @@
       "id": "matching",
       "status": "unavailable",
       "at": "2026-12-07T23:00:17.063601+00:00"
+    },
+    {
+      "id": "wellfound/public",
+      "status": "degraded",
+      "at": "2026-12-08T07:42:46.849658+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "degraded",
+      "at": "2026-12-08T07:42:46.849658+00:00"
     }
   ]
 }
