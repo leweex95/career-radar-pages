@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [master]
-    paths: ['scripts/observe-heartbeat.mjs', 'scripts/observe-heartbeat.test.mjs', '.github/workflows/independent-heartbeat.yml']
+    paths: ['scripts/observe-heartbeat.mjs', 'scripts/observe-heartbeat.test.mjs', 'scripts/autonomy-observation.mjs', 'scripts/autonomy-observation.test.mjs', '.github/workflows/independent-heartbeat.yml']
 permissions:
   contents: read
 concurrency:
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: node --test scripts/observe-heartbeat.test.mjs
+      - run: node --test scripts/observe-heartbeat.test.mjs scripts/autonomy-observation.test.mjs
   observe:
     needs: verify
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
@@ -32,7 +32,7 @@ jobs:
         with:
           persist-credentials: true
       - name: Observe public feed without private runner
-        run: node scripts/observe-heartbeat.mjs "$RUNNER_TEMP/heartbeat.json"
+        run: node scripts/observe-heartbeat.mjs "$RUNNER_TEMP/heartbeat.json" "$RUNNER_TEMP/autonomy-sample.json"
       - name: Publish isolated public heartbeat
         run: |
           set -euo pipefail
@@ -48,7 +48,8 @@ jobs:
             git -C "$work" switch --orphan heartbeat
           fi
           cp "$RUNNER_TEMP/heartbeat.json" "$work/heartbeat.json"
-          git -C "$work" add -- heartbeat.json
+          node scripts/autonomy-observation.mjs "$work/autonomy-observation.json" "$RUNNER_TEMP/autonomy-sample.json" "$work/autonomy-observation.json" "$GITHUB_EVENT_NAME"
+          git -C "$work" add -- heartbeat.json autonomy-observation.json
           git -C "$work" commit -m 'Observe public runner heartbeat'
           git -C "$work" push origin HEAD:refs/heads/heartbeat
       - name: Require recent verified public report

@@ -1,6 +1,7 @@
 /** Independent public observer. No private repository access or credentials. */
 import {writeFile} from "node:fs/promises";
 import {pathToFileURL} from "node:url";
+import {makeObservation} from "./autonomy-observation.mjs";
 const HEALTH = "https://raw.githubusercontent.com/leweex95/career-radar-pages/health/health.json";
 const MAX_AGE_MS = 60 * 60 * 1000;
 
@@ -16,24 +17,30 @@ export function assessHeartbeat(feed, now = Date.now()) {
     reason: now - reported > MAX_AGE_MS ? "report_older_than_60_minutes" : "recent_public_report"};
 }
 
-export async function observe(now = Date.now(), fetcher = fetch) {
+async function readFeed(now, fetcher) {
   try {
     const response = await fetcher(HEALTH + "?observer=" + Math.floor(now/60_000),
       {cache:"no-store", signal:AbortSignal.timeout(15_000)});
-    if (!response.ok) return assessHeartbeat(null, now);
+    if (!response.ok) return null;
     const raw = await response.text();
-    if (raw.length > 200_000) return assessHeartbeat(null, now);
-    return assessHeartbeat(JSON.parse(raw), now);
+    return raw.length <= 200_000 ? JSON.parse(raw) : null;
   } catch {
-    return assessHeartbeat(null, now);
+    return null;
   }
 }
 
+export async function observe(now = Date.now(), fetcher = fetch) {
+  return assessHeartbeat(await readFeed(now, fetcher), now);
+}
+
 async function main() {
-  const result = await observe();
+  const now = Date.now();
+  const feed = await readFeed(now, fetch);
+  const result = assessHeartbeat(feed, now);
   const destination = process.argv[2];
   if (!destination) throw new Error("Provide output path");
   await writeFile(destination, JSON.stringify(result) + "\n");
+  if (process.argv[3]) await writeFile(process.argv[3], JSON.stringify(makeObservation(feed,result,now)) + "\n");
   console.log(JSON.stringify(result));
   // Stale telemetry proves missing recent reports, not a confirmed runner outage.
 }
