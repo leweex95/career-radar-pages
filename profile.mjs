@@ -207,6 +207,10 @@ function renderMatches() {
   }).sort(compareCandidateMatches);
   const excluded = matches.filter(match => match.preference.status === "excluded").length;
   matchCount.textContent = `${count.toLocaleString()} open postings retrieved · ${excluded.toLocaleString()} outside saved constraints · qualification and career preference scores are independent${day}`;
+  const descriptions = state.descriptionCoverage;
+  if (descriptions) {
+    matchCount.textContent += ` · ${descriptions.private_structured_candidate || 0} private structured candidates · ${descriptions.unavailable || 0} descriptions unavailable`;
+  }
   let group;
   for (const match of matches.slice(0, visible)) {
     if (group !== match.preference.status) {
@@ -228,6 +232,25 @@ function renderMatches() {
       : match.assessmentStatus === "complete" ? `${match.qualificationScore}/100 qualification` : "Not assessed", "profile-score");
     const source = ({ remote_rocketship: "Remote Rocketship", nofluffjobs: "No Fluff Jobs", wellfound: "Wellfound" })[match.source] || match.source.toUpperCase();
     append(row, "p", [match.company, source, match.salary || "Salary not listed"].join(" · "), "profile-note");
+    if (match.descriptionState === "private_structured_candidate") {
+      append(row, "p", "Private structured description recovered; full employer-text completeness not independently verified.", "profile-note");
+      if (localBackend && token) {
+        const details = append(row,"details","","profile-note");
+        append(details,"summary","Read recovered private description");
+        const body = append(details,"p","","description-text");
+        details.addEventListener("toggle",async()=>{
+          if (!details.open || details.dataset.loading === "true" || details.dataset.loaded === "true") return;
+          details.dataset.loading="true"; body.textContent="Loading…";
+          try {
+            const result=await request(null,"./api/private-detail?job_id="+encodeURIComponent(match.id));
+            body.textContent=result.description;
+            details.dataset.loaded="true";
+          } catch (error) { body.textContent=error.message || "Private description unavailable."; }
+          finally { details.dataset.loading="false"; }
+        });
+      }
+    }
+    else if (match.descriptionState === "unavailable") append(row, "p", "Description unavailable — qualification assessment cannot be trusted.", "profile-note");
     if (match.listingFreshness === "stale") append(row, "p", "Listing details are from the last successful refresh.", "profile-note");
     if (match.assessmentStatus === "complete") {
       append(row, "p", `${match.preferenceScore}/100 career preference · ${match.confidence} assessment confidence`);
