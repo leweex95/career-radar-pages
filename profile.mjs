@@ -191,8 +191,20 @@ function renderMatches() {
   const snapshot = new Date(state.snapshot);
   const day = Number.isNaN(snapshot.valueOf()) ? "" : ` · listings from ${snapshot.toLocaleDateString()}`;
   const count = state.openCount ?? state.matches.length;
-  const matches = state.matches.map(match => ({ ...match, preference: evaluateProfilePreferences(match, preferences) }))
-    .sort(compareCandidateMatches);
+  const matches = state.matches.map(match => {
+    const preference = evaluateProfilePreferences(match, preferences);
+    if (localBackend && state.privateProductionGeography === true && preferences.country === "HU" &&
+        ["match", "excluded", "uncertain"].includes(match.geographicPolicyDecision)) {
+      const decision = match.geographicPolicyDecision;
+      preference.criteria[0] = {status: decision === "match" ? "met" : decision,
+        label: decision === "match" ? "Hungary hiring supported by validated geographic assessment"
+          : decision === "excluded" ? "Incompatible with Hungary/no-relocation policy"
+          : "Hungary eligibility requires verification"};
+      preference.status = preference.criteria.some(x => x.status === "excluded") ? "excluded"
+        : preference.criteria.some(x => x.status === "uncertain") ? "uncertain" : "eligible";
+    }
+    return { ...match, preference };
+  }).sort(compareCandidateMatches);
   const excluded = matches.filter(match => match.preference.status === "excluded").length;
   matchCount.textContent = `${count.toLocaleString()} open postings retrieved · ${excluded.toLocaleString()} outside saved constraints · qualification and career preference scores are independent${day}`;
   let group;
