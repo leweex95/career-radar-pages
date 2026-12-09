@@ -24,3 +24,14 @@ test("public profile UI uses browser or local runner storage without Supabase", 
   assert.doesNotMatch(index, /supabase/i);
   assert.doesNotMatch(profile, /supabase/i);
 });
+
+
+test("each deployment attempt uploads and deploys a distinct exact artifact", () => {
+  const name = "github-pages-${{ github.run_id }}-${{ github.run_attempt }}";
+  assert.ok(workflow.includes("name: " + name));
+  assert.ok(workflow.includes("artifact_name: " + name));
+  assert.ok(workflow.includes("PAGES_ARTIFACT_NAME: " + name));
+  assert.ok(workflow.includes("steps.pages-artifact.outputs.artifact_id"));
+  assert.match(workflow, /--paginate --jq/);
+  assert.match(workflow, /PAGES_ARTIFACT_NAME.*PAGES_ARTIFACT_ID/);
+});
