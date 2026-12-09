@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-09T08:20:21.332966+00:00",
+  "generatedAt": "2026-12-09T08:47:57.726999+00:00",
   "boards": [
     {
       "id": "greenhouse/yld",
       "status": "healthy",
-      "checkedAt": "2026-12-08T07:36:38.203253Z",
+      "checkedAt": "2026-12-09T08:35:16.618417Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -16,7 +16,7 @@
     {
       "id": "greenhouse/cloudflare",
       "status": "healthy",
-      "checkedAt": "2026-12-08T07:36:38.203253Z",
+      "checkedAt": "2026-12-09T08:35:16.618417Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -27,7 +27,7 @@
     {
       "id": "lever/swissborg",
       "status": "healthy",
-      "checkedAt": "2026-12-08T07:36:38.203253Z",
+      "checkedAt": "2026-12-09T08:35:16.618417Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -38,7 +38,7 @@
     {
       "id": "lever/weloglobal",
       "status": "healthy",
-      "checkedAt": "2026-12-08T07:36:38.203253Z",
+      "checkedAt": "2026-12-09T08:35:16.618417Z",
       "reason": "Collection complete",
       "attempted": 5,
       "succeeded": 5,
@@ -49,80 +49,73 @@
     {
       "id": "ashby/n8n",
       "status": "healthy",
-      "checkedAt": "2026-12-08T07:36:38.203253Z",
+      "checkedAt": "2026-12-09T08:35:16.618417Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 85
+      "jobCount": 81
     },
     {
       "id": "ashby/coder",
       "status": "healthy",
-      "checkedAt": "2026-12-08T07:36:38.203253Z",
+      "checkedAt": "2026-12-09T08:35:16.618417Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 30
+      "jobCount": 29
     },
     {
       "id": "remote_rocketship/daily",
       "status": "healthy",
-      "checkedAt": "2026-12-08T07:37:03.116092Z",
+      "checkedAt": "2026-12-09T08:35:47.750495Z",
       "reason": "Successful incremental collection",
       "attempted": 16,
       "succeeded": 16,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 74
+      "jobCount": 48
     },
     {
       "id": "nofluffjobs/hu",
       "status": "degraded",
-      "checkedAt": "2026-12-08T07:37:18.491599Z",
-      "reason": "Requests succeeded; pagination or scope coverage incomplete",
-      "attempted": 5,
-      "succeeded": 5,
-      "failed": 0,
+      "checkedAt": "2026-12-09T08:37:29.015748Z",
+      "reason": "Collection incomplete; prior inventory retained",
+      "attempted": 10,
+      "succeeded": 9,
+      "failed": 1,
       "rateLimited": 0,
-      "jobCount": 94
+      "jobCount": 154
     },
     {
       "id": "wellfound/public",
-      "status": "degraded",
-      "checkedAt": "2026-12-08T07:37:18.491599Z",
-      "reason": "Collection incomplete; prior inventory retained",
-      "attempted": 0,
-      "succeeded": 0,
+      "status": "healthy",
+      "checkedAt": "2026-12-09T08:37:29.015748Z",
+      "reason": "Configured role-search scans succeeded; full inventory not claimed",
+      "attempted": 25,
+      "succeeded": 25,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 0
+      "jobCount": 636
     }
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-09T08:10:19Z",
-    "reason": "Recent runner job heartbeat; live inventory unavailable; job queued"
+    "checkedAt": "2026-12-09T08:47:09Z",
+    "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
     "status": "degraded",
-    "checkedAt": "2026-12-08T07:42:05Z",
+    "checkedAt": "2026-12-09T08:45:47Z",
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "unavailable",
-    "checkedAt": "2026-12-09T08:10:19Z",
-    "reason": "Matching execution failed",
-    "executionStatus": "failed",
-    "coverageStatus": "unknown",
-    "pendingCount": 0,
-    "failedCount": 0,
-    "currentCount": 0,
-    "assessableCount": 0,
-    "llmCalls": 0
+    "status": "degraded",
+    "checkedAt": "2026-12-09T08:47:09Z",
+    "reason": "Matching workflow failed"
   },
   "history": [
     {
@@ -409,6 +402,16 @@
       "id": "matching",
       "status": "unavailable",
       "at": "2026-12-08T19:05:12.975899+00:00"
+    },
+    {
+      "id": "wellfound/public",
+      "status": "healthy",
+      "at": "2026-12-09T08:47:57.726999+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "degraded",
+      "at": "2026-12-09T08:47:57.726999+00:00"
     }
   ]
 }
