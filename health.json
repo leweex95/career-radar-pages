@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-09T19:51:43.259345+00:00",
+  "generatedAt": "2026-12-09T20:24:02.475193+00:00",
   "boards": [
     {
       "id": "greenhouse/yld",
@@ -104,7 +104,7 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-09T19:50:54Z",
+    "checkedAt": "2026-12-09T20:23:10Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
@@ -113,16 +113,18 @@
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "running",
-    "checkedAt": "2026-12-09T19:50:54Z",
-    "reason": "Matching workflow running"
+    "status": "healthy",
+    "checkedAt": "2026-12-09T20:02:24Z",
+    "reason": "Matching cache verified; inputs unchanged",
+    "executionStatus": "unchanged",
+    "coverageStatus": "complete",
+    "pendingCount": 0,
+    "failedCount": 0,
+    "currentCount": 1211,
+    "assessableCount": 1211,
+    "llmCalls": 0
   },
   "history": [
-    {
-      "id": "ashby/n8n",
-      "status": "unknown",
-      "at": "2026-12-05T20:00:44.341192+00:00"
-    },
     {
       "id": "ashby/coder",
       "status": "unknown",
@@ -417,6 +419,11 @@
       "id": "matching",
       "status": "running",
       "at": "2026-12-09T19:51:43.259345+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "healthy",
+      "at": "2026-12-09T20:24:02.475193+00:00"
     }
   ]
 }
