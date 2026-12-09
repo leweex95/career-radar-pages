@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-09T17:39:35.013251+00:00",
+  "generatedAt": "2026-12-09T17:59:21.763565+00:00",
   "boards": [
     {
       "id": "greenhouse/yld",
@@ -104,8 +104,8 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-09T17:37:59Z",
-    "reason": "Recent runner job heartbeat; live inventory unavailable"
+    "checkedAt": "2026-12-09T17:52:23Z",
+    "reason": "Recent runner job heartbeat; live inventory unavailable; job queued"
   },
   "collection": {
     "status": "degraded",
@@ -113,16 +113,18 @@
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "running",
-    "checkedAt": "2026-12-09T17:37:59Z",
-    "reason": "Matching workflow running"
+    "status": "degraded",
+    "checkedAt": "2026-12-09T17:52:23Z",
+    "reason": "Matching execution succeeded; assessments remain queued",
+    "executionStatus": "partial",
+    "coverageStatus": "partial",
+    "pendingCount": 146,
+    "failedCount": 0,
+    "currentCount": 1000,
+    "assessableCount": 1146,
+    "llmCalls": 0
   },
   "history": [
-    {
-      "id": "greenhouse/cloudflare",
-      "status": "unknown",
-      "at": "2026-12-05T20:00:44.341192+00:00"
-    },
     {
       "id": "lever/swissborg",
       "status": "unknown",
@@ -417,6 +419,11 @@
       "id": "matching",
       "status": "running",
       "at": "2026-12-09T17:39:35.013251+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "degraded",
+      "at": "2026-12-09T17:59:21.763565+00:00"
     }
   ]
 }
