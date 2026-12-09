@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-09T18:15:12.509660+00:00",
+  "generatedAt": "2026-12-09T18:27:29.295754+00:00",
   "boards": [
     {
       "id": "greenhouse/yld",
@@ -104,8 +104,8 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-09T18:14:28Z",
-    "reason": "Recent runner job heartbeat; live inventory unavailable; job queued"
+    "checkedAt": "2026-12-09T18:26:43Z",
+    "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
     "status": "degraded",
@@ -113,23 +113,18 @@
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "degraded",
-    "checkedAt": "2026-12-09T17:52:23Z",
-    "reason": "Matching execution succeeded; assessments remain queued",
-    "executionStatus": "partial",
-    "coverageStatus": "partial",
-    "pendingCount": 146,
+    "status": "healthy",
+    "checkedAt": "2026-12-09T18:26:43Z",
+    "reason": "Matching finished; assessable queue settled",
+    "executionStatus": "complete",
+    "coverageStatus": "complete",
+    "pendingCount": 0,
     "failedCount": 0,
-    "currentCount": 1000,
+    "currentCount": 1146,
     "assessableCount": 1146,
     "llmCalls": 0
   },
   "history": [
-    {
-      "id": "lever/swissborg",
-      "status": "unknown",
-      "at": "2026-12-05T20:00:44.341192+00:00"
-    },
     {
       "id": "lever/weloglobal",
       "status": "unknown",
@@ -424,6 +419,11 @@
       "id": "matching",
       "status": "degraded",
       "at": "2026-12-09T17:59:21.763565+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "healthy",
+      "at": "2026-12-09T18:27:29.295754+00:00"
     }
   ]
 }
