@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-10T17:58:24.592646+00:00",
+  "generatedAt": "2026-12-10T18:24:00.699904+00:00",
   "boards": [
     {
       "id": "greenhouse/yld",
       "status": "healthy",
-      "checkedAt": "2026-12-09T08:35:16.618417Z",
+      "checkedAt": "2026-12-10T18:19:40.992735Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -16,18 +16,18 @@
     {
       "id": "greenhouse/cloudflare",
       "status": "healthy",
-      "checkedAt": "2026-12-09T08:35:16.618417Z",
+      "checkedAt": "2026-12-10T18:19:40.992735Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 540
+      "jobCount": 545
     },
     {
       "id": "lever/swissborg",
       "status": "healthy",
-      "checkedAt": "2026-12-09T08:35:16.618417Z",
+      "checkedAt": "2026-12-10T18:19:40.992735Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -38,29 +38,29 @@
     {
       "id": "lever/weloglobal",
       "status": "healthy",
-      "checkedAt": "2026-12-09T08:35:16.618417Z",
+      "checkedAt": "2026-12-10T18:19:40.992735Z",
       "reason": "Collection complete",
       "attempted": 5,
       "succeeded": 5,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 468
+      "jobCount": 473
     },
     {
       "id": "ashby/n8n",
       "status": "healthy",
-      "checkedAt": "2026-12-09T08:35:16.618417Z",
+      "checkedAt": "2026-12-10T18:19:40.992735Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 81
+      "jobCount": 84
     },
     {
       "id": "ashby/coder",
       "status": "healthy",
-      "checkedAt": "2026-12-09T08:35:16.618417Z",
+      "checkedAt": "2026-12-10T18:19:40.992735Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -71,45 +71,44 @@
     {
       "id": "remote_rocketship/daily",
       "status": "healthy",
-      "checkedAt": "2026-12-09T08:35:47.750495Z",
+      "checkedAt": "2026-12-10T18:20:45.034668Z",
       "reason": "Successful incremental collection",
-      "attempted": 16,
-      "succeeded": 16,
+      "attempted": 28,
+      "succeeded": 28,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 48
+      "jobCount": 125
     },
     {
       "id": "nofluffjobs/hu",
       "status": "degraded",
-      "checkedAt": "2026-12-09T08:37:29.015748Z",
+      "checkedAt": "2026-12-10T18:21:02.281669Z",
       "reason": "Collection incomplete; prior inventory retained",
-      "attempted": 10,
-      "succeeded": 9,
-      "failed": 1,
+      "attempted": 0,
+      "succeeded": 0,
+      "failed": 0,
       "rateLimited": 0,
-      "jobCount": 154
+      "jobCount": 0
     },
     {
       "id": "wellfound/public",
       "status": "healthy",
-      "checkedAt": "2026-12-09T08:37:29.015748Z",
+      "checkedAt": "2026-12-10T18:21:42.353948Z",
       "reason": "Configured role-search scans succeeded; full inventory not claimed",
       "attempted": 25,
       "succeeded": 25,
       "failed": 0,
-      "rateLimited": 0,
-      "jobCount": 636
+      "rateLimited": 0
     }
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-10T17:54:01Z",
+    "checkedAt": "2026-12-10T18:23:23Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable; job queued"
   },
   "collection": {
     "status": "degraded",
-    "checkedAt": "2026-12-09T08:45:47Z",
+    "checkedAt": "2026-12-10T18:23:23Z",
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
