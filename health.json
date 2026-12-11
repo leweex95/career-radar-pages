@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-11T18:06:54.977749+00:00",
+  "generatedAt": "2026-12-11T18:14:45.611133+00:00",
   "boards": [
     {
       "id": "greenhouse/yld",
@@ -103,7 +103,7 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-11T18:04:17Z",
+    "checkedAt": "2026-12-11T18:13:31Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable; job queued"
   },
   "collection": {
