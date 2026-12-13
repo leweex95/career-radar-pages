@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-13T16:16:33.151996+00:00",
+  "generatedAt": "2026-12-13T16:38:47.580426+00:00",
   "boards": [
     {
       "id": "greenhouse/yld",
       "status": "healthy",
-      "checkedAt": "2026-12-10T18:19:40.992735Z",
+      "checkedAt": "2026-12-13T16:33:57.041935Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -16,18 +16,18 @@
     {
       "id": "greenhouse/cloudflare",
       "status": "healthy",
-      "checkedAt": "2026-12-10T18:19:40.992735Z",
+      "checkedAt": "2026-12-13T16:33:57.041935Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 545
+      "jobCount": 553
     },
     {
       "id": "lever/swissborg",
       "status": "healthy",
-      "checkedAt": "2026-12-10T18:19:40.992735Z",
+      "checkedAt": "2026-12-13T16:33:57.041935Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -38,7 +38,7 @@
     {
       "id": "lever/weloglobal",
       "status": "healthy",
-      "checkedAt": "2026-12-10T18:19:40.992735Z",
+      "checkedAt": "2026-12-13T16:33:57.041935Z",
       "reason": "Collection complete",
       "attempted": 5,
       "succeeded": 5,
@@ -49,40 +49,40 @@
     {
       "id": "ashby/n8n",
       "status": "healthy",
-      "checkedAt": "2026-12-10T18:19:40.992735Z",
+      "checkedAt": "2026-12-13T16:33:57.041935Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 84
+      "jobCount": 80
     },
     {
       "id": "ashby/coder",
       "status": "healthy",
-      "checkedAt": "2026-12-10T18:19:40.992735Z",
+      "checkedAt": "2026-12-13T16:33:57.041935Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 29
+      "jobCount": 27
     },
     {
       "id": "remote_rocketship/daily",
       "status": "healthy",
-      "checkedAt": "2026-12-10T18:20:45.034668Z",
+      "checkedAt": "2026-12-13T16:35:03.342806Z",
       "reason": "Successful incremental collection",
       "attempted": 28,
       "succeeded": 28,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 125
+      "jobCount": 178
     },
     {
       "id": "nofluffjobs/hu",
       "status": "degraded",
-      "checkedAt": "2026-12-10T18:21:02.281669Z",
+      "checkedAt": "2026-12-13T16:35:25.647660Z",
       "reason": "Collection incomplete; prior inventory retained",
       "attempted": 0,
       "succeeded": 0,
@@ -93,7 +93,7 @@
     {
       "id": "wellfound/public",
       "status": "healthy",
-      "checkedAt": "2026-12-10T18:21:42.353948Z",
+      "checkedAt": "2026-12-13T16:36:08.882156Z",
       "reason": "Configured role-search scans succeeded; full inventory not claimed",
       "attempted": 25,
       "succeeded": 25,
@@ -103,24 +103,24 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-13T15:51:47Z",
-    "reason": "Recent runner job heartbeat; live inventory unavailable; job queued"
+    "checkedAt": "2026-12-13T16:38:00Z",
+    "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
     "status": "degraded",
-    "checkedAt": "2026-12-10T18:23:23Z",
+    "checkedAt": "2026-12-13T16:38:00Z",
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
     "status": "healthy",
-    "checkedAt": "2026-12-13T15:51:47Z",
-    "reason": "Matching cache verified; inputs unchanged",
-    "executionStatus": "unchanged",
+    "checkedAt": "2026-12-13T16:26:54Z",
+    "reason": "Matching finished; assessable queue settled",
+    "executionStatus": "complete",
     "coverageStatus": "complete",
     "pendingCount": 0,
     "failedCount": 0,
-    "currentCount": 1560,
-    "assessableCount": 1560,
+    "currentCount": 1738,
+    "assessableCount": 1738,
     "llmCalls": 0
   },
   "history": [
