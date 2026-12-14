@@ -84006,7 +84006,7 @@
       "applyUrl": "https://www.remoterocketship.com/company/flow-pouches/jobs/tech-lead-europe-remote/",
       "boardId": "daily",
       "canonicalUrl": "https://www.remoterocketship.com/company/flow-pouches/jobs/tech-lead-europe-remote/",
-      "closureReason": null,
+      "closureReason": "validated_http_404",
       "companyId": "remote_rocketship:e58fe2c34a6d43d0bc20",
       "contentHash": "afd5c81467b5e566adb98265414170a82a31b3d69726d9cbb0602daffc8ee2f0",
       "contractType": null,
@@ -84045,7 +84045,7 @@
         }
       ],
       "sourceWorkplaceType": "remote",
-      "status": "active",
+      "status": "closed",
       "title": "Tech Lead",
       "workplace": "remote",
       "workplaceEvidence": null
@@ -128256,7 +128256,7 @@
       "applyUrl": "https://wellfound.com/jobs/5158236-software-engineer",
       "boardId": "public",
       "canonicalUrl": "https://wellfound.com/jobs/5158236-software-engineer",
-      "closureReason": null,
+      "closureReason": "validated_http_404",
       "companyId": "wellfound:be61bb1d200ccc21bac6",
       "contentHash": "838b7b278daad92d1b11c585c84e295d92dfbe7d70b7eb3414f0058db009f049",
       "contractType": null,
@@ -128295,7 +128295,7 @@
         }
       ],
       "sourceWorkplaceType": "remote",
-      "status": "active",
+      "status": "closed",
       "title": "Software Engineer",
       "workplace": "remote",
       "workplaceEvidence": null
@@ -182358,7 +182358,7 @@
       "website": "https://www.yld.com/"
     }
   ],
-  "generatedAt": "2026-12-11T18:08:48+00:00",
+  "generatedAt": "2026-12-14T20:53:58+00:00",
   "jobs": [],
   "lastSuccessfulPublicationAt": null,
   "schemaVersion": 4,
