@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-15T01:37:05.038796+00:00",
+  "generatedAt": "2026-12-15T08:09:30.958717+00:00",
   "boards": [
     {
       "id": "greenhouse/yld",
@@ -103,7 +103,7 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-15T01:32:47Z",
+    "checkedAt": "2026-12-15T08:08:47Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
@@ -113,14 +113,14 @@
   },
   "matching": {
     "status": "healthy",
-    "checkedAt": "2026-12-14T23:49:13Z",
+    "checkedAt": "2026-12-15T08:08:47Z",
     "reason": "Matching finished; assessable queue settled",
     "executionStatus": "complete",
     "coverageStatus": "complete",
     "pendingCount": 0,
     "failedCount": 0,
-    "currentCount": 1778,
-    "assessableCount": 1778,
+    "currentCount": 1876,
+    "assessableCount": 1876,
     "llmCalls": 0
   },
   "history": [
