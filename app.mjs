@@ -70,6 +70,33 @@ export function prepareDashboardSnapshot(data) {
   return snapshot;
 }
 
+// The original published inventory remains authoritative for history and audits.
+const FIRST_SEEN_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function expiredFirstSeen(job, now = Date.now()) {
+  const value = job?.firstSeenAt;
+  if (typeof value !== "string") return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})[T ]([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
+  if (!match) return false;
+  const [year, month, day] = match.slice(1, 4).map(Number);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > days[month - 1]) return false;
+  const firstSeen = Date.parse(value.replace(" ", "T"));
+  return Number.isFinite(firstSeen) && firstSeen < now - FIRST_SEEN_RETENTION_MS;
+}
+
+export function dashboardInventory(data, now = Date.now()) {
+  // Retire only old missing-description listings. Age alone is not a
+  // reason to discard a usable posting; the existing visibility gate
+  // still decides whether a retained posting is complete.
+  const retired = job => expiredFirstSeen(job, now)
+    && (typeof job.descriptionText !== "string" || !job.descriptionText.trim());
+  const collectedJobs = data.collectedJobs.filter(job => !retired(job));
+  const retained = new Set(collectedJobs.map(job => job.id));
+  return { ...data, collectedJobs, jobs: data.jobs.filter(job => retained.has(job.id)) };
+}
+
 function mapsFor(data) {
   const index = snapshotIndexes.get(data);
   if (index?.maps) return index.maps;
@@ -872,7 +899,7 @@ function initialize() {
   const rateStatus = document.querySelector("#salary-rate-status");
   const localBackend = document.querySelector('meta[name="career-profile-backend"]')?.content === "local";
   const appState = {
-    data: null, discovery: [], scores: null,
+    data: null, discovery: [], scores: null, archivedCount: 0,
     personal: { loaded: false, loading: false, pending: null, source: null, profileAvailable: false,
       runnerAvailable: false, profileId: null, profileVersion: null, matches: new Map(), jobFingerprints: new Map() },
   };
@@ -1392,6 +1419,7 @@ function initialize() {
     const shown = Math.min(current.limit, sorted.length);
     const matches = sorted.length < collection.length ? ` (${collection.length.toLocaleString()} total)` : "";
     status.textContent = `Showing ${shown.toLocaleString()} of ${sorted.length.toLocaleString()} ${tableName}${matches} · ${withheld.toLocaleString()} withheld pending data recovery · sorted by ${TABLE_COLUMNS.find((column) => column.key === current.sortKey)?.label ?? current.sortKey} (${current.direction === "asc" ? "ascending" : "descending"})`;
+    if (appState.archivedCount) status.textContent += ` · ${appState.archivedCount.toLocaleString()} expired postings without descriptions archived (history retained)`;
     const more = document.querySelector(`#${name}-show-more`);
     if (more) more.hidden = shown >= sorted.length;
     const compactSort = document.querySelector(`#${name}-compact-sort`);
@@ -1446,14 +1474,15 @@ function initialize() {
     })
     .then((data) => {
       if (!validatePublicData(data)) throw new Error("public data failed schema validation");
+      const historicalCount = data.collectedJobs.length;
+      data = prepareDashboardSnapshot(dashboardInventory(data));
+      appState.archivedCount = historicalCount - data.collectedJobs.length;
       appState.data = data;
       appState.discovery = completeJobs(data, discoveryJobs(data));
       const availableIds = new Set(completeJobs(data).map(job => job.id));
       selectedJobs = new Set([...selectedJobs].filter(id => availableIds.has(id)));
       saveSelection();
       if (scoreFile) scoreFile.disabled = false;
-      data = prepareDashboardSnapshot(data);
-      appState.data = data;
       populateFilters(data);
       renderTable("shortlist");
       renderTable("collected");
