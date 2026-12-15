@@ -35,7 +35,12 @@ export function safeApplicationUrl(value) {
   }
 }
 
+// Only validated, immutable view snapshots use cached indexes. External/mutable
+// documents continue to be validated on every call.
+const snapshotIndexes = new WeakMap();
+
 export function validatePublicData(data) {
+  if (snapshotIndexes.has(data)) return true;
   const isJobRecord = (job) => Boolean(
     job && typeof job === "object" && typeof job.id === "string" && typeof job.title === "string"
     && typeof job.companyId === "string" && typeof job.source === "string" && typeof job.boardId === "string"
@@ -55,11 +60,25 @@ export function validatePublicData(data) {
   );
 }
 
+export function prepareDashboardSnapshot(data) {
+  if (snapshotIndexes.has(data)) return data;
+  if (!validatePublicData(data)) throw new Error("public data failed schema validation");
+  const rows = records => Object.freeze(records.map(record => Object.freeze({ ...record })));
+  const snapshot = Object.freeze({ ...data, jobs: rows(data.jobs), collectedJobs: rows(data.collectedJobs),
+    companies: rows(data.companies), sources: rows(data.sources) });
+  snapshotIndexes.set(snapshot, { maps: null, discovery: null, complete: new WeakMap() });
+  return snapshot;
+}
+
 function mapsFor(data) {
-  return {
+  const index = snapshotIndexes.get(data);
+  if (index?.maps) return index.maps;
+  const maps = {
     companies: new Map(data.companies.map((company) => [company.id, company])),
     sources: new Map(data.sources.map((source) => [`${source.ats}:${source.boardId}`, source])),
   };
+  if (index) index.maps = maps;
+  return maps;
 }
 
 export function columnValue(job, maps, key) {
@@ -259,7 +278,11 @@ function words(text) {
 
 export function discoveryJobs(data) {
   if (!validatePublicData(data)) return [];
-  return data.collectedJobs.filter(job => ["active", "pending_absence"].includes(job.status));
+  const index = snapshotIndexes.get(data);
+  if (index?.discovery) return index.discovery;
+  const jobs = data.collectedJobs.filter(job => ["active", "pending_absence"].includes(job.status));
+  if (index) index.discovery = Object.freeze(jobs);
+  return jobs;
 }
 
 // Retained for the optional legacy browser-only matcher; public discovery does
@@ -291,7 +314,12 @@ export function missingCrucialFields(job, company) {
 export function completeJobs(data, collection = data?.collectedJobs) {
   if (!validatePublicData(data) || !Array.isArray(collection)) return [];
   const companies = mapsFor(data).companies;
-  return collection.filter(job => missingCrucialFields(job, companies.get(job.companyId)).length === 0);
+  const index = snapshotIndexes.get(data);
+  const cacheable = index && [data.jobs, data.collectedJobs, index.discovery].includes(collection);
+  if (cacheable && index.complete.has(collection)) return index.complete.get(collection);
+  const ready = collection.filter(job => missingCrucialFields(job, companies.get(job.companyId)).length === 0);
+  if (cacheable) index.complete.set(collection, Object.freeze(ready));
+  return ready;
 }
 export function completenessCounts(data) {
   const result = new Map();
@@ -1240,7 +1268,9 @@ function initialize() {
     const filteredBase = filterJobs(data, current.filters, collection);
     const filtered = filterSalaryRange(filteredBase, current.filters, currency, rateData.rates);
     const sorted = sortJobs(data, filtered, current.sortKey, current.direction, { currency, rates: rateData.rates });
-    const rangeCandidates = filterJobs(data, { ...current.filters, salaryMinimum: "", salaryMaximum: "", hideWithoutSalary: false }, collection)
+    // The base filter excludes numeric salary limits; reuse its result for
+    // the slider bounds rather than re-running search on the whole collection.
+    const rangeCandidates = filteredBase
       .map(job => convertedSalaryRange(job, currency, rateData.rates))
       .filter(range => range && range.period === current.filters.salaryPeriod && range.min != null && range.max != null);
     const dynamicMax = Math.max(1000, Math.ceil(Math.max(0, ...rangeCandidates.map(range => range.max)) / 1000) * 1000);
@@ -1422,6 +1452,8 @@ function initialize() {
       selectedJobs = new Set([...selectedJobs].filter(id => availableIds.has(id)));
       saveSelection();
       if (scoreFile) scoreFile.disabled = false;
+      data = prepareDashboardSnapshot(data);
+      appState.data = data;
       populateFilters(data);
       renderTable("shortlist");
       renderTable("collected");
