@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-15T20:59:15.879343+00:00",
+  "generatedAt": "2026-12-15T21:57:56.216231+00:00",
   "boards": [
     {
       "id": "greenhouse/yld",
@@ -103,37 +103,20 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-15T20:58:42Z",
-    "reason": "Recent runner job heartbeat; live inventory unavailable"
+    "checkedAt": "2026-12-15T21:57:56.216198+00:00",
+    "reason": "Runner inventory and job heartbeat unavailable"
   },
   "collection": {
-    "status": "degraded",
-    "checkedAt": "2026-12-15T08:42:55Z",
-    "reason": "One or more board or pipeline results need attention"
+    "status": "unknown",
+    "checkedAt": "2026-12-15T21:57:07.444295+00:00",
+    "reason": "Actions collection telemetry unavailable"
   },
   "matching": {
-    "status": "healthy",
-    "checkedAt": "2026-12-15T20:58:42Z",
-    "reason": "Matching finished; assessable queue settled",
-    "executionStatus": "complete",
-    "coverageStatus": "complete",
-    "pendingCount": 0,
-    "failedCount": 0,
-    "currentCount": 1780,
-    "assessableCount": 1780,
-    "llmCalls": 0
+    "status": "unknown",
+    "checkedAt": "2026-12-15T21:57:37.583963+00:00",
+    "reason": "Actions matching telemetry unavailable"
   },
   "history": [
-    {
-      "id": "remote_rocketship/daily",
-      "status": "unknown",
-      "at": "2026-12-05T20:00:44.341192+00:00"
-    },
-    {
-      "id": "nofluffjobs/hu",
-      "status": "unknown",
-      "at": "2026-12-05T20:00:44.341192+00:00"
-    },
     {
       "id": "wellfound/public",
       "status": "unknown",
@@ -423,6 +406,16 @@
       "id": "remote_rocketship/daily",
       "status": "degraded",
       "at": "2026-12-14T23:09:27.012668+00:00"
+    },
+    {
+      "id": "collection",
+      "status": "unknown",
+      "at": "2026-12-15T21:57:56.216231+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "unknown",
+      "at": "2026-12-15T21:57:56.216231+00:00"
     }
   ]
 }
