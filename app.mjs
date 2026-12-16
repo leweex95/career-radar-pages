@@ -765,7 +765,7 @@ function renderPersonalFit(job, personal) {
   action.className = "quiet-button reassess-fit";
   action.dataset.reassessJob = job.id;
   action.textContent = "↻ Reassess fit";
-  action.disabled = !personal?.runnerAvailable || !personal?.profileAvailable || !personal?.profileId || !Number.isInteger(personal?.profileVersion) || !["active","pending_absence"].includes(job.status);
+  action.disabled = !personal?.loaded || personal?.loading || !personal?.runnerAvailable || !personal?.profileAvailable || !personal?.profileId || !Number.isInteger(personal?.profileVersion) || !["active","pending_absence"].includes(job.status);
   action.title = personal?.runnerAvailable ? "Reassess this posting with the active private profile" : "Start the private Windows Career Radar runner to reassess a role";
   section.append(action);
   if (!personal?.runnerAvailable) appendText(section, "p", "Targeted reassessment requires the private Windows runner; no profile text is sent to GitHub Pages.", "profile-note");
@@ -1030,7 +1030,7 @@ function initialize() {
   document.querySelectorAll("[data-import-saved-profile]").forEach(button=>button.addEventListener("click",()=>void importSavedBrowserProfile(button)));
 
   async function reassessJob(jobId, button) {
-    if(runningFit.has(jobId))return;
+    if(runningFit.has(jobId)||!appState.personal.loaded||appState.personal.loading)return;
     const expectedId=appState.personal.profileId, expectedVersion=appState.personal.profileVersion;
     if(!expectedId||!Number.isInteger(expectedVersion))return;
     runningFit.add(jobId);
@@ -1360,7 +1360,7 @@ function initialize() {
       refresh.dataset.reassessJob=job.id;refresh.textContent=runningFit.has(job.id)?"…":"↻";
       refresh.title=appState.personal.runnerAvailable?"Reassess this role using the active private profile":"Connect the private runner for full qualification assessment";
       refresh.setAttribute("aria-label","Reassess "+job.title);
-      refresh.disabled=runningFit.has(job.id)||!appState.personal.runnerAvailable||!appState.personal.profileAvailable||!appState.personal.profileId||!Number.isInteger(appState.personal.profileVersion)||!["active","pending_absence"].includes(job.status);
+      refresh.disabled=runningFit.has(job.id)||!appState.personal.loaded||appState.personal.loading||!appState.personal.runnerAvailable||!appState.personal.profileAvailable||!appState.personal.profileId||!Number.isInteger(appState.personal.profileVersion)||!["active","pending_absence"].includes(job.status);
       fit.append(refresh);row.append(fit);
       const actionCell = document.createElement("td");
       actionCell.className = "details-action";
