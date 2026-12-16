@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T17:22:42.155497+00:00",
+  "generatedAt": "2026-12-16T17:29:43.778973+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -115,7 +115,7 @@
   "runner": {
     "status": "unknown",
     "checkedAt": "2026-12-16T17:15:35Z",
-    "reason": "Recent runner job heartbeat; live inventory unavailable"
+    "reason": "Recent runner job heartbeat; live inventory unavailable; job queued"
   },
   "collection": {
     "status": "degraded",
