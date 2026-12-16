@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T20:19:42.827511+00:00",
+  "generatedAt": "2026-12-16T21:14:23.344943+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -104,7 +104,7 @@
     {
       "id": "wellfound/public",
       "status": "healthy",
-      "checkedAt": "2026-12-15T08:37:03.101259Z",
+      "checkedAt": "2026-12-16T20:34:11.319120Z",
       "reason": "Configured role-search scans succeeded; full inventory not claimed",
       "attempted": 25,
       "succeeded": 25,
@@ -114,12 +114,12 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-16T20:18:53Z",
+    "checkedAt": "2026-12-16T20:44:09Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
     "status": "degraded",
-    "checkedAt": "2026-12-16T07:49:33Z",
+    "checkedAt": "2026-12-16T20:44:09Z",
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
