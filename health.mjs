@@ -18,8 +18,12 @@ export const SOURCE_GROUPS = [
   {id:"wellfound",label:"Wellfound",members:["wellfound/public"]},
 ];
 const SEVERITY = ["blocked","unavailable","rate_limited","degraded","running","stale","unknown","healthy"];
-export function groupHealth(rows) {
-  return SOURCE_GROUPS.map(group => {
+const DEFAULT_ROSTER=BOARDS.map(([id])=>id);
+function groupsFor(roster) {
+  return SOURCE_GROUPS.map(group=>({...group,members:roster.filter(id=>id.startsWith(group.id+"/"))})).filter(group=>group.members.length);
+}
+export function groupHealth(rows, roster=DEFAULT_ROSTER) {
+  return groupsFor(roster).map(group => {
     const children=group.members.map(id=>rows.find(row=>row.id===id) ?? {id,status:"unknown"});
     const states=children.map(row=>STATES.has(row.status)?row.status:"unknown");
     const active=states.filter(status=>status!=="disabled");
@@ -37,16 +41,16 @@ export function groupHealth(rows) {
     return {id:group.id,label:group.label,status,healthy,total:children.length,record:aggregate};
   });
 }
-export function platformHistory(events) {
+export function platformHistory(events, roster=DEFAULT_ROSTER) {
   const valid=(Array.isArray(events)?events:[]).filter(e=>e&&typeof e.id==="string"&&STATES.has(e.status)&&typeof e.at==="string"&&Number.isFinite(Date.parse(e.at)));
   const current=new Map(), transitions=[];
   // A truncated history starts unknown; never infer platform health from one healthy child.
   for(const event of valid) {
-    const group=SOURCE_GROUPS.find(g=>g.members.includes(event.id));
+    const group=groupsFor(roster).find(g=>g.members.includes(event.id));
     if(group) {
-      const before=groupHealth([...current.values()]).find(g=>g.id===group.id).status;
+      const before=groupHealth([...current.values()],roster).find(g=>g.id===group.id).status;
       current.set(event.id,{id:event.id,status:event.status});
-      const after=groupHealth([...current.values()]).find(g=>g.id===group.id).status;
+      const after=groupHealth([...current.values()],roster).find(g=>g.id===group.id).status;
       if(before!==after) transitions.push({label:group.label,status:after,at:event.at});
     } else {
       const label={runner:"Windows runner",collection:"Collection",matching:"Candidate matching"}[event.id];
@@ -68,7 +72,11 @@ export function effectiveStatus(record, now, maxAge) {
 export function normalizeHealth(feed, now = Date.now()) {
   if (!feed || feed.schemaVersion !== 1 || !Array.isArray(feed.boards) || age(feed.generatedAt, now) < -60_000 || !Number.isFinite(age(feed.generatedAt, now))) throw Error("Invalid health feed");
   const stale = age(feed.generatedAt, now) > 40*60_000;
-  const rows = BOARDS.map(([id,label]) => {
+  const roster=feed.configuredBoards===undefined?DEFAULT_ROSTER:feed.configuredBoards;
+  if(!Array.isArray(roster)||!roster.length||new Set(roster.map(id=>typeof id==="string"?id.toLowerCase():id)).size!==roster.length||
+     roster.some(id=>typeof id!=="string"||(!/^(greenhouse|lever|ashby)\/[A-Za-z0-9_-]{1,120}$/.test(id)&&!DEFAULT_ROSTER.slice(6).includes(id)))) throw Error("Invalid board roster");
+  const rows = roster.map(id => {
+    const label=BOARDS.find(([key])=>key===id)?.[1]??(SOURCE_GROUPS.find(g=>id.startsWith(g.id+"/")).label+" · "+id.split("/")[1]);
     const row = feed.boards.find(item => item && item.id === id);
     return {id,label,status:stale ? "stale" : effectiveStatus(row,now,30*60*60_000),record:row};
   });
@@ -76,7 +84,7 @@ export function normalizeHealth(feed, now = Date.now()) {
     id,label:{runner:"Windows runner",collection:"Collection",matching:"Candidate matching"}[id],
     status:stale ? "stale" : effectiveStatus(feed[id],now,id==="runner"?40*60_000: id==="matching"?60*60_000:30*60*60_000),record:feed[id]
   }));
-  return {rows,services,stale};
+  return {rows,services,stale,roster};
 }
 function elapsed(value) {
   if (!value || !Number.isFinite(Date.parse(value))) return "No observation";
@@ -123,8 +131,8 @@ function initialize() {
     try {
       const unknownRows=BOARDS.map(([id,label])=>({id,label,status:"unknown"}));
       const unknownServices=["runner","collection","matching"].map((id,i)=>({id,label:["Windows runner","Collection","Candidate matching"][i],status:"unknown"}));
-      const {rows,services:system,stale}=previous?normalizeHealth(previous):{rows:unknownRows,services:unknownServices,stale:false};
-      const grouped=groupHealth(rows);
+      const {rows,services:system,stale,roster=DEFAULT_ROSTER}=previous?normalizeHealth(previous):{rows:unknownRows,services:unknownServices,stale:false};
+      const grouped=groupHealth(rows,roster);
       const healthy=grouped.filter(x=>x.status==="healthy").length;
       monitor.textContent=failed?"Feed unavailable":stale?"Stale feed":"Updated "+elapsed(previous?.generatedAt);
       summary.textContent=!previous?"No verified health data. Retrying automatically.":
@@ -134,7 +142,7 @@ function initialize() {
       technical.replaceChildren(...grouped.map(row=>item(row,true)));
       const history=panel.querySelector("#health-history");
       if(history) {
-        const events=platformHistory(previous?.history);
+        const events=platformHistory(previous?.history,roster);
         history.replaceChildren(...(events.length?events.map(e=>textNode("li",e.label+" → "+LABELS[e.status]+" · "+elapsed(e.at))):[textNode("li","No recorded platform changes")]));
       }
     } finally {pending=false;}
