@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T21:14:23.344943+00:00",
+  "generatedAt": "2026-12-16T21:30:02.350034+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -114,8 +114,8 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-16T20:44:09Z",
-    "reason": "Recent runner job heartbeat; live inventory unavailable"
+    "checkedAt": "2026-12-16T21:19:05Z",
+    "reason": "Recent runner job heartbeat; live inventory unavailable; job queued"
   },
   "collection": {
     "status": "degraded",
@@ -123,23 +123,11 @@
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "healthy",
-    "checkedAt": "2026-12-16T20:18:53Z",
-    "reason": "Matching finished; assessable queue settled",
-    "executionStatus": "complete",
-    "coverageStatus": "complete",
-    "pendingCount": 0,
-    "failedCount": 0,
-    "currentCount": 1792,
-    "assessableCount": 1792,
-    "llmCalls": 0
+    "status": "running",
+    "checkedAt": "2026-12-16T21:19:05Z",
+    "reason": "Matching workflow running"
   },
   "history": [
-    {
-      "id": "greenhouse/yld",
-      "status": "healthy",
-      "at": "2026-12-05T20:00:44.341192+00:00"
-    },
     {
       "id": "greenhouse/cloudflare",
       "status": "healthy",
@@ -434,6 +422,11 @@
       "id": "matching",
       "status": "healthy",
       "at": "2026-12-16T15:13:20.587523+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "running",
+      "at": "2026-12-16T21:30:02.350034+00:00"
     }
   ]
 }
