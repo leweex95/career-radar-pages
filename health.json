@@ -1,11 +1,22 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T07:30:25.174210+00:00",
+  "generatedAt": "2026-12-16T07:55:17.589144+00:00",
+  "configuredBoards": [
+    "greenhouse/yld",
+    "greenhouse/cloudflare",
+    "lever/swissborg",
+    "lever/weloglobal",
+    "ashby/n8n",
+    "ashby/coder",
+    "remote_rocketship/daily",
+    "nofluffjobs/hu",
+    "wellfound/public"
+  ],
   "boards": [
     {
       "id": "greenhouse/yld",
       "status": "healthy",
-      "checkedAt": "2026-12-15T08:36:19.282587Z",
+      "checkedAt": "2026-12-16T07:37:41.728859Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -16,18 +27,18 @@
     {
       "id": "greenhouse/cloudflare",
       "status": "healthy",
-      "checkedAt": "2026-12-15T08:36:19.282587Z",
+      "checkedAt": "2026-12-16T07:37:41.728859Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 555
+      "jobCount": 554
     },
     {
       "id": "lever/swissborg",
       "status": "healthy",
-      "checkedAt": "2026-12-15T08:36:19.282587Z",
+      "checkedAt": "2026-12-16T07:37:41.728859Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -38,29 +49,29 @@
     {
       "id": "lever/weloglobal",
       "status": "healthy",
-      "checkedAt": "2026-12-15T08:36:19.282587Z",
+      "checkedAt": "2026-12-16T07:37:41.728859Z",
       "reason": "Collection complete",
       "attempted": 5,
       "succeeded": 5,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 463
+      "jobCount": 462
     },
     {
       "id": "ashby/n8n",
       "status": "healthy",
-      "checkedAt": "2026-12-15T08:36:19.282587Z",
+      "checkedAt": "2026-12-16T07:37:41.728859Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 80
+      "jobCount": 78
     },
     {
       "id": "ashby/coder",
       "status": "healthy",
-      "checkedAt": "2026-12-15T08:36:19.282587Z",
+      "checkedAt": "2026-12-16T07:37:41.728859Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -103,13 +114,13 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-16T06:53:30Z",
-    "reason": "Recent runner job heartbeat; live inventory unavailable; job queued"
+    "checkedAt": "2026-12-16T07:49:33Z",
+    "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
-    "status": "unknown",
-    "checkedAt": "2026-12-15T21:57:07.444295+00:00",
-    "reason": "Actions collection telemetry unavailable"
+    "status": "degraded",
+    "checkedAt": "2026-12-16T07:49:33Z",
+    "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
     "status": "healthy",
@@ -124,11 +135,6 @@
     "llmCalls": 0
   },
   "history": [
-    {
-      "id": "runner",
-      "status": "unknown",
-      "at": "2026-12-05T20:00:44.341192+00:00"
-    },
     {
       "id": "collection",
       "status": "degraded",
@@ -423,6 +429,11 @@
       "id": "matching",
       "status": "healthy",
       "at": "2026-12-15T23:14:05.033473+00:00"
+    },
+    {
+      "id": "collection",
+      "status": "degraded",
+      "at": "2026-12-16T07:55:17.589144+00:00"
     }
   ]
 }
