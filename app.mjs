@@ -616,7 +616,7 @@ function formatDate(value) {
 }
 
 export function sourceLabel(source) {
-  return ({greenhouse:"Greenhouse",lever:"Lever",ashby:"Ashby",remote_rocketship:"Remote Rocketship",nofluffjobs:"No Fluff Jobs",wellfound:"Wellfound","All sources":"All sources"})[source] ?? "Other source";
+  return ({greenhouse:"Greenhouse",lever:"Lever",ashby:"Ashby",career_page:"Employer career page",recruitee:"Recruitee",teamtailor:"Teamtailor",personio:"Personio",workable:"Workable",workday:"Workday",remote_rocketship:"Remote Rocketship",nofluffjobs:"No Fluff Jobs",wellfound:"Wellfound","All sources":"All sources"})[source] ?? "Other source";
 }
 export function sourceProviders(data) {
   const providers=new Set(data.sources.map(row=>row.ats));
