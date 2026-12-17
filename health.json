@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-17T16:56:41.000953+00:00",
+  "generatedAt": "2026-12-17T20:57:30.170375+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -114,8 +114,8 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-17T16:02:20Z",
-    "reason": "Recent runner job heartbeat; live inventory unavailable"
+    "checkedAt": "2026-12-17T20:53:55Z",
+    "reason": "Recent runner job heartbeat; live inventory unavailable; job queued"
   },
   "collection": {
     "status": "degraded",
@@ -123,23 +123,18 @@
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "healthy",
-    "checkedAt": "2026-12-17T16:02:20Z",
-    "reason": "Matching finished; assessable queue settled",
-    "executionStatus": "complete",
-    "coverageStatus": "complete",
-    "pendingCount": 0,
+    "status": "degraded",
+    "checkedAt": "2026-12-17T20:53:55Z",
+    "reason": "Matching execution succeeded; assessments remain queued",
+    "executionStatus": "partial",
+    "coverageStatus": "partial",
+    "pendingCount": 779,
     "failedCount": 0,
-    "currentCount": 1686,
-    "assessableCount": 1686,
+    "currentCount": 845,
+    "assessableCount": 1624,
     "llmCalls": 0
   },
   "history": [
-    {
-      "id": "lever/weloglobal",
-      "status": "healthy",
-      "at": "2026-12-05T20:00:44.341192+00:00"
-    },
     {
       "id": "ashby/n8n",
       "status": "healthy",
@@ -434,6 +429,11 @@
       "id": "matching",
       "status": "healthy",
       "at": "2026-12-17T09:36:47.146309+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "degraded",
+      "at": "2026-12-17T20:57:30.170375+00:00"
     }
   ]
 }
