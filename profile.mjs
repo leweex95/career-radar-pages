@@ -36,7 +36,14 @@ document.querySelector("#linkedin-recovery-close").addEventListener("click", () 
 
 const localBackend = document.querySelector('meta[name="career-profile-backend"]')?.content === "local";
 const RUNNER_API = "http://127.0.0.1:8765/api";
+// Reachability and the selected profile's storage are different facts.
+let bridgeConnected = false;
 let runnerAvailable = false;
+const storageNote = document.querySelector("#profile-storage-note");
+const syncButton = document.querySelector("#profile-runner-sync");
+const useRunnerButton = document.querySelector("#profile-use-runner");
+const pairButton = document.querySelector("#profile-pair-pages");
+const PAGES = "https://leweex95.github.io/career-radar-pages/";
 if (localBackend) {
   ai.closest("label").hidden = false;
   document.querySelector("#profile-private-scoring").hidden = false;
@@ -52,6 +59,34 @@ if (launchToken) {
   history.replaceState(null, "", location.pathname + location.search);
 }
 const token = localBackend ? sessionStorage.getItem("career-profile-token") : null;
+// Pairing is explicitly initiated in the already authenticated local dashboard.
+// The fragment is never part of an HTTP request; remove it from the visible URL.
+const pairToken = !localBackend && location.origin === new URL(PAGES).origin
+  && location.pathname === new URL(PAGES).pathname
+  && new URLSearchParams(location.hash.slice(1)).get("runner-pair");
+if (pairToken) {
+  history.replaceState(null, "", location.pathname + location.search + "#career-profile");
+  sessionStorage.setItem("career-profile-token", pairToken);
+}
+if (localBackend && token) {
+  pairButton.hidden = false;
+  pairButton.addEventListener("click", async () => {
+    try {
+      // Reuse the existing owner authorization, never a new unauthenticated grant.
+      await request();
+      const url = new URL(PAGES);
+      url.hash = new URLSearchParams({ "runner-pair": token }).toString();
+      const anchor = document.createElement("a");
+      anchor.href = url.href;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      anchor.click();
+      status.textContent = "Pages pairing opened. Sync your saved profile there.";
+    } catch (error) {
+      status.textContent = "The local owner session is unavailable. Reopen its authorized launch link.";
+    }
+  });
+}
 let cv = null;
 let state = null;
 let visible = 20;
@@ -337,6 +372,7 @@ function render(next) {
   if (state.notice) status.textContent = state.notice;
   renderMatches();
   if (localBackend) window.dispatchEvent(new Event("career-geography-profile-changed"));
+  showRunnerConnection();
   refreshCandidateProfileOptions();
   if (priorMarker && nextMarker && priorMarker !== nextMarker) {
     window.dispatchEvent(new Event("career-profile-changed"));
@@ -368,13 +404,13 @@ async function request(payload, endpoint = "./api/profile") {
   return result;
 }
 
-async function requestRunner(payload, path = "/profile") {
+async function requestRunner(payload, path = "/profile", ownerToken = null, timeoutMs = payload ? 120_000 : 25_000) {
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 8_000);
+  const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`${RUNNER_API}${path}`, {
       method: payload ? "POST" : "GET",
-      headers: payload ? { "Content-Type": "application/json" } : {},
+      headers: { ...(payload ? { "Content-Type": "application/json" } : {}), ...(ownerToken ? { "X-Career-Profile-Token": ownerToken } : {}) },
       body: payload ? JSON.stringify(payload) : undefined,
       cache: "no-store",
       signal: controller.signal,
@@ -387,24 +423,108 @@ async function requestRunner(payload, path = "/profile") {
   }
 }
 
-async function connectRunner() {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 2_500);
-  try {
-    const response = await fetch(`${RUNNER_API}/bridge`, { cache: "no-store", signal: controller.signal });
-    runnerAvailable = response.ok && (await response.json()).available === true;
-  } catch {
-    runnerAvailable = false;
-  } finally {
-    window.clearTimeout(timeout);
-  }
-  if (!localBackend) {
-    document.querySelector("#profile-storage-note").textContent = runnerAvailable
-      ? "Connected to your private Windows runner. Submissions are stored there and picked up automatically by LinkedIn sync."
-      : "Private runner not detected. Start the Career Radar profile app on your Windows runner, then reload this page here. Without it, submissions stay in this browser only.";
-  }
-  return runnerAvailable;
+function showRunnerConnection() {
+  if (localBackend) return;
+  syncButton.hidden = runnerAvailable;
+  syncButton.textContent = bridgeConnected && state?.profile ? "Sync saved profile to runner" : "Connect private runner";
+  useRunnerButton.hidden = !bridgeConnected || runnerAvailable;
+  storageNote.textContent = runnerAvailable
+    ? "Saved to the private Windows runner. Automatic matching and LinkedIn refresh use this profile."
+    : bridgeConnected
+      ? "Your browser profile is not active on the connected runner. Sync it here without uploading your CV again, or use the runner profile."
+      : "Runner not connected. Your saved profile stays in this browser. Reconnect here when the private app is available on this computer.";
 }
+
+async function connectRunner() {
+  try {
+    bridgeConnected = (await requestRunner(undefined, "/bridge", null, 2_500)).available === true;
+  } catch {
+    bridgeConnected = false;
+  }
+  return bridgeConnected;
+}
+
+function prefersBrowser(saved, runner) {
+  const local = saved?.profile?.candidate_profile;
+  const remote = runner?.profile?.candidate_profile;
+  return Boolean(local && (!remote || runner.profileSource === "repository_summary"
+    || local.profile_id !== remote.profile_id || local.profile_version > remote.profile_version));
+}
+
+async function importBrowserProfile({ allowPrompt = false } = {}) {
+  const browser = await import("./profile-browser.mjs");
+  const record = await browser.exportBrowserProfileRecord();
+  const candidate = record.profile.candidate_profile;
+  let ownerToken = sessionStorage.getItem("career-profile-token");
+  if (!ownerToken && allowPrompt) {
+    ownerToken = window.prompt("Pair once using your local app’s Pair with Pages button, or enter its existing owner launch token. Your CV stays on this computer.");
+  }
+  if (!ownerToken) throw new Error("Saved in this browser only. Use Pair with Pages in your already-open local app, then click Sync saved profile to runner.");
+  const bridge = await requestRunner(undefined, "/bridge", ownerToken, 5_000);
+  if (bridge.ownerAuthorized !== true) {
+    sessionStorage.removeItem("career-profile-token");
+    throw new Error("Runner pairing expired. Use Pair with Pages in the local app again.");
+  }
+  const result = await requestRunner({ action: "import_saved", record }, "/profiles", ownerToken);
+  const remote = result?.profile?.candidate_profile;
+  if (result.profileSource !== "browser_imported" || result.activeProfileId !== candidate.profile_id
+      || remote?.profile_id !== candidate.profile_id || remote?.profile_version !== candidate.profile_version) {
+    throw new Error("The runner did not confirm the exact saved profile. Your browser copy is retained.");
+  }
+  sessionStorage.setItem("career-profile-token", ownerToken);
+  bridgeConnected = runnerAvailable = true;
+  return result;
+}
+
+syncButton.addEventListener("click", async () => {
+  syncButton.disabled = useRunnerButton.disabled = true;
+  try {
+    if (pendingReview) throw new Error("Save or finish reviewing your draft first.");
+    if (!await connectRunner()) throw new Error("The private runner is not reachable from this browser.");
+    const runner = await requestRunner();
+    const browser = await import("./profile-browser.mjs");
+    const saved = await browser.readBrowserProfile();
+    if (prefersBrowser(saved, runner)) {
+      const result = await importBrowserProfile({ allowPrompt: true });
+      render(result);
+      status.textContent = "Saved profile synchronized and activated on the private runner. Automatic matching will use it.";
+      window.dispatchEvent(new Event("career-profile-changed"));
+    } else {
+      runnerAvailable = true;
+      render(runner);
+      status.textContent = "Connected to the private runner.";
+    }
+  } catch (error) {
+    status.textContent = error.message || "Profile synchronization failed.";
+  } finally {
+    showRunnerConnection();
+    syncButton.disabled = useRunnerButton.disabled = false;
+  }
+});
+
+useRunnerButton.addEventListener("click", async () => {
+  try {
+    if (pendingReview) throw new Error("Save or finish reviewing your draft first.");
+    const next = await requestRunner();
+    if (!next.activeProfileId) throw new Error("The runner did not return an active profile.");
+    // Explicit owner selection. The browser's previous profile remains saved.
+    await (await import("./profile-browser.mjs")).setActiveBrowserProfile(next.activeProfileId);
+    bridgeConnected = runnerAvailable = true;
+    cv = null;
+    input.value = "";
+    render(next);
+    if (!next.profile) {
+      link.value = manualText.value = targets.value = "";
+      filename.textContent = "No CV saved.";
+      qualificationsJson.value = "";
+      qualificationsReview.hidden = true;
+    }
+    status.textContent = "Runner profile selected. Upload your CV and LinkedIn URL here, then review and save.";
+    window.dispatchEvent(new Event("career-profile-changed"));
+  } catch (error) {
+    status.textContent = error.message || "Runner profile could not be selected.";
+  } finally { showRunnerConnection(); }
+});
 
 function encodeFile(file) {
   return new Promise((resolve, reject) => {
@@ -464,16 +584,24 @@ form.addEventListener("submit", async (event) => {
       if (runnerAvailable) {
         if (cv) payload.cv = { filename: cv.name, content: await encodeFile(cv) };
         saved = await requestRunner(payload);
+        if (saved.activeProfileId !== pendingIdentity || saved.profile?.candidate_profile?.profile_id !== pendingIdentity) throw new Error("The runner did not confirm the reviewed candidate identity.");
+        await (await import("./profile-browser.mjs")).setActiveBrowserProfile(saved.activeProfileId).catch(() => {});
       } else {
         const { saveBrowserProfile } = await import("./profile-browser.mjs");
         saved = await saveBrowserProfile(payload, cv);
-        document.querySelector("#profile-storage-note").textContent =
-          "This profile was saved in this browser only. For automatic LinkedIn sync, open this dashboard on your Windows runner while its Career Radar app is running, then submit again.";
+        // A reviewed browser save is durable even if the bridge or pairing fails.
+        if (await connectRunner() && sessionStorage.getItem("career-profile-token")) {
+          try { saved = await importBrowserProfile(); }
+          catch (error) { saved = { ...saved, notice: error.message || "Saved in browser only; sync is pending." }; }
+        }
       }
     }
     resetReview();
     render(saved);
-    if (localBackend || runnerAvailable) status.textContent = "Reviewed profile saved to private runner storage.";
+    if (localBackend || runnerAvailable) {
+      status.textContent = "Reviewed profile saved to private runner storage.";
+      window.dispatchEvent(new Event("career-profile-changed"));
+    }
     cv = null;
     input.value = "";
     removeLinkedin.checked = false;
@@ -641,10 +769,9 @@ profileTab.addEventListener("click", async () => {
       const browser=await import("./profile-browser.mjs");
       const runner=await connectRunner()?await requestRunner().catch(()=>null):null;
       const saved=await browser.readBrowserProfile().catch(()=>null);
-      const localCandidate=saved?.profile?.candidate_profile, remoteCandidate=runner?.profile?.candidate_profile;
-      if(localCandidate&&(!remoteCandidate||runner.profileSource==="repository_summary"||localCandidate.profile_id!==remoteCandidate.profile_id||localCandidate.profile_version>remoteCandidate.profile_version)){
-        initial=saved;runnerAvailable=false;document.querySelector("#profile-storage-note").textContent="Reusing your saved browser CV/profile. Full qualification assessment requires the same profile on the private runner.";
-      }else initial=runner??saved??{profile:null,matches:[]};
+      bridgeConnected = Boolean(runner);
+      runnerAvailable = bridgeConnected && !prefersBrowser(saved, runner);
+      initial = runnerAvailable ? runner : saved ?? {profile:null,matches:[]};
     }
     render(initial);
     if (localBackend && initial.activeProfileId) {
