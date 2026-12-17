@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T21:42:36.890039+00:00",
+  "generatedAt": "2026-12-17T09:15:20.023853+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -16,29 +16,29 @@
     {
       "id": "greenhouse/yld",
       "status": "healthy",
-      "checkedAt": "2026-12-16T07:37:41.728859Z",
+      "checkedAt": "2026-12-17T09:05:55.674196Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 4
+      "jobCount": 1
     },
     {
       "id": "greenhouse/cloudflare",
       "status": "healthy",
-      "checkedAt": "2026-12-16T07:37:41.728859Z",
+      "checkedAt": "2026-12-17T09:05:55.674196Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 554
+      "jobCount": 553
     },
     {
       "id": "lever/swissborg",
       "status": "healthy",
-      "checkedAt": "2026-12-16T07:37:41.728859Z",
+      "checkedAt": "2026-12-17T09:05:55.674196Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -49,29 +49,29 @@
     {
       "id": "lever/weloglobal",
       "status": "healthy",
-      "checkedAt": "2026-12-16T07:37:41.728859Z",
+      "checkedAt": "2026-12-17T09:05:55.674196Z",
       "reason": "Collection complete",
       "attempted": 5,
       "succeeded": 5,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 462
+      "jobCount": 443
     },
     {
       "id": "ashby/n8n",
       "status": "healthy",
-      "checkedAt": "2026-12-16T07:37:41.728859Z",
+      "checkedAt": "2026-12-17T09:05:55.674196Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 78
+      "jobCount": 76
     },
     {
       "id": "ashby/coder",
       "status": "healthy",
-      "checkedAt": "2026-12-16T07:37:41.728859Z",
+      "checkedAt": "2026-12-17T09:05:55.674196Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -82,7 +82,7 @@
     {
       "id": "remote_rocketship/daily",
       "status": "degraded",
-      "checkedAt": "2026-12-14T23:00:34.658488Z",
+      "checkedAt": "2026-12-17T09:05:58.313108Z",
       "reason": "Collection incomplete; prior inventory retained",
       "attempted": 1,
       "succeeded": 0,
@@ -93,18 +93,18 @@
     {
       "id": "nofluffjobs/hu",
       "status": "degraded",
-      "checkedAt": "2026-12-14T23:00:58.005926Z",
+      "checkedAt": "2026-12-17T09:06:30.506402Z",
       "reason": "Collection incomplete; prior inventory retained",
       "attempted": 10,
       "succeeded": 9,
       "failed": 1,
       "rateLimited": 0,
-      "jobCount": 155
+      "jobCount": 154
     },
     {
       "id": "wellfound/public",
       "status": "healthy",
-      "checkedAt": "2026-12-16T20:34:11.319120Z",
+      "checkedAt": "2026-12-17T09:07:10.229287Z",
       "reason": "Configured role-search scans succeeded; full inventory not claimed",
       "attempted": 25,
       "succeeded": 25,
@@ -114,25 +114,22 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-16T21:19:05Z",
+    "checkedAt": "2026-12-17T09:14:43Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable; job queued"
   },
   "collection": {
     "status": "degraded",
-    "checkedAt": "2026-12-16T20:44:09Z",
+    "checkedAt": "2026-12-17T09:14:43Z",
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "running",
-    "checkedAt": "2026-12-16T21:19:05Z",
-    "reason": "Matching workflow running"
+    "status": "degraded",
+    "checkedAt": "2026-12-16T22:33:37Z",
+    "reason": "Matching interrupted or telemetry incomplete",
+    "executionStatus": "interrupted",
+    "coverageStatus": "unknown"
   },
   "history": [
-    {
-      "id": "greenhouse/cloudflare",
-      "status": "healthy",
-      "at": "2026-12-05T20:00:44.341192+00:00"
-    },
     {
       "id": "lever/swissborg",
       "status": "healthy",
@@ -427,6 +424,11 @@
       "id": "matching",
       "status": "running",
       "at": "2026-12-16T21:30:02.350034+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "degraded",
+      "at": "2026-12-17T09:15:20.023853+00:00"
     }
   ]
 }
