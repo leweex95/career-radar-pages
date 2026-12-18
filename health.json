@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-17T20:57:30.170375+00:00",
+  "generatedAt": "2026-12-18T00:04:42.919323+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -104,7 +104,7 @@
     {
       "id": "wellfound/public",
       "status": "healthy",
-      "checkedAt": "2026-12-17T09:07:10.229287Z",
+      "checkedAt": "2026-12-17T23:02:37.474626Z",
       "reason": "Configured role-search scans succeeded; full inventory not claimed",
       "attempted": 25,
       "succeeded": 25,
@@ -114,32 +114,27 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-17T20:53:55Z",
-    "reason": "Recent runner job heartbeat; live inventory unavailable; job queued"
+    "checkedAt": "2026-12-17T23:54:25Z",
+    "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
     "status": "degraded",
-    "checkedAt": "2026-12-17T09:14:43Z",
+    "checkedAt": "2026-12-17T23:07:32Z",
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "degraded",
-    "checkedAt": "2026-12-17T20:53:55Z",
-    "reason": "Matching execution succeeded; assessments remain queued",
-    "executionStatus": "partial",
-    "coverageStatus": "partial",
-    "pendingCount": 779,
+    "status": "healthy",
+    "checkedAt": "2026-12-17T23:54:25Z",
+    "reason": "Matching finished; assessable queue settled",
+    "executionStatus": "complete",
+    "coverageStatus": "complete",
+    "pendingCount": 0,
     "failedCount": 0,
-    "currentCount": 845,
-    "assessableCount": 1624,
+    "currentCount": 1873,
+    "assessableCount": 1873,
     "llmCalls": 0
   },
   "history": [
-    {
-      "id": "ashby/n8n",
-      "status": "healthy",
-      "at": "2026-12-05T20:00:44.341192+00:00"
-    },
     {
       "id": "ashby/coder",
       "status": "healthy",
@@ -434,6 +429,11 @@
       "id": "matching",
       "status": "degraded",
       "at": "2026-12-17T20:57:30.170375+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "healthy",
+      "at": "2026-12-18T00:04:42.919323+00:00"
     }
   ]
 }
