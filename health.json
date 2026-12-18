@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-18T11:17:47.709782+00:00",
+  "generatedAt": "2026-12-18T17:17:36.012653+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -104,7 +104,7 @@
     {
       "id": "wellfound/public",
       "status": "healthy",
-      "checkedAt": "2026-12-17T23:02:37.474626Z",
+      "checkedAt": "2026-12-18T16:58:30.889303Z",
       "reason": "Configured role-search scans succeeded; full inventory not claimed",
       "attempted": 25,
       "succeeded": 25,
@@ -114,32 +114,20 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-18T10:54:20Z",
+    "checkedAt": "2026-12-18T17:09:50Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
     "status": "degraded",
-    "checkedAt": "2026-12-17T23:07:32Z",
+    "checkedAt": "2026-12-18T17:09:50Z",
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "healthy",
-    "checkedAt": "2026-12-18T10:54:20Z",
-    "reason": "Matching finished; assessable queue settled",
-    "executionStatus": "complete",
-    "coverageStatus": "complete",
-    "pendingCount": 0,
-    "failedCount": 0,
-    "currentCount": 1873,
-    "assessableCount": 1873,
-    "llmCalls": 0
+    "status": "degraded",
+    "checkedAt": "2026-12-18T16:41:23Z",
+    "reason": "Matching workflow failed"
   },
   "history": [
-    {
-      "id": "ashby/coder",
-      "status": "healthy",
-      "at": "2026-12-05T20:00:44.341192+00:00"
-    },
     {
       "id": "remote_rocketship/daily",
       "status": "healthy",
@@ -434,6 +422,11 @@
       "id": "matching",
       "status": "healthy",
       "at": "2026-12-18T00:04:42.919323+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "degraded",
+      "at": "2026-12-18T17:17:36.012653+00:00"
     }
   ]
 }
