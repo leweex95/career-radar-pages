@@ -761,7 +761,7 @@ function renderPersonalFit(job, personal) {
     appendText(section, "p", "Save a CV or career text under Career profile to calculate Fit privately in this browser.", "profile-note");
   } else if (personal.source === "browser" && (!match || match.assessmentStatus !== "complete")) {
     const broad = Number.isFinite(match?.retrievalScore) ? ` Broad role relevance: ${Math.round(match.retrievalScore * 100)}%.` : "";
-    appendText(section, "p", `Fit is calculated privately in your browser from your saved profile and the posting.${broad} The estimate uses recognized skill and role signals.`, "profile-note");
+    appendText(section, "p", `Fit is calculated in your browser from ${personal.profileSource === "published_cv" ? "your public CV" : "your saved profile"} and the posting.${broad} The estimate uses recognized skill and role signals.`, "profile-note");
   } else if (isStale) {
     appendText(section, "p", "⚠ Likely outdated: your CV or LinkedIn profile changed after this assessment. Reassess using the active profile.", "assessment-freshness assessment-stale");
   } else if (state === "current") {
@@ -992,6 +992,12 @@ function initialize() {
     };
   }
 
+  async function browserOrPublishedProfile() {
+    const browser = await import("./profile-browser.mjs");
+    const saved = await browser.readBrowserProfile().catch(() => null);
+    return saved?.profile ? saved : browser.readPublishedCareerProfile(appState.data);
+  }
+
   async function loadPersonalAssessments(force = false) {
     const personal = appState.personal;
     if (personal.pending) return personal.pending;
@@ -1019,11 +1025,11 @@ function initialize() {
               apply(browserValue, "browser", false, true);
             } else apply(value, "runner", true, true);
           } catch {
-            const value = await (await import("./profile-browser.mjs")).readBrowserProfile();
+            const value = await browserOrPublishedProfile();
             apply(value, "browser", false);
           }
         } else {
-          const value = await (await import("./profile-browser.mjs")).readBrowserProfile();
+          const value = await browserOrPublishedProfile();
           apply(value, "browser", false);
         }
       } catch {
@@ -1434,7 +1440,7 @@ function initialize() {
     const fitStatus=document.querySelector("#"+name+"-fit-profile");
     if(fitStatus){
       const person=appState.personal;
-      fitStatus.textContent=!person.loaded||person.loading?"Checking saved profile…":!person.profileAvailable?"Add a CV in Career profile to calculate Fit in your browser":person.profileSource==="repository_summary"?"Fit based on repository career summary (full CV not available) · profile v"+person.profileVersion:person.runnerAvailable?"Private profile v"+person.profileVersion+" · ✓ current · ! outdated":"Browser-local preliminary Fit · profile v"+person.profileVersion+" · ~ indicates an estimate";
+      fitStatus.textContent=!person.loaded||person.loading?"Checking profile…":!person.profileAvailable?"Fit unavailable · profile data could not be loaded":person.profileSource==="published_cv"?"Preliminary Fit based on your public CV · ~ indicates an estimate":person.profileSource==="repository_summary"?"Fit based on repository career summary (full CV not available) · profile v"+person.profileVersion:person.runnerAvailable?"Private profile v"+person.profileVersion+" · ✓ current · ! outdated":"Browser-local preliminary Fit · profile v"+person.profileVersion+" · ~ indicates an estimate";
     }
     if(fitStatus && appState.personal.runnerAvailable && appState.personal.profileEvidence){
       const evidence=appState.personal.profileEvidence, coverage=appState.personal.matchingCoverage;
