@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-19T11:46:25.654993+00:00",
+  "generatedAt": "2026-12-19T13:09:26.047420+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -82,7 +82,7 @@
     {
       "id": "remote_rocketship/daily",
       "status": "degraded",
-      "checkedAt": "2026-12-17T09:05:58.313108Z",
+      "checkedAt": "2026-12-19T13:00:04.807295Z",
       "reason": "Collection incomplete; prior inventory retained",
       "attempted": 1,
       "succeeded": 0,
@@ -93,7 +93,7 @@
     {
       "id": "nofluffjobs/hu",
       "status": "degraded",
-      "checkedAt": "2026-12-17T09:06:30.506402Z",
+      "checkedAt": "2026-12-19T13:00:29.301489Z",
       "reason": "Collection incomplete; prior inventory retained",
       "attempted": 10,
       "succeeded": 9,
@@ -104,7 +104,7 @@
     {
       "id": "wellfound/public",
       "status": "healthy",
-      "checkedAt": "2026-12-19T09:55:48.517550Z",
+      "checkedAt": "2026-12-19T13:01:07.493172Z",
       "reason": "Configured role-search scans succeeded; full inventory not claimed",
       "attempted": 25,
       "succeeded": 25,
@@ -114,25 +114,27 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-19T10:57:11Z",
-    "reason": "Recent runner job heartbeat; live inventory unavailable; job queued"
+    "checkedAt": "2026-12-19T13:07:15Z",
+    "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
     "status": "degraded",
-    "checkedAt": "2026-12-19T10:01:03Z",
+    "checkedAt": "2026-12-19T13:07:15Z",
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "degraded",
-    "checkedAt": "2026-12-19T10:57:11Z",
-    "reason": "Matching workflow failed"
+    "status": "healthy",
+    "checkedAt": "2026-12-19T12:53:33Z",
+    "reason": "Matching finished; assessable queue settled",
+    "executionStatus": "complete",
+    "coverageStatus": "complete",
+    "pendingCount": 0,
+    "failedCount": 0,
+    "currentCount": 1886,
+    "assessableCount": 1886,
+    "llmCalls": 0
   },
   "history": [
-    {
-      "id": "wellfound/public",
-      "status": "degraded",
-      "at": "2026-12-05T20:00:44.341192+00:00"
-    },
     {
       "id": "matching",
       "status": "degraded",
@@ -427,6 +429,11 @@
       "id": "matching",
       "status": "degraded",
       "at": "2026-12-19T09:24:51.042986+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "healthy",
+      "at": "2026-12-19T13:09:26.047420+00:00"
     }
   ]
 }
