@@ -142,7 +142,10 @@ export function salaryPeriod(job) {
   return null;
 }
 
-export function convertedSalaryRange(job, targetCurrency = "EUR", rates = {}) {
+// Full-time estimates use 40 hours and 5 days per week, 52 weeks per year.
+const PERIODS_PER_YEAR = { hour: 2080, day: 260, week: 52, month: 12, year: 1 };
+
+export function convertedSalaryRange(job, targetCurrency = "EUR", rates = {}, targetPeriod = "month") {
   const source = salarySource(job);
   const numeric = value => typeof value === "number" && Number.isFinite(value)
     ? value : typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value)) ? Number(value) : null;
@@ -151,14 +154,17 @@ export function convertedSalaryRange(job, targetCurrency = "EUR", rates = {}) {
   const currency = String(job.salaryCurrency || source.currency || "").toUpperCase();
   const period = salaryPeriod(job);
   if (minimum == null && maximum == null) return null;
-  if (!currency || !period) return null;
+  if (!currency || !period || !Object.hasOwn(PERIODS_PER_YEAR, targetPeriod)) return null;
   if (currency !== targetCurrency && (!Number.isFinite(rates[currency]) || !Number.isFinite(rates[targetCurrency]))) return null;
-  const factor = currency === targetCurrency ? 1 : rates[targetCurrency] / rates[currency];
+  const exchangeFactor = currency === targetCurrency ? 1 : rates[targetCurrency] / rates[currency];
+  const factor = exchangeFactor * PERIODS_PER_YEAR[period] / PERIODS_PER_YEAR[targetPeriod];
   if (!Number.isFinite(factor) || factor <= 0) return null;
   return {
     min: minimum == null ? null : minimum * factor,
     max: maximum == null ? null : maximum * factor,
-    period,
+    period: targetPeriod,
+    sourcePeriod: period,
+    estimated: period !== targetPeriod && ["hour", "day", "week"].includes(period),
     currency: targetCurrency,
     basis: job.salaryBasis && job.salaryBasis !== "unknown" ? job.salaryBasis : source.basis ?? null,
   };
@@ -232,7 +238,7 @@ export function filterSalaryRange(jobs, filters = {}, currency = "EUR", rates = 
   const min = filters.salaryMinimum === "" || filters.salaryMinimum == null ? null : Number(filters.salaryMinimum);
   const max = filters.salaryMaximum === "" || filters.salaryMaximum == null ? null : Number(filters.salaryMaximum);
   return jobs.filter(job => {
-    const range = convertedSalaryRange(job, currency, rates);
+    const range = convertedSalaryRange(job, currency, rates, filters.salaryPeriod || "month");
     if (!range) {
       const source = salarySource(job);
       const sourceHasRange = [job.salaryMin, job.salaryMax, source.minimum, source.maximum].some(value =>
@@ -673,7 +679,7 @@ export function formatConvertedSalary(job, currency = "EUR", rates = {}) {
   const span = range.min != null && range.max != null && range.min === range.max ? low : `${low} – ${high}`;
   const rawBasis = String(range.basis ?? "").toLowerCase();
   const basis = ["gross", "net", "b2b", "uop"].includes(rawBasis) ? ` · ${rawBasis}` : "";
-  return `${span} / ${range.period}${basis}`;
+  return `${span} / ${range.period}${range.estimated ? " (est.)" : ""}${basis}`;
 }
 
 function renderSourceChecks(sources) {
@@ -811,6 +817,8 @@ function renderDetails(job, company, source, personal) {
   addDetailField(grid, "EU eligibility", GEOGRAPHY_LABELS[job.geographyDecision] ?? "Uncertain");
   addDetailField(grid, "Eligibility evidence", job.geographyEvidence);
   addDetailField(grid, "Salary as published", originalSalaryText(job.salaryOriginal));
+  const monthlyEstimate = convertedSalaryRange(job, String(job.salaryCurrency || salarySource(job).currency || "").toUpperCase());
+  if (monthlyEstimate?.estimated) addDetailField(grid, "Monthly estimate (40 h/week, 5 days/week, 52 weeks/year)", formatConvertedSalary(job, monthlyEstimate.currency));
   const normalizedSalary = job.annualEurMin === null || job.annualEurMin === undefined
     ? null
     : `${new Intl.NumberFormat(undefined, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(job.annualEurMin)}${job.annualEurMax && job.annualEurMax !== job.annualEurMin ? ` – ${new Intl.NumberFormat(undefined, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(job.annualEurMax)}` : ""} / year`;
@@ -883,7 +891,7 @@ function initialize() {
   const publication = document.querySelector("#publication-time");
   if (!publication) return;
   const filterNames = ["keywords", "query", "company", "source", "workplace", "geography", "status", "salary", "rating", "minimumRating", "showClosed", "salaryPeriod", "salaryMinimum", "salaryMaximum", "hideWithoutSalary"];
-  const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "remote", geography: "match", status: "", salary: "", rating: "", minimumRating: "", showClosed: false, salaryPeriod: "year", salaryMinimum: "", salaryMaximum: "", hideWithoutSalary: false });
+  const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "remote", geography: "match", status: "", salary: "", rating: "", minimumRating: "", showClosed: false, salaryPeriod: "month", salaryMinimum: "", salaryMaximum: "", hideWithoutSalary: false });
   const pageSize = 50;
   const views = {
     shortlist: { collection: "discovery", filters: defaultFilters(), sortKey: "salary", direction: "desc", expanded: new Set(), limit: pageSize },
@@ -1297,7 +1305,7 @@ function initialize() {
     // The base filter excludes numeric salary limits; reuse its result for
     // the slider bounds rather than re-running search on the whole collection.
     const rangeCandidates = filteredBase
-      .map(job => convertedSalaryRange(job, currency, rateData.rates))
+      .map(job => convertedSalaryRange(job, currency, rateData.rates, current.filters.salaryPeriod || "month"))
       .filter(range => range && range.period === current.filters.salaryPeriod && range.min != null && range.max != null);
     const dynamicMax = Math.max(1000, Math.ceil(Math.max(0, ...rangeCandidates.map(range => range.max)) / 1000) * 1000);
     const minSlider = document.querySelector(`#${name}-salary-min-range`);
