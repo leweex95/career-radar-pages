@@ -65,7 +65,7 @@ export function platformHistory(events, roster=DEFAULT_ROSTER) {
   }
   return transitions.slice(-12).reverse();
 }
-const FEED = "https://raw.githubusercontent.com/leweex95/career-radar-pages/health/health.json";
+const FEED = "https://raw.githubusercontent.com/leweex95/career-radar-pages/refs/heads/health/health.json";
 const age = (value, now) => typeof value === "string" && Number.isFinite(Date.parse(value)) ? now-Date.parse(value) : Infinity;
 export function effectiveStatus(record, now, maxAge) {
   if (!record || !STATES.has(record.status)) return "unknown";
@@ -113,7 +113,7 @@ function item(row, technical=false) {
   pill.setAttribute("aria-label",pill.textContent+". "+explanation);
   pill.dataset.tooltip=explanation;
   li.append(pill);
-  if(!technical) li.append(textNode("span", parts.join(" · "), "health-detail"));
+  if(!technical) li.append(textNode("span", parts.join(" Â· "), "health-detail"));
   if(technical && Number.isSafeInteger(rec?.attempted)&&Number.isSafeInteger(rec?.succeeded)) {
     li.append(textNode("span",rec.succeeded+"/"+rec.attempted+" HTTP requests succeeded","health-detail"));
   }

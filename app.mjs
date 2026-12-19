@@ -247,7 +247,6 @@ export function filterSalaryRange(jobs, filters = {}, currency = "EUR", rates = 
     }
     if (filters.hideWithoutSalary && range.min == null && range.max == null) return false;
     if (!hasBounds) return true;
-    if (filters.salaryPeriod && range.period !== filters.salaryPeriod) return false;
     if (hasBounds) {
       if (min != null && (!Number.isFinite(min) || (range.max != null && range.max < min) || range.max == null)) return false;
       if (max != null && (!Number.isFinite(max) || (range.min != null && range.min > max) || range.min == null)) return false;
