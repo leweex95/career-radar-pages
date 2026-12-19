@@ -87,10 +87,8 @@ export function expiredFirstSeen(job, now = Date.now()) {
 }
 
 export function dashboardInventory(data, now = Date.now()) {
-  // Retire only old missing-description listings. Age alone is not a
-  // reason to discard a usable posting; the existing visibility gate
-  // still decides whether a retained posting is complete.
-  const retired = job => expiredFirstSeen(job, now)
+  // Closed records without descriptions have no useful historical content.
+  const retired = job => job.status === "closed"
     && (typeof job.descriptionText !== "string" || !job.descriptionText.trim());
   const collectedJobs = data.collectedJobs.filter(job => !retired(job));
   const retained = new Set(collectedJobs.map(job => job.id));
@@ -319,9 +317,8 @@ export function careerEligibility(job) {
   return job.geographyDecision === "match" ? "eligible" : "uncertain";
 }
 
-// Visibility is independent of candidate eligibility and ranking. Do not remove
-// incomplete rows from the underlying archive: they remain recovery candidates.
-const FULL_DESCRIPTION_SOURCES = new Set(["ashby", "greenhouse", "lever", "smartrecruiters"]);
+// Field coverage is reported separately from the minimum requirements for display.
+const FULL_DESCRIPTION_SOURCES = new Set(["ashby", "greenhouse", "lever", "smartrecruiters", "workable", "personio"]);
 function present(value) {
   return typeof value === "string" && value.trim() !== "" && !/^(?:unknown|not specified|not available|n\/a|unspecified|not disclosed|-)$/i.test(value.trim());
 }
@@ -338,13 +335,16 @@ export function missingCrucialFields(job, company) {
   if (!/^https:\/\//i.test(job.applyUrl ?? "") || !safeApplicationUrl(job.applyUrl)) missing.push("application");
   return missing;
 }
+function displayableJob(job, company) {
+  return present(job.title) && present(company?.name) && /^https:\/\//i.test(job.applyUrl ?? "") && Boolean(safeApplicationUrl(job.applyUrl));
+}
 export function completeJobs(data, collection = data?.collectedJobs) {
   if (!validatePublicData(data) || !Array.isArray(collection)) return [];
   const companies = mapsFor(data).companies;
   const index = snapshotIndexes.get(data);
   const cacheable = index && [data.jobs, data.collectedJobs, index.discovery].includes(collection);
   if (cacheable && index.complete.has(collection)) return index.complete.get(collection);
-  const ready = collection.filter(job => missingCrucialFields(job, companies.get(job.companyId)).length === 0);
+  const ready = collection.filter(job => displayableJob(job, companies.get(job.companyId)));
   if (cacheable) index.complete.set(collection, Object.freeze(ready));
   return ready;
 }
@@ -360,7 +360,7 @@ export function completenessCounts(data) {
     const missing = missingCrucialFields(job, companies.get(job.companyId));
     for (const counts of [result.get("All sources"), result.get(job.source)]) {
       counts.open++;
-      if (!missing.length) counts.ready++;
+      if (displayableJob(job, companies.get(job.companyId))) counts.ready++;
       for (const key of missing) counts[key]++;
       if (!present(job.salaryOriginal)) counts.salaryMissing++;
       else if (job.salaryDisclosureStatus === "disclosed_unparsed" || job.salaryMin == null && job.salaryMax == null || !present(job.salaryCurrency) || !present(job.salaryPeriod)) counts.salaryUnparsed++;
@@ -823,8 +823,8 @@ function renderDetails(job, company, source, personal) {
   const description = document.createElement("section");
   description.className = "detail-description";
   const rocketship = job.source === "remote_rocketship";
-  appendText(description, "h3", rocketship ? "Listing notes" : "Full description");
-  appendText(description, "p", job.descriptionText, "description-text");
+  appendText(description, "h3", rocketship ? "Listing notes" : "Description");
+  appendText(description, "p", job.descriptionText?.trim() || "Description not available from this source.", "description-text");
   applicant.append(description);
 
   const links = document.createElement("div");
@@ -883,7 +883,7 @@ function initialize() {
   const publication = document.querySelector("#publication-time");
   if (!publication) return;
   const filterNames = ["keywords", "query", "company", "source", "workplace", "geography", "status", "salary", "rating", "minimumRating", "showClosed", "salaryPeriod", "salaryMinimum", "salaryMaximum", "hideWithoutSalary"];
-  const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "", geography: "", status: "", salary: "", rating: "", minimumRating: "", showClosed: false, salaryPeriod: "year", salaryMinimum: "", salaryMaximum: "", hideWithoutSalary: false });
+  const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "remote", geography: "match", status: "", salary: "", rating: "", minimumRating: "", showClosed: false, salaryPeriod: "year", salaryMinimum: "", salaryMaximum: "", hideWithoutSalary: false });
   const pageSize = 50;
   const views = {
     shortlist: { collection: "discovery", filters: defaultFilters(), sortKey: "salary", direction: "desc", expanded: new Set(), limit: pageSize },
@@ -895,11 +895,11 @@ function initialize() {
   )]));
   let currency = "EUR";
   let rateData = { rates: { EUR: 1 }, date: null, error: null };
-  const currencyControl = document.querySelector("#salary-currency");
-  const rateStatus = document.querySelector("#salary-rate-status");
+  const currencyControls = [...document.querySelectorAll("#shortlist-salary-currency, #collected-salary-currency")];
+  const rateStatuses = [...document.querySelectorAll("[data-salary-rate-status]")];
   const localBackend = document.querySelector('meta[name="career-profile-backend"]')?.content === "local";
   const appState = {
-    data: null, discovery: [], scores: null, archivedCount: 0,
+    data: null, discovery: [], scores: null,
     personal: { loaded: false, loading: false, pending: null, source: null, profileAvailable: false,
       runnerAvailable: false, profileId: null, profileVersion: null, matches: new Map(), jobFingerprints: new Map() },
   };
@@ -925,7 +925,7 @@ function initialize() {
       saveSelection();renderAll();
     });
   }
-  currencyControl?.addEventListener("change", () => { currency = currencyControl.value; renderAll(); });
+  currencyControls.forEach(control => control.addEventListener("change", () => { currency = control.value; currencyControls.forEach(other => { other.value = currency; }); renderAll(); }));
 
   let profileLoadRevision=0;
   async function privateRequest(path, payload = null, timeoutMs = 25_000, ownerToken = null) {
@@ -1279,7 +1279,7 @@ function initialize() {
     publication.dataset.verified=String(published!=="Not recorded");
     if(published!=="Not recorded")publication.title=`Last successful inventory publication: ${data.lastSuccessfulPublicationAt}`;
     const collectedCount = document.querySelector("#collected-count");
-    if (collectedCount) collectedCount.textContent = `${completeJobs(data).length.toLocaleString()} complete postings`;
+    if (collectedCount) collectedCount.textContent = `${completeJobs(data).length.toLocaleString()} postings`;
   }
 
   function renderTable(name) {
@@ -1291,7 +1291,6 @@ function initialize() {
     const maps = mapsFor(data);
     const rawCollection = current.collection === "discovery" ? discoveryJobs(data) : data[current.collection];
     const collection = completeJobs(data, rawCollection);
-    const withheld = rawCollection.length - collection.length;
     const filteredBase = filterJobs(data, current.filters, collection);
     const filtered = filterSalaryRange(filteredBase, current.filters, currency, rateData.rates);
     const sorted = sortJobs(data, filtered, current.sortKey, current.direction, { currency, rates: rateData.rates });
@@ -1392,7 +1391,7 @@ function initialize() {
       const cell = document.createElement("td");
       cell.colSpan = TABLE_COLUMNS.length + 3;
       cell.textContent = collection.length === 0
-        ? (withheld ? "No complete postings are available. Incomplete postings remain in the recovery backlog." : name === "collected" ? "No postings have been collected from the configured boards yet." : "No open postings are available in this snapshot.")
+        ? (name === "collected" ? "No displayable postings are available." : "No open postings are available in this snapshot.")
         : "No positions match these filters. Choose Reset filters to reset this table.";
       empty.append(cell);
       rows.push(empty);
@@ -1415,11 +1414,10 @@ function initialize() {
       if(evidence.linkedinSyncedAt)fitStatus.textContent+=" · LinkedIn synced "+formatDate(evidence.linkedinSyncedAt);
       if(coverage)fitStatus.textContent+=" · "+coverage.complete+" current / "+coverage.pending+" queued / "+coverage.not_assessable+" missing description";
     }
-    const tableName = name === "collected" ? "complete collected postings" : "complete open postings";
+    const tableName = name === "collected" ? "collected postings" : "open postings";
     const shown = Math.min(current.limit, sorted.length);
     const matches = sorted.length < collection.length ? ` (${collection.length.toLocaleString()} total)` : "";
-    status.textContent = `Showing ${shown.toLocaleString()} of ${sorted.length.toLocaleString()} ${tableName}${matches} · ${withheld.toLocaleString()} withheld pending data recovery · sorted by ${TABLE_COLUMNS.find((column) => column.key === current.sortKey)?.label ?? current.sortKey} (${current.direction === "asc" ? "ascending" : "descending"})`;
-    if (appState.archivedCount) status.textContent += ` · ${appState.archivedCount.toLocaleString()} expired postings without descriptions archived (history retained)`;
+    status.textContent = `Showing ${shown.toLocaleString()} of ${sorted.length.toLocaleString()} ${tableName}${matches} · sorted by ${TABLE_COLUMNS.find((column) => column.key === current.sortKey)?.label ?? current.sortKey} (${current.direction === "asc" ? "ascending" : "descending"})`;
     const more = document.querySelector(`#${name}-show-more`);
     if (more) more.hidden = shown >= sorted.length;
     const compactSort = document.querySelector(`#${name}-compact-sort`);
@@ -1435,9 +1433,11 @@ function initialize() {
 
   fetchExchangeRates().then(rates => {
     rateData = rates;
-    if (rateStatus) rateStatus.textContent = rates.date
-      ? `Latest reference rates: ${rates.date}${rates.stale ? " (cached; refresh unavailable)" : ""}. Converted amounts are approximate.`
-      : "Reference rates unavailable; non-EUR conversions are not shown.";
+    rateStatuses.forEach(rateStatus => {
+      rateStatus.textContent = rates.date
+        ? `Latest reference rates: ${rates.date}${rates.stale ? " (cached; refresh unavailable)" : ""}. Converted amounts are approximate.`
+        : "Reference rates unavailable; non-EUR conversions are not shown.";
+    });
     renderAll();
   });
   const scoreFile = document.querySelector("#private-match-file");
@@ -1474,9 +1474,7 @@ function initialize() {
     })
     .then((data) => {
       if (!validatePublicData(data)) throw new Error("public data failed schema validation");
-      const historicalCount = data.collectedJobs.length;
       data = prepareDashboardSnapshot(dashboardInventory(data));
-      appState.archivedCount = historicalCount - data.collectedJobs.length;
       appState.data = data;
       appState.discovery = completeJobs(data, discoveryJobs(data));
       const availableIds = new Set(completeJobs(data).map(job => job.id));

@@ -9,11 +9,14 @@ export const BOARDS = [
 const STATES = new Set(["healthy","degraded","blocked","unavailable","rate_limited","stale","unknown","disabled","running"]);
 const LABELS = {healthy:"Healthy",degraded:"Degraded",blocked:"Blocked",unavailable:"Unavailable",rate_limited:"Rate limited",stale:"Stale",unknown:"Unknown",disabled:"Disabled",running:"Running"};
 // Product-facing platform identity, never an employer-specific board label.
+export const ATS_PROVIDERS = new Set(["greenhouse","lever","ashby","smartrecruiters","workable","personio"]);
 export const SOURCE_GROUPS = [
   {id:"greenhouse",label:"Greenhouse",members:BOARDS.slice(0,2).map(([id])=>id)},
   {id:"lever",label:"Lever",members:BOARDS.slice(2,4).map(([id])=>id)},
   {id:"ashby",label:"Ashby",members:BOARDS.slice(4,6).map(([id])=>id)},
   {id:"smartrecruiters",label:"SmartRecruiters",members:[]},
+  {id:"workable",label:"Workable",members:[]},
+  {id:"personio",label:"Personio",members:[]},
   {id:"remote_rocketship",label:"Remote Rocketship",members:["remote_rocketship/daily"]},
   {id:"nofluffjobs",label:"No Fluff Jobs",members:["nofluffjobs/hu"]},
   {id:"wellfound",label:"Wellfound",members:["wellfound/public"]},
@@ -75,7 +78,7 @@ export function normalizeHealth(feed, now = Date.now()) {
   const stale = age(feed.generatedAt, now) > 40*60_000;
   const roster=feed.configuredBoards===undefined?DEFAULT_ROSTER:feed.configuredBoards;
   if(!Array.isArray(roster)||!roster.length||new Set(roster.map(id=>typeof id==="string"?id.toLowerCase():id)).size!==roster.length||
-     roster.some(id=>typeof id!=="string"||(!/^(greenhouse|lever|ashby|smartrecruiters)\/[A-Za-z0-9_-]{1,120}$/.test(id)&&!DEFAULT_ROSTER.slice(6).includes(id)))) throw Error("Invalid board roster");
+     roster.some(id=>typeof id!=="string"||(!/^(greenhouse|lever|ashby|smartrecruiters|workable|personio)\/[A-Za-z0-9_-]{1,120}$/.test(id)&&!DEFAULT_ROSTER.slice(6).includes(id)))) throw Error("Invalid board roster");
   const rows = roster.map(id => {
     const label=BOARDS.find(([key])=>key===id)?.[1]??(SOURCE_GROUPS.find(g=>id.startsWith(g.id+"/")).label+" Â· "+id.split("/")[1]);
     const row = feed.boards.find(item => item && item.id === id);
@@ -110,6 +113,7 @@ function item(row, technical=false) {
   pill.setAttribute("aria-label",pill.textContent+". "+explanation);
   pill.dataset.tooltip=explanation;
   li.append(pill);
+  if(!technical) li.append(textNode("span", parts.join(" · "), "health-detail"));
   if(technical && Number.isSafeInteger(rec?.attempted)&&Number.isSafeInteger(rec?.succeeded)) {
     li.append(textNode("span",rec.succeeded+"/"+rec.attempted+" HTTP requests succeeded","health-detail"));
   }
@@ -138,7 +142,11 @@ function initialize() {
       monitor.textContent=failed?"Feed unavailable":stale?"Stale feed":"Updated "+elapsed(previous?.generatedAt);
       summary.textContent=!previous?"No verified health data. Retrying automatically.":
         (failed?"Refresh failed; last received data. ":stale?"Monitor is stale. ":"")+healthy+"/"+grouped.length+" platforms healthy";
-      boards.replaceChildren(...grouped.map(row=>item(row)));
+      const configured = new Set(grouped.map(row=>row.id));
+      const unconfigured = SOURCE_GROUPS.filter(group=>ATS_PROVIDERS.has(group.id)&&!configured.has(group.id))
+        .map(group=>({id:group.id,label:group.label,status:"disabled",record:{reason:"No authorized boards configured"}}));
+      boards.replaceChildren(...[...grouped.filter(row=>ATS_PROVIDERS.has(row.id)), ...unconfigured].map(row=>item(row)));
+      panel.querySelector("#health-other-boards").replaceChildren(...grouped.filter(row=>!ATS_PROVIDERS.has(row.id)).map(row=>item(row)));
       services.replaceChildren(...system.map(row=>item(row)));
       technical.replaceChildren(...grouped.map(row=>item(row,true)));
       const history=panel.querySelector("#health-history");

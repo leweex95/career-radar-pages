@@ -461,3 +461,16 @@ button, input, select, summary { transition: border-color .16s ease, background-
   .table-frame tr:not(.detail-row):not(.empty-row) td.fit-cell { grid-row:1; grid-column:2; justify-content:flex-end; }
   .table-frame tr:not(.detail-row):not(.empty-row) td[data-column="title"] { grid-row:2; }
 }
+
+/* Provider health opens from the header. */
+.dashboard-layout { display: block; }
+.header-inner { position: relative; }
+.header-publication { margin-left: auto; }
+.header-health { position: relative; flex: 0 0 auto; z-index: 20; }
+.header-health > summary { cursor: pointer; list-style: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border: 1px solid var(--line); border-radius: .6rem; color: var(--text); background: var(--panel); }
+.header-health > summary::-webkit-details-marker { display: none; }
+.header-health > summary:focus-visible { outline: 2px solid #83d2aa; outline-offset: 3px; }
+.header-health[open] > summary { color: #83d2aa; }
+.header-health > .health-panel { position: absolute; right: 0; top: calc(100% + .5rem); width: min(24rem, calc(100vw - 2rem)); max-height: min(75vh, 44rem); overflow-y: auto; box-shadow: 0 12px 32px #0007; }
+.search-panel .compensation-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .search-panel .compensation-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .search-panel .compensation-grid > label:first-child { grid-column: auto; } }

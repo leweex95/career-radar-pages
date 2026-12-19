@@ -22,6 +22,27 @@
           <span>Career Radar</span>
         </a>
         <span id="publication-time" class="header-publication" data-verified="false" title="Last successful validated inventory publication">Last updated: not recorded</span>
+        <details class="header-health"><summary title="Provider health" aria-label="Provider health"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><section id="operational-health" class="health-panel">
+          <div class="health-heading">
+            <h2 id="operational-health-title">Production health</h2><button id="health-recheck" class="health-refresh" type="button" title="Launch a new check of all production providers" aria-label="Re-check production providers">↻</button>
+            <span class="health-monitor-label" id="health-monitor-label">Checking</span>
+          </div>
+          <p id="health-recheck-status" class="health-recheck-status" role="status" aria-live="polite"></p><button type="button" id="health-pair" class="health-pair" hidden>Pair local runner</button>
+          <p id="health-summary" class="health-summary" role="status" aria-live="polite">Checking independent health feed…</p>
+          <h3>Platform</h3>
+          <ul class="health-grid" id="health-services" aria-label="Pipeline health"></ul>
+          <h3>ATS providers</h3>
+          <ul class="health-grid" id="health-boards" aria-label="Platform health"></ul>
+          <h3>Other providers</h3>
+          <ul class="health-grid" id="health-other-boards" aria-label="Other provider health"></ul>
+          <details class="health-disclosure" id="health-technical">
+            <summary>Platform diagnostics</summary>
+            <ul class="health-grid health-technical-grid" id="health-board-details" aria-label="Platform diagnostics"></ul>
+            <details class="health-disclosure health-inventory"><summary>Inventory coverage</summary><ul id="source-list" class="source-list"></ul></details>
+          </details>
+          <details class="health-disclosure"><summary>Recent status changes</summary><ul id="health-history" class="health-history"></ul></details>
+          <p class="health-footnote">Last observed collection results. Status refreshes every 30 seconds; board checks are not continuous.</p>
+        </section></details>
       </div>
     </header>
 
@@ -37,12 +58,6 @@
         <button id="shortlist-tab" class="tab-button" type="button" role="tab" aria-selected="true" aria-controls="shortlist-panel" data-tab-target="shortlist">Find roles</button>
         <button id="collected-tab" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="collected-panel" data-tab-target="collected" tabindex="-1">All collected postings <span id="collected-count" class="tab-count">Loading…</span></button>
       </div>
-      <section class="currency-bar" aria-label="Salary display currency">
-        <label class="filter-control" for="salary-currency">Currency
-          <select id="salary-currency"><option value="EUR" selected>EUR · €</option><option value="USD">USD · $</option><option value="HUF">HUF · Ft</option></select>
-        </label>
-        <p id="salary-rate-status" class="load-status" role="status" aria-live="polite">Loading latest reference rates…</p>
-      </section>
       </div>
 
       <section id="profile-panel" class="tab-panel" role="tabpanel" aria-labelledby="profile-tab" data-tab-panel hidden>
@@ -167,13 +182,13 @@
           <div class="search-main"><label class="filter-control" for="shortlist-keywords">Search roles<input id="shortlist-keywords" type="search" placeholder="AI product manager, LLM innovation, MLOps" autocomplete="off"></label><div class="quick-filters" aria-label="Quick role searches"><button type="button" class="quiet-button" data-keywords="ai product manager">AI Product Manager</button><button type="button" class="quiet-button" data-keywords="ai product owner">AI Product Owner</button></div></div>
           <div class="core-filter-layout">
             <fieldset><legend>Job preferences</legend><div class="primary-grid"><label class="filter-control" for="shortlist-source">Platform<select id="shortlist-source" aria-label="Platform"><option value="">All platforms</option></select></label>
-<label class="filter-control" for="shortlist-workplace">Work arrangement<select id="shortlist-workplace"><option value="">Any arrangement</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Not specified</option></select></label>
-<label class="filter-control" for="shortlist-geography">EU eligibility<select id="shortlist-geography"><option value="">Any eligibility</option><option value="match">EU match</option><option value="uncertain">Uncertain</option><option value="excluded">Outside EU</option></select></label></div></fieldset>
-            <fieldset><legend>Compensation</legend><div class="salary-filter-block"><div class="compensation-grid"><label class="filter-control" for="shortlist-salary-period">Pay period
+<label class="filter-control" for="shortlist-workplace">Work arrangement<select id="shortlist-workplace"><option value="">Any arrangement</option><option value="remote" selected>Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Not specified</option></select></label>
+<label class="filter-control" for="shortlist-geography">EU eligibility<select id="shortlist-geography"><option value="">Any eligibility</option><option value="match" selected>EU match</option><option value="uncertain">Uncertain</option><option value="excluded">Outside EU</option></select></label></div></fieldset>
+            <fieldset><legend>Compensation</legend><div class="salary-filter-block"><div class="compensation-grid"><label class="filter-control" for="shortlist-salary-currency">Currency<select id="shortlist-salary-currency"><option value="EUR" selected>EUR · €</option><option value="USD">USD · $</option><option value="HUF">HUF · Ft</option></select></label><label class="filter-control" for="shortlist-salary-period">Pay period
               <select id="shortlist-salary-period"><option value="year" selected>Annual</option><option value="month">Monthly</option><option value="week">Weekly</option><option value="day">Daily</option><option value="hour">Hourly</option></select>
             </label>
 <label class="filter-control" for="shortlist-salary-min">Minimum salary<input id="shortlist-salary-min" type="number" min="0" step="1000" placeholder="Min"></label>
-<label class="filter-control" for="shortlist-salary-max">Maximum salary<input id="shortlist-salary-max" type="number" min="0" step="1000" placeholder="Max"></label></div><label class="closed-check" for="shortlist-hide-without-salary"><input id="shortlist-hide-without-salary" type="checkbox"> Only jobs with disclosed pay</label></div></fieldset>
+<label class="filter-control" for="shortlist-salary-max">Maximum salary<input id="shortlist-salary-max" type="number" min="0" step="1000" placeholder="Max"></label></div><label class="closed-check" for="shortlist-hide-without-salary"><input id="shortlist-hide-without-salary" type="checkbox"> Only jobs with disclosed pay</label><p class="load-status" data-salary-rate-status role="status"></p></div></fieldset>
           </div>
           <details class="advanced-filters"><summary>Advanced filters <span class="active-filter-count" id="shortlist-filter-count" hidden></span></summary>
             <fieldset class="advanced-section"><legend>Company, rating and listing status</legend><div class="advanced-grid"><label class="filter-control filter-search" for="shortlist-query">Search all fields<input id="shortlist-query" type="search" placeholder="Skills, company, location…" autocomplete="off"></label>
@@ -223,17 +238,17 @@
       <section id="collected-panel" class="tab-panel" role="tabpanel" aria-labelledby="collected-tab" data-tab-panel hidden>
         <section class="filters-panel search-panel" aria-labelledby="collected-filters-heading">
           <div class="panel-heading"><h2 id="collected-filters-heading">Browse inventory</h2><button id="collected-clear-filters" class="quiet-button" type="button">Reset filters</button></div>
-          <p class="search-intro">Search complete collected postings, including historical listings. Incomplete postings stay in the recovery backlog.</p>
+          <p class="search-intro">Search collected postings, including closed listings with descriptions. Missing fields are shown when available from the source.</p>
           <div class="search-main"><label class="filter-control filter-search" for="collected-query">Search postings<input id="collected-query" type="search" placeholder="Title, description, company, salary…" autocomplete="off"></label></div>
           <div class="core-filter-layout">
             <fieldset><legend>Job preferences</legend><div class="primary-grid"><label class="filter-control" for="collected-source">Platform<select id="collected-source"><option value="">All platforms</option></select></label>
-<label class="filter-control" for="collected-workplace">Work arrangement<select id="collected-workplace"><option value="">Any arrangement</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Not specified</option></select></label>
-<label class="filter-control" for="collected-geography">EU eligibility<select id="collected-geography"><option value="">Any eligibility</option><option value="match">EU match</option><option value="uncertain">Uncertain</option><option value="excluded">Outside EU</option></select></label></div></fieldset>
-            <fieldset><legend>Compensation</legend><div class="salary-filter-block"><div class="compensation-grid"><label class="filter-control" for="collected-salary-period">Pay period
+<label class="filter-control" for="collected-workplace">Work arrangement<select id="collected-workplace"><option value="">Any arrangement</option><option value="remote" selected>Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Not specified</option></select></label>
+<label class="filter-control" for="collected-geography">EU eligibility<select id="collected-geography"><option value="">Any eligibility</option><option value="match" selected>EU match</option><option value="uncertain">Uncertain</option><option value="excluded">Outside EU</option></select></label></div></fieldset>
+            <fieldset><legend>Compensation</legend><div class="salary-filter-block"><div class="compensation-grid"><label class="filter-control" for="collected-salary-currency">Currency<select id="collected-salary-currency"><option value="EUR" selected>EUR · €</option><option value="USD">USD · $</option><option value="HUF">HUF · Ft</option></select></label><label class="filter-control" for="collected-salary-period">Pay period
               <select id="collected-salary-period"><option value="year" selected>Annual</option><option value="month">Monthly</option><option value="week">Weekly</option><option value="day">Daily</option><option value="hour">Hourly</option></select>
             </label>
 <label class="filter-control" for="collected-salary-min">Minimum salary<input id="collected-salary-min" type="number" min="0" step="1000" placeholder="Min"></label>
-<label class="filter-control" for="collected-salary-max">Maximum salary<input id="collected-salary-max" type="number" min="0" step="1000" placeholder="Max"></label></div><label class="closed-check" for="collected-hide-without-salary"><input id="collected-hide-without-salary" type="checkbox"> Only jobs with disclosed pay</label></div></fieldset>
+<label class="filter-control" for="collected-salary-max">Maximum salary<input id="collected-salary-max" type="number" min="0" step="1000" placeholder="Max"></label></div><label class="closed-check" for="collected-hide-without-salary"><input id="collected-hide-without-salary" type="checkbox"> Only jobs with disclosed pay</label><p class="load-status" data-salary-rate-status role="status"></p></div></fieldset>
           </div>
           <details class="advanced-filters"><summary>Advanced filters <span class="active-filter-count" id="collected-filter-count" hidden></span></summary>
             <fieldset class="advanced-section"><legend>Company, rating and listing status</legend><div class="advanced-grid"><label class="filter-control" for="collected-company">Company<select id="collected-company"><option value="">All companies</option></select></label>
@@ -285,35 +300,15 @@
             </tr></thead><tbody id="coverage-rows"></tbody></table>
           </div>
           <h3>Open posting completeness</h3>
-          <p class="load-status">Incomplete core records are withheld from both job views. Optional field gaps are monitored but do not alone hide postings. Missing counts overlap.</p>
+          <p class="load-status">Field coverage across open postings. Missing counts can overlap.</p>
           <div class="coverage-frame" role="region" aria-label="Missing fields by provider" tabindex="0">
-            <table class="coverage-table"><thead><tr><th scope="col">Source</th><th scope="col">Open</th><th scope="col">Ready</th><th scope="col">Withheld</th><th scope="col">Missing full description</th><th scope="col">Missing location</th><th scope="col">Unknown work style</th><th scope="col">Missing title</th><th scope="col">Missing employer</th><th scope="col">Invalid application link</th><th scope="col">Missing pay</th><th scope="col">Unparsed pay</th><th scope="col">Missing employment type</th><th scope="col">Missing contract type</th><th scope="col">Missing publication date</th><th scope="col">Uncertain geography</th></tr></thead><tbody id="completeness-rows"></tbody></table>
+            <table class="coverage-table"><thead><tr><th scope="col">Source</th><th scope="col">Open</th><th scope="col">Displayable</th><th scope="col">Missing title, employer or link</th><th scope="col">Missing full description</th><th scope="col">Missing location</th><th scope="col">Unknown work style</th><th scope="col">Missing title</th><th scope="col">Missing employer</th><th scope="col">Invalid application link</th><th scope="col">Missing pay</th><th scope="col">Unparsed pay</th><th scope="col">Missing employment type</th><th scope="col">Missing contract type</th><th scope="col">Missing publication date</th><th scope="col">Uncertain geography</th></tr></thead><tbody id="completeness-rows"></tbody></table>
           </div>
         </section>
         
       </section>
       </main>
-      <aside class="dashboard-sidebar" aria-labelledby="operational-health-title">
-        <section id="operational-health" class="health-panel">
-          <div class="health-heading">
-            <h2 id="operational-health-title">Production health</h2><button id="health-recheck" class="health-refresh" type="button" title="Launch a new check of all production providers" aria-label="Re-check production providers">↻</button>
-            <span class="health-monitor-label" id="health-monitor-label">Checking</span>
-          </div>
-          <p id="health-recheck-status" class="health-recheck-status" role="status" aria-live="polite"></p><button type="button" id="health-pair" class="health-pair" hidden>Pair local runner</button>
-          <p id="health-summary" class="health-summary" role="status" aria-live="polite">Checking independent health feed…</p>
-          <h3>Platform</h3>
-          <ul class="health-grid" id="health-services" aria-label="Pipeline health"></ul>
-          <h3>Job platforms</h3>
-          <ul class="health-grid" id="health-boards" aria-label="Platform health"></ul>
-          <details class="health-disclosure" id="health-technical">
-            <summary>Platform diagnostics</summary>
-            <ul class="health-grid health-technical-grid" id="health-board-details" aria-label="Platform diagnostics"></ul>
-            <details class="health-disclosure health-inventory"><summary>Inventory coverage</summary><ul id="source-list" class="source-list"></ul></details>
-          </details>
-          <details class="health-disclosure"><summary>Recent status changes</summary><ul id="health-history" class="health-history"></ul></details>
-          <p class="health-footnote">Last observed collection results. Status refreshes every 30 seconds; board checks are not continuous.</p>
-        </section>
-      </aside>
+
     </div>
 
     <footer class="site-footer"><div class="shell footer-inner"><p>Only source-backed facts are shown. Unknown salary, rating, workplace, or eligibility is never estimated.</p><p>Career Radar</p></div></footer>
