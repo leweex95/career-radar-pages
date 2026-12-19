@@ -724,6 +724,21 @@ export function fitState(personal, job, fingerprint) {
 }
 const FIT_LABELS={checking:"Checking",no_profile:"Profile unavailable",unassessed:"Not assessed",failed:"Assessment failed",stale:"Potentially outdated",current:"Current assessment",pending:"Queued for matching",running:"Assessment running",deferred:"Deferred by retrieval policy",not_assessable:"Job description unavailable"};
 
+// Keep private scores in the authenticated session and make every state visible.
+export function fitPresentation(personal, job, fingerprint) {
+  const state = fitState(personal, job, fingerprint);
+  const match = personal?.matches?.get(job.id);
+  const score = match?.qualificationScore ?? match?.score ?? match?.assessment?.qualification_score;
+  const labels = { checking: "Checking", no_profile: "Connect profile", unassessed: "Not assessed",
+    failed: "Failed", stale: "Outdated", current: "Current", pending: "Queued", running: "Running",
+    deferred: "Deferred", not_assessable: "No description" };
+  const validScore = Number.isInteger(score) && score >= 0 && score <= 100;
+  const label = state === "current" && validScore ? `${score}/100` : labels[state] ?? "Not assessed";
+  const description = (FIT_LABELS[state] ?? label)
+    + (state === "current" && validScore ? ` · ${score}/100 qualification fit` : "");
+  return { state, label, description };
+}
+
 function renderPersonalFit(job, personal) {
   const section = document.createElement("section");
   section.className = "personal-fit-panel";
@@ -1358,10 +1373,9 @@ function initialize() {
         row.append(cell);
       }
       const fit=document.createElement("td");fit.className="fit-cell";fit.dataset.column="fit";fit.setAttribute("role","cell");
-      const state=fitState(appState.personal,job,appState.personal.jobFingerprints.get(job.id));
-      const match=appState.personal.matches.get(job.id);
-      const icon=appendText(fit,"span",state==="current"?"✓":state==="stale"||state==="failed"?"!":["checking","pending","running"].includes(state)?"…":"–","fit-indicator fit-"+state);
-      icon.title=FIT_LABELS[state]+(state==="current"&&Number.isInteger(match?.qualificationScore)?": "+match.qualificationScore+"/100":"")+(appState.personal.profileSource==="repository_summary"?" · repository summary only":"");
+      const presentation=fitPresentation(appState.personal,job,appState.personal.jobFingerprints.get(job.id));
+      const icon=appendText(fit,"span",presentation.label,"fit-indicator fit-"+presentation.state);
+      icon.title=presentation.description+(appState.personal.profileSource==="repository_summary"?" · repository summary only":"");
       icon.setAttribute("aria-label",icon.title);icon.tabIndex=0;
       const refresh=document.createElement("button");refresh.type="button";refresh.className="fit-refresh";
       refresh.dataset.reassessJob=job.id;refresh.textContent=runningFit.has(job.id)?"…":"↻";
