@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-19T09:18:25.810378+00:00",
+  "generatedAt": "2026-12-19T09:24:51.042986+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -114,8 +114,8 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-19T05:13:49Z",
-    "reason": "Recent runner job heartbeat; live inventory unavailable"
+    "checkedAt": "2026-12-19T05:13:50Z",
+    "reason": "Recent runner job heartbeat; live inventory unavailable; job queued"
   },
   "collection": {
     "status": "degraded",
@@ -123,16 +123,11 @@
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "running",
-    "checkedAt": "2026-12-19T05:13:49Z",
-    "reason": "Matching workflow running"
+    "status": "degraded",
+    "checkedAt": "2026-12-19T05:13:50Z",
+    "reason": "Matching workflow failed"
   },
   "history": [
-    {
-      "id": "nofluffjobs/hu",
-      "status": "degraded",
-      "at": "2026-12-05T20:00:44.341192+00:00"
-    },
     {
       "id": "wellfound/public",
       "status": "degraded",
@@ -427,6 +422,11 @@
       "id": "matching",
       "status": "running",
       "at": "2026-12-19T09:18:25.810378+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "degraded",
+      "at": "2026-12-19T09:24:51.042986+00:00"
     }
   ]
 }
