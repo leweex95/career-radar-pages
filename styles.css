@@ -478,3 +478,6 @@ button, input, select, summary { transition: border-color .16s ease, background-
 /* Show the score and assessment state directly in the Fit column. */
 .fit-indicator { width:auto; height:1.65rem; padding:0 .45rem; border-radius:6px; font-size:.72rem; white-space:nowrap; }
 .fit-no_profile,.fit-unassessed,.fit-pending,.fit-running,.fit-deferred,.fit-not_assessable { font-weight:500; }
+
+.fit-preliminary { color:#b5cafa; background:#202c43; border-color:#415577; }
+.fit-refresh[hidden] { display:none; }

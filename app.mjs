@@ -728,8 +728,16 @@ const FIT_LABELS={checking:"Checking",no_profile:"Profile unavailable",unassesse
 export function fitPresentation(personal, job, fingerprint) {
   const state = fitState(personal, job, fingerprint);
   const match = personal?.matches?.get(job.id);
+  if (personal?.loaded && !personal.loading && personal.profileAvailable && personal.source === "browser"
+      && personal.listingFreshness === "current" && match?.listingFreshness === "current"
+      && typeof job.descriptionText === "string" && job.descriptionText.trim()
+      && Number.isFinite(match.retrievalScore) && match.retrievalScore >= 0 && match.retrievalScore <= 1) {
+    const score = Math.round(match.retrievalScore * 100);
+    return { state: "preliminary", label: `~${score}/100`,
+      description: `Preliminary browser-local relevance · ${score}/100 · keyword and role signals` };
+  }
   const score = match?.qualificationScore ?? match?.score ?? match?.assessment?.qualification_score;
-  const labels = { checking: "Checking", no_profile: "Connect profile", unassessed: "Not assessed",
+  const labels = { checking: "Checking", no_profile: "Add CV", unassessed: "Not assessed",
     failed: "Failed", stale: "Outdated", current: "Current", pending: "Queued", running: "Running",
     deferred: "Deferred", not_assessable: "No description" };
   const validScore = Number.isInteger(score) && score >= 0 && score <= 100;
@@ -751,10 +759,10 @@ function renderPersonalFit(job, personal) {
   if (!personal?.loaded || personal.loading) {
     appendText(section, "p", "Checking for your saved private profile and match assessment…", "profile-note");
   } else if (!personal.profileAvailable) {
-    appendText(section, "p", "No saved profile was found in the connected runner or this browser. The public site cannot read private repository files directly.", "profile-note");
+    appendText(section, "p", "Save a CV or career text under Career profile to calculate Fit privately in this browser.", "profile-note");
   } else if (personal.source === "browser" && (!match || match.assessmentStatus !== "complete")) {
     const broad = Number.isFinite(match?.retrievalScore) ? ` Broad role relevance: ${Math.round(match.retrievalScore * 100)}%.` : "";
-    appendText(section, "p", `Your browser profile is saved, but this browser does not have a full qualification assessment for this posting.${broad} Connect the private Windows runner to assess it.`, "profile-note");
+    appendText(section, "p", `Fit is calculated privately in your browser from your saved profile and the posting.${broad} The estimate uses recognized skill and role signals.`, "profile-note");
   } else if (isStale) {
     appendText(section, "p", "⚠ Likely outdated: your CV or LinkedIn profile changed after this assessment. Reassess using the active profile.", "assessment-freshness assessment-stale");
   } else if (state === "current") {
@@ -788,8 +796,8 @@ function renderPersonalFit(job, personal) {
   action.textContent = "↻ Reassess fit";
   action.disabled = !personal?.loaded || personal?.loading || !personal?.runnerAvailable || !personal?.profileAvailable || !personal?.profileId || !Number.isInteger(personal?.profileVersion) || !["active","pending_absence"].includes(job.status);
   action.title = personal?.runnerAvailable ? "Reassess this posting with the active private profile" : "Start the private Windows Career Radar runner to reassess a role";
-  section.append(action);
-  if (!personal?.runnerAvailable) appendText(section, "p", "Targeted reassessment requires the private Windows runner; no profile text is sent to GitHub Pages.", "profile-note");
+  if (personal?.runnerAvailable) section.append(action);
+  if (!personal?.runnerAvailable) appendText(section, "p", "Browser estimates update when your saved profile or listings change. Your profile stays in this browser.", "profile-note");
   return section;
 }
 
@@ -978,6 +986,7 @@ function initialize() {
       profileId: candidate?.profile_id ?? value?.activeProfileId ?? null,
       profileVersion: candidate?.profile_version ?? null,
       profileSource: value?.profileSource ?? (source==="browser"?"browser_saved":"runner_saved"),
+      listingFreshness: value?.listingFreshness === "current" && value?.snapshot === appState.data?.generatedAt ? "current" : "stale",
       profileEvidence: value?.profileEvidence ?? null,
       matchingCoverage: value?.matchingCoverage ?? null,
       matches: new Map((Array.isArray(value?.matches) ? value.matches : []).map(match => [match.id ?? match.job_id, match])),
@@ -996,30 +1005,27 @@ function initialize() {
         if (localBackend) {
           const value = await privateRequest("/profile");
           apply(value, "runner", true);
-        } else {
+        } else if (sessionStorage.getItem("career-profile-token")) {
+          // A paired runner is optional. Ordinary browsing never contacts localhost.
           try {
             const bridge = await privateRequest("/bridge", null, 2_500);
-            if (bridge.available === true) {
-              const value = await privateRequest("/profile");
-              const browserValue=await (await import("./profile-browser.mjs")).readBrowserProfile().catch(()=>null);
-              const browserCandidate=browserValue?.profile?.candidate_profile;
-              const runnerCandidate=value?.profile?.candidate_profile;
-              // Never silently substitute a different or older runner candidate
-              // when the user has an explicitly selected saved browser profile.
-              if(browserCandidate && (!runnerCandidate || value.profileSource==="repository_summary"
-                    || browserCandidate.profile_id!==runnerCandidate.profile_id
-                    || browserCandidate.profile_version>runnerCandidate.profile_version)) {
-                if(browserCandidate.profile_id===runnerCandidate?.profile_id){
-                  const old=new Map((value.matches??[]).filter(m=>m.assessmentStatus==="complete"||m.assessmentFreshness==="stale").map(m=>[m.id,{...m,assessmentFreshness:"stale"}]));
-                  browserValue.matches=(browserValue.matches??[]).map(m=>old.get(m.id)??m);
-                }
-                apply(browserValue,"browser",false,true);
-              }else apply(value,"runner",true,true);
-            } else throw new Error("Private runner is unavailable.");
+            if (!bridge.ownerAuthorized) throw new Error("Runner pairing unavailable.");
+            const value = await privateRequest("/profile");
+            const browserValue = await (await import("./profile-browser.mjs")).readBrowserProfile().catch(() => null);
+            const browserCandidate = browserValue?.profile?.candidate_profile;
+            const runnerCandidate = value?.profile?.candidate_profile;
+            if (browserCandidate && (!runnerCandidate || value.profileSource === "repository_summary"
+                || browserCandidate.profile_id !== runnerCandidate.profile_id
+                || browserCandidate.profile_version > runnerCandidate.profile_version)) {
+              apply(browserValue, "browser", false, true);
+            } else apply(value, "runner", true, true);
           } catch {
             const value = await (await import("./profile-browser.mjs")).readBrowserProfile();
             apply(value, "browser", false);
           }
+        } else {
+          const value = await (await import("./profile-browser.mjs")).readBrowserProfile();
+          apply(value, "browser", false);
         }
       } catch {
         apply(null, "none", false);
@@ -1381,6 +1387,7 @@ function initialize() {
       refresh.dataset.reassessJob=job.id;refresh.textContent=runningFit.has(job.id)?"…":"↻";
       refresh.title=appState.personal.runnerAvailable?"Reassess this role using the active private profile":"Connect the private runner for full qualification assessment";
       refresh.setAttribute("aria-label","Reassess "+job.title);
+      refresh.hidden=!appState.personal.runnerAvailable;
       refresh.disabled=runningFit.has(job.id)||!appState.personal.loaded||appState.personal.loading||!appState.personal.runnerAvailable||!appState.personal.profileAvailable||!appState.personal.profileId||!Number.isInteger(appState.personal.profileVersion)||!["active","pending_absence"].includes(job.status);
       fit.append(refresh);row.append(fit);
       const actionCell = document.createElement("td");
@@ -1428,7 +1435,7 @@ function initialize() {
     const fitStatus=document.querySelector("#"+name+"-fit-profile");
     if(fitStatus){
       const person=appState.personal;
-      fitStatus.textContent=!person.loaded||person.loading?"Checking saved profile…":!person.profileAvailable?"No accessible saved profile · connect private runner or use saved browser profile":person.profileSource==="repository_summary"?"Fit based on repository career summary (full CV not available) · profile v"+person.profileVersion:person.runnerAvailable?"Private profile v"+person.profileVersion+" · ✓ current · ! outdated":"Saved browser profile · connect private runner for full fit assessments";
+      fitStatus.textContent=!person.loaded||person.loading?"Checking saved profile…":!person.profileAvailable?"Add a CV in Career profile to calculate Fit in your browser":person.profileSource==="repository_summary"?"Fit based on repository career summary (full CV not available) · profile v"+person.profileVersion:person.runnerAvailable?"Private profile v"+person.profileVersion+" · ✓ current · ! outdated":"Browser-local preliminary Fit · profile v"+person.profileVersion+" · ~ indicates an estimate";
     }
     if(fitStatus && appState.personal.runnerAvailable && appState.personal.profileEvidence){
       const evidence=appState.personal.profileEvidence, coverage=appState.personal.matchingCoverage;

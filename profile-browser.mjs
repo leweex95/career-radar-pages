@@ -412,7 +412,7 @@ export async function previewBrowserProfile(payload, file, runnerState = null) {
   return { profile, candidate_profile: candidateProfile };
 }
 
-async function refreshRanking(record, updated) {
+async function refreshRanking(record, updated, force = false) {
   try {
     if (!record.profile.candidate_profile) {
       record = { ...record, profile: { ...record.profile, candidate_profile: extractCandidateProfile({
@@ -428,7 +428,7 @@ async function refreshRanking(record, updated) {
       await store(record);
     }
     const data = await currentJobs();
-    if (record.snapshot === data.generatedAt && record.version === RANK_VERSION) {
+    if (!force && record.snapshot === data.generatedAt && record.version === RANK_VERSION) {
       return view(record, updated ? "Profile is unchanged. Existing rankings reused." : "");
     }
     const rules = await readRules();
@@ -514,5 +514,13 @@ export function saveBrowserProfile(payload, file) {
       }
     }
     return refreshRanking(record, changed);
+  });
+}
+
+export function recalculateBrowserProfile() {
+  return exclusive(async () => {
+    const record = await storedProfile();
+    if (!record) throw new Error("Save a career profile first.");
+    return refreshRanking(record, false, true);
   });
 }

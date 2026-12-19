@@ -154,6 +154,7 @@ preferenceForm.addEventListener("submit", async (event) => {
       render(await saveBrowserProfile(payload, null));
       if (localBackend) render(await request(payload));
       else if (runnerAvailable) render(await requestRunner(payload));
+      window.dispatchEvent(new Event("career-profile-changed"));
     }
     preferenceStatus.textContent = "Preferences saved separately from your qualifications.";
   } catch (error) {
@@ -432,7 +433,7 @@ function showRunnerConnection() {
     ? "Saved to the private Windows runner. Automatic matching and LinkedIn refresh use this profile."
     : bridgeConnected
       ? "Your browser profile is not active on the connected runner. Sync it here without uploading your CV again, or use the runner profile."
-      : "Runner not connected. Your saved profile stays in this browser. Reconnect here when the private app is available on this computer.";
+      : "Your profile and preliminary Fit scores stay in this browser. No runner is required.";
 }
 
 async function connectRunner() {
@@ -590,7 +591,7 @@ form.addEventListener("submit", async (event) => {
         const { saveBrowserProfile } = await import("./profile-browser.mjs");
         saved = await saveBrowserProfile(payload, cv);
         // A reviewed browser save is durable even if the bridge or pairing fails.
-        if (await connectRunner() && sessionStorage.getItem("career-profile-token")) {
+        if (sessionStorage.getItem("career-profile-token") && await connectRunner()) {
           try { saved = await importBrowserProfile(); }
           catch (error) { saved = { ...saved, notice: error.message || "Saved in browser only; sync is pending." }; }
         }
@@ -657,6 +658,13 @@ scoreStart.addEventListener("click", async () => {
   scoreList.replaceChildren();
   scoreStatus.textContent = "Running private profile matching across the collected job inventory…";
   try {
+    if (!localBackend && !runnerAvailable) {
+      const updated = await (await import("./profile-browser.mjs")).recalculateBrowserProfile();
+      render(updated);
+      scoreStatus.textContent = `${updated.matches.length} roles ranked locally in this browser.`;
+      window.dispatchEvent(new Event("career-profile-changed"));
+      return;
+    }
     scoreResult = await request({ qualifications: null }, "./api/score");
     scoreStatus.textContent = `${scoreResult.jobs.length} roles checked · ${scoreResult.counts.assessed} assessed · ${scoreResult.counts.reused} reused · ${scoreResult.counts.unassessed} left unassessed.`;
     for (const job of scoreResult.jobs) append(scoreList, "li", `${job.title} · ${job.status === "complete" ? `${job.qualificationScore}/100 qualification, ${job.preferenceScore}/100 preference` : job.status}`);
@@ -767,7 +775,7 @@ profileTab.addEventListener("click", async () => {
     if(localBackend) initial=await request();
     else {
       const browser=await import("./profile-browser.mjs");
-      const runner=await connectRunner()?await requestRunner().catch(()=>null):null;
+      const runner=sessionStorage.getItem("career-profile-token") && await connectRunner()?await requestRunner().catch(()=>null):null;
       const saved=await browser.readBrowserProfile().catch(()=>null);
       bridgeConnected = Boolean(runner);
       runnerAvailable = bridgeConnected && !prefersBrowser(saved, runner);
