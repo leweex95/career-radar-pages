@@ -321,7 +321,7 @@ export function careerEligibility(job) {
 
 // Visibility is independent of candidate eligibility and ranking. Do not remove
 // incomplete rows from the underlying archive: they remain recovery candidates.
-const FULL_DESCRIPTION_SOURCES = new Set(["ashby", "greenhouse", "lever"]);
+const FULL_DESCRIPTION_SOURCES = new Set(["ashby", "greenhouse", "lever", "smartrecruiters"]);
 function present(value) {
   return typeof value === "string" && value.trim() !== "" && !/^(?:unknown|not specified|not available|n\/a|unspecified|not disclosed|-)$/i.test(value.trim());
 }
@@ -616,7 +616,7 @@ function formatDate(value) {
 }
 
 export function sourceLabel(source) {
-  return ({greenhouse:"Greenhouse",lever:"Lever",ashby:"Ashby",career_page:"Employer career page",recruitee:"Recruitee",teamtailor:"Teamtailor",personio:"Personio",workable:"Workable",workday:"Workday",remote_rocketship:"Remote Rocketship",nofluffjobs:"No Fluff Jobs",wellfound:"Wellfound","All sources":"All sources"})[source] ?? "Other source";
+  return ({greenhouse:"Greenhouse",lever:"Lever",ashby:"Ashby",smartrecruiters:"SmartRecruiters",career_page:"Employer career page",recruitee:"Recruitee",teamtailor:"Teamtailor",personio:"Personio",workable:"Workable",workday:"Workday",remote_rocketship:"Remote Rocketship",nofluffjobs:"No Fluff Jobs",wellfound:"Wellfound","All sources":"All sources"})[source] ?? "Other source";
 }
 export function sourceProviders(data) {
   const providers=new Set(data.sources.map(row=>row.ats));
