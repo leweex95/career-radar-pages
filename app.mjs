@@ -736,7 +736,7 @@ export function fitPresentation(personal, job, fingerprint) {
       description: `Preliminary browser-local relevance · ${score}/100 · keyword and role signals` };
   }
   const score = match?.qualificationScore ?? match?.score ?? match?.assessment?.qualification_score;
-  const labels = { checking: "Checking", no_profile: "Add CV", unassessed: "Not assessed",
+  const labels = { checking: "Checking", no_profile: "Fit unavailable", unassessed: "Not assessed",
     failed: "Failed", stale: "Outdated", current: "Current", pending: "Queued", running: "Running",
     deferred: "Deferred", not_assessable: "No description" };
   const validScore = Number.isInteger(score) && score >= 0 && score <= 100;
@@ -1017,6 +1017,11 @@ function initialize() {
             if (!bridge.ownerAuthorized) throw new Error("Runner pairing unavailable.");
             const value = await privateRequest("/profile");
             const browserValue = await (await import("./profile-browser.mjs")).readBrowserProfile().catch(() => null);
+            if (!value?.profile) {
+              apply(await browserOrPublishedProfile(), "browser", false, true);
+              renderAll();
+              return;
+            }
             const browserCandidate = browserValue?.profile?.candidate_profile;
             const runnerCandidate = value?.profile?.candidate_profile;
             if (browserCandidate && (!runnerCandidate || value.profileSource === "repository_summary"
