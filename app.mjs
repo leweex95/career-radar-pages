@@ -264,7 +264,7 @@ export function filterSalaryRange(jobs, filters = {}, currency = "EUR", rates = 
   const min = filters.salaryMinimum === "" || filters.salaryMinimum == null ? null : Number(filters.salaryMinimum);
   const max = filters.salaryMaximum === "" || filters.salaryMaximum == null ? null : Number(filters.salaryMaximum);
   return jobs.filter(job => {
-    const range = convertedSalaryRange(job, currency, rates, filters.salaryPeriod || "month");
+    const range = convertedSalaryRange(job, currency, rates, filters.salaryPeriod || "year");
     if (!range) {
       const source = salarySource(job);
       const sourceHasRange = [job.salaryMin, job.salaryMax, source.minimum, source.maximum].some(value =>
@@ -946,7 +946,7 @@ function initialize() {
   const publication = document.querySelector("#publication-time");
   if (!publication) return;
   const filterNames = ["keywords", "query", "company", "source", "workplace", "geography", "includeUncertain", "status", "salary", "rating", "minimumRating", "showClosed", "salaryPeriod", "salaryMinimum", "salaryMaximum", "hideWithoutSalary"];
-  const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "remote", geography: "match", status: "", salary: "", rating: "", minimumRating: "", showClosed: false, salaryPeriod: "month", salaryMinimum: "", salaryMaximum: "", hideWithoutSalary: false });
+  const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "remote", geography: "match", status: "", salary: "", rating: "", minimumRating: "", showClosed: false, salaryPeriod: "year", salaryMinimum: "", salaryMaximum: "", hideWithoutSalary: false });
   const pageSize = 50;
   const views = {
     shortlist: { collection: "discovery", filters: { ...defaultFilters(), includeUncertain: true }, sortKey: "relevance", direction: "desc", expanded: new Set(), limit: pageSize },
@@ -1375,7 +1375,7 @@ function initialize() {
     // The base filter excludes numeric salary limits; reuse its result for
     // the slider bounds rather than re-running search on the whole collection.
     const rangeCandidates = filteredBase
-      .map(job => convertedSalaryRange(job, currency, rateData.rates, current.filters.salaryPeriod || "month"))
+      .map(job => convertedSalaryRange(job, currency, rateData.rates, current.filters.salaryPeriod || "year"))
       .filter(range => range && range.period === current.filters.salaryPeriod && range.min != null && range.max != null);
     const dynamicMax = Math.max(1000, Math.ceil(Math.max(0, ...rangeCandidates.map(range => range.max)) / 1000) * 1000);
     const minSlider = document.querySelector(`#${name}-salary-min-range`);
