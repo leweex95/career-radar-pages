@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-20T11:45:26.899481+00:00",
+  "generatedAt": "2026-12-20T12:53:48.395320+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -16,7 +16,7 @@
     {
       "id": "greenhouse/yld",
       "status": "healthy",
-      "checkedAt": "2026-12-19T09:55:05.094547Z",
+      "checkedAt": "2026-12-20T12:29:43.242330Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -27,18 +27,18 @@
     {
       "id": "greenhouse/cloudflare",
       "status": "healthy",
-      "checkedAt": "2026-12-19T09:55:05.094547Z",
+      "checkedAt": "2026-12-20T12:29:43.242330Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 561
+      "jobCount": 560
     },
     {
       "id": "lever/swissborg",
       "status": "healthy",
-      "checkedAt": "2026-12-19T09:55:05.094547Z",
+      "checkedAt": "2026-12-20T12:29:43.242330Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -49,7 +49,7 @@
     {
       "id": "lever/weloglobal",
       "status": "healthy",
-      "checkedAt": "2026-12-19T09:55:05.094547Z",
+      "checkedAt": "2026-12-20T12:29:43.242330Z",
       "reason": "Collection complete",
       "attempted": 5,
       "succeeded": 5,
@@ -60,7 +60,7 @@
     {
       "id": "ashby/n8n",
       "status": "healthy",
-      "checkedAt": "2026-12-19T09:55:05.094547Z",
+      "checkedAt": "2026-12-20T12:29:43.242330Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -71,7 +71,7 @@
     {
       "id": "ashby/coder",
       "status": "healthy",
-      "checkedAt": "2026-12-19T09:55:05.094547Z",
+      "checkedAt": "2026-12-20T12:29:43.242330Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -104,7 +104,7 @@
     {
       "id": "wellfound/public",
       "status": "healthy",
-      "checkedAt": "2026-12-19T14:13:08.801751Z",
+      "checkedAt": "2026-12-20T12:30:47.012821Z",
       "reason": "Configured role-search scans succeeded; full inventory not claimed",
       "attempted": 25,
       "succeeded": 25,
@@ -114,25 +114,27 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-20T06:54:15Z",
+    "checkedAt": "2026-12-20T12:48:29Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
     "status": "degraded",
-    "checkedAt": "2026-12-19T14:25:42Z",
+    "checkedAt": "2026-12-20T12:48:29Z",
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "running",
-    "checkedAt": "2026-12-20T06:54:15Z",
-    "reason": "Matching workflow running"
+    "status": "healthy",
+    "checkedAt": "2026-12-20T12:24:04Z",
+    "reason": "Matching finished; assessable queue settled",
+    "executionStatus": "complete",
+    "coverageStatus": "complete",
+    "pendingCount": 0,
+    "failedCount": 0,
+    "currentCount": 1891,
+    "assessableCount": 1891,
+    "llmCalls": 0
   },
   "history": [
-    {
-      "id": "greenhouse/yld",
-      "status": "unknown",
-      "at": "2026-12-05T23:17:29.941998+00:00"
-    },
     {
       "id": "greenhouse/cloudflare",
       "status": "unknown",
@@ -427,6 +429,11 @@
       "id": "matching",
       "status": "running",
       "at": "2026-12-20T11:39:53.364777+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "healthy",
+      "at": "2026-12-20T12:53:48.395320+00:00"
     }
   ]
 }
