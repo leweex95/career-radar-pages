@@ -28,8 +28,8 @@ export const TABLE_COLUMNS = [
 // never claims a personalized assessment or rejects an unrecognized role.
 export function discoveryPriority(job) {
   const title = String(job.title ?? "");
-  const ai = /\b(?:ai|ml|llm|machine learning|artificial intelligence|agentic|generative ai)\b/i.test(title);
-  const senior = /\b(?:senior|staff|principal|lead|head|director|vp|vice president|chief|manager)\b/i.test(title);
+  const ai = /\b(?:ai|ml|llm|genai|mlops|machine learning|artificial intelligence|agentic|generative ai)\b/i.test(title);
+  const senior = /\b(?:senior|staff|principal|lead|head|director|vp|vice president|chief|engineering manager)\b/i.test(title);
   const product = /\b(?:product manager|product owner|product management|head of product|director of product|vp of product|chief product officer|product lead)\b/i.test(title);
   const engineering = /\b(?:engineer|engineering|architect|scientist|researcher|research)\b/i.test(title);
   const leadership = /\b(?:head of|director of|vp of|vice president of|chief|engineering manager)\b/i.test(title);
