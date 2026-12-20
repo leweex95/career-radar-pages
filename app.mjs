@@ -24,6 +24,32 @@ export const TABLE_COLUMNS = [
   { key: "sourceFreshness", label: "Source last succeeded" },
 ];
 
+// A transparent discovery heuristic. It orders titles for exploration and
+// never claims a personalized assessment or rejects an unrecognized role.
+export function discoveryPriority(job) {
+  const title = String(job.title ?? "");
+  const ai = /\b(?:ai|ml|llm|machine learning|artificial intelligence|agentic|generative ai)\b/i.test(title);
+  const senior = /\b(?:senior|staff|principal|lead|head|director|vp|vice president|chief|manager)\b/i.test(title);
+  const product = /\b(?:product manager|product owner|product management|head of product|director of product|vp of product|chief product officer|product lead)\b/i.test(title);
+  const engineering = /\b(?:engineer|engineering|architect|scientist|researcher|research)\b/i.test(title);
+  const leadership = /\b(?:head of|director of|vp of|vice president of|chief|engineering manager)\b/i.test(title);
+  if (/\b(?:physician|medical|clinical|language specialist|video recording|recorder|data contributor|social worker|nurse|sales|recruiter|intern)\b/i.test(title)) return 0;
+  const role = product ? 40 : engineering && ai ? 38 : leadership && /\b(?:technology|engineering|technical|product|ai|ml)\b/i.test(title) ? 35 : 0;
+  if (!role) return 0;
+  return role + (senior ? 15 : 0) + (ai ? 12 : 0)
+    + (job.geographyDecision === "match" ? 3 : 0) + (job.status === "active" ? 1 : 0);
+}
+
+export function eligibilityPresentation(job) {
+  const decision = job.geographyDecision;
+  if (decision === "excluded") return "Outside EU";
+  if (decision !== "match") return "Uncertain · verify Hungary";
+  // An EU match alone does not establish that the employer hires in Hungary.
+  const location = String(job.locationOriginal ?? "");
+  if (/\b(?:hungary|budapest|magyarország)\b/i.test(location)) return "Hungary listed";
+  return "EU match · verify Hungary";
+}
+
 export function safeApplicationUrl(value) {
   if (typeof value !== "string") return null;
   try {
@@ -276,7 +302,8 @@ export function filterJobs(data, filters = {}, collection = data?.jobs) {
           && !provenance.some((item) => matchesSource(item.source, item.boardId))) return false;
     }
     if (filters.workplace && job.workplace !== filters.workplace) return false;
-    if (filters.geography && job.geographyDecision !== filters.geography) return false;
+    if (filters.geography && job.geographyDecision !== filters.geography
+        && !(filters.geography === "match" && filters.includeUncertain && job.geographyDecision === "uncertain")) return false;
     if (filters.status && job.status !== filters.status) return false;
     if (filters.roleFit && job.roleFit !== filters.roleFit) return false;
     if (filters.rating === "known" && rating == null) return false;
@@ -543,6 +570,11 @@ export function sortJobs(data, jobs, sortKey = "title", direction = "asc", salar
   const multiplier = direction === "desc" ? -1 : 1;
   const ranks = sortKey === "salary" ? new Map(jobs.map((job) => [job, salarySortValue(job, salaryOptions.currency ?? "EUR", salaryOptions.rates ?? {})])) : null;
   return [...jobs].sort((left, right) => {
+    if (sortKey === "relevance") {
+      return (discoveryPriority(left) - discoveryPriority(right)) * multiplier
+        || String(left.title).localeCompare(String(right.title), undefined, { sensitivity: "base" })
+        || String(left.id).localeCompare(String(right.id));
+    }
     if (ranks) {
       const first = ranks.get(left);
       const second = ranks.get(right);
@@ -836,6 +868,7 @@ function renderDetails(job, company, source, personal) {
   addDetailField(grid, "Source remote flag", job.sourceIsRemote === null ? null : String(job.sourceIsRemote));
   addDetailField(grid, "Interpreted work style", WORKPLACE_LABELS[job.workplace] ?? "Unspecified");
   addDetailField(grid, "Workplace evidence", job.workplaceEvidence);
+  addDetailField(grid, "Hungary eligibility", eligibilityPresentation(job));
   addDetailField(grid, "EU eligibility", GEOGRAPHY_LABELS[job.geographyDecision] ?? "Uncertain");
   addDetailField(grid, "Eligibility evidence", job.geographyEvidence);
   addDetailField(grid, "Salary as published", originalSalaryText(job.salaryOriginal));
@@ -912,11 +945,11 @@ function renderDetails(job, company, source, personal) {
 function initialize() {
   const publication = document.querySelector("#publication-time");
   if (!publication) return;
-  const filterNames = ["keywords", "query", "company", "source", "workplace", "geography", "status", "salary", "rating", "minimumRating", "showClosed", "salaryPeriod", "salaryMinimum", "salaryMaximum", "hideWithoutSalary"];
+  const filterNames = ["keywords", "query", "company", "source", "workplace", "geography", "includeUncertain", "status", "salary", "rating", "minimumRating", "showClosed", "salaryPeriod", "salaryMinimum", "salaryMaximum", "hideWithoutSalary"];
   const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "remote", geography: "match", status: "", salary: "", rating: "", minimumRating: "", showClosed: false, salaryPeriod: "month", salaryMinimum: "", salaryMaximum: "", hideWithoutSalary: false });
   const pageSize = 50;
   const views = {
-    shortlist: { collection: "discovery", filters: defaultFilters(), sortKey: "salary", direction: "desc", expanded: new Set(), limit: pageSize },
+    shortlist: { collection: "discovery", filters: { ...defaultFilters(), includeUncertain: true }, sortKey: "relevance", direction: "desc", expanded: new Set(), limit: pageSize },
     collected: { collection: "collectedJobs", filters: { ...defaultFilters(), showClosed: true }, sortKey: "title", direction: "asc", expanded: new Set(), limit: pageSize },
   };
   const controlSuffix = { salaryMinimum: "salary-min", salaryMaximum: "salary-max" };
@@ -1169,6 +1202,12 @@ function initialize() {
     });
     const tbody = document.querySelector(`#${name}-job-rows`);
     const sortControl = document.querySelector(`#${name}-compact-sort`);
+    if (name === "shortlist" && sortControl) {
+      const option = document.createElement("option");
+      option.value = "relevance:desc";
+      option.textContent = "Career relevance (title signals)";
+      sortControl.append(option);
+    }
     for (const column of TABLE_COLUMNS) {
       for (const [direction, wording] of [["asc", "ascending"], ["desc", "descending"]]) {
         const option = document.createElement("option");
@@ -1376,7 +1415,7 @@ function initialize() {
         if (column.key === "rating" && value !== "Not rated") {
           renderGlassdoorRating(cell, maps.companies.get(job.companyId), columnValue(job, maps, "rating"));
         } else {
-          cell.textContent = value;
+          cell.textContent = column.key === "geography" ? eligibilityPresentation(job) : value;
           if (column.key === "title") {
             const link = appendSafeLink(cell, job.jobUrl ?? job.applyUrl, value, "job-title-link");
             if (link) cell.replaceChildren(link);
@@ -1456,7 +1495,7 @@ function initialize() {
     const tableName = name === "collected" ? "collected postings" : "open postings";
     const shown = Math.min(current.limit, sorted.length);
     const matches = sorted.length < collection.length ? ` (${collection.length.toLocaleString()} total)` : "";
-    status.textContent = `Showing ${shown.toLocaleString()} of ${sorted.length.toLocaleString()} ${tableName}${matches} · sorted by ${TABLE_COLUMNS.find((column) => column.key === current.sortKey)?.label ?? current.sortKey} (${current.direction === "asc" ? "ascending" : "descending"})`;
+    status.textContent = `Showing ${shown.toLocaleString()} of ${sorted.length.toLocaleString()} ${tableName}${matches} · sorted by ${current.sortKey === "relevance" ? "career relevance (title signals)" : TABLE_COLUMNS.find((column) => column.key === current.sortKey)?.label ?? current.sortKey}`;
     const more = document.querySelector(`#${name}-show-more`);
     if (more) more.hidden = shown >= sorted.length;
     const compactSort = document.querySelector(`#${name}-compact-sort`);
