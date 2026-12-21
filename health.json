@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-21T11:10:04.250455+00:00",
+  "generatedAt": "2026-12-21T20:06:34.389341+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -82,7 +82,7 @@
     {
       "id": "remote_rocketship/daily",
       "status": "degraded",
-      "checkedAt": "2026-12-19T13:00:04.807295Z",
+      "checkedAt": "2026-12-21T15:13:06.841060Z",
       "reason": "Collection incomplete; prior inventory retained",
       "attempted": 1,
       "succeeded": 0,
@@ -93,13 +93,13 @@
     {
       "id": "nofluffjobs/hu",
       "status": "degraded",
-      "checkedAt": "2026-12-20T13:59:12.574583Z",
+      "checkedAt": "2026-12-21T15:15:03.820559Z",
       "reason": "Collection incomplete; prior inventory retained",
       "attempted": 10,
       "succeeded": 9,
       "failed": 1,
       "rateLimited": 0,
-      "jobCount": 154
+      "jobCount": 156
     },
     {
       "id": "wellfound/public",
@@ -114,24 +114,24 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-21T11:09:19Z",
+    "checkedAt": "2026-12-21T15:36:24Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
     "status": "degraded",
-    "checkedAt": "2026-12-21T10:55:15Z",
+    "checkedAt": "2026-12-21T15:29:04Z",
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
     "status": "healthy",
-    "checkedAt": "2026-12-21T11:09:19Z",
+    "checkedAt": "2026-12-21T15:36:24Z",
     "reason": "Matching finished; assessable queue settled",
     "executionStatus": "complete",
     "coverageStatus": "complete",
     "pendingCount": 0,
     "failedCount": 0,
-    "currentCount": 1782,
-    "assessableCount": 1782,
+    "currentCount": 1937,
+    "assessableCount": 1937,
     "llmCalls": 0
   },
   "history": [
