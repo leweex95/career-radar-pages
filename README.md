@@ -1,6 +1,8 @@
 ﻿# Career Radar Pages
 
-Static, source-backed job listings for AI Product Manager roles relevant to Europe.
+Static, source-backed professional vacancies across job functions and locations.
+Discovery and collected-postings views expose the public inventory. The existing
+workplace and geography filters can be cleared to explore other regions.
 The site is populated only from the private repository's validated allowlisted export.
 
 No matching AI Product Manager titles were present in the six authorized pilot boards
