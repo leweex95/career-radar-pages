@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-24T01:02:15.555368+00:00",
+  "generatedAt": "2026-12-24T08:19:35.316349+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -114,7 +114,7 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-24T00:07:51Z",
+    "checkedAt": "2026-12-24T02:47:55Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
@@ -124,14 +124,14 @@
   },
   "matching": {
     "status": "healthy",
-    "checkedAt": "2026-12-24T00:02:49Z",
+    "checkedAt": "2026-12-24T02:47:55Z",
     "reason": "Matching finished; assessable queue settled",
     "executionStatus": "complete",
     "coverageStatus": "complete",
     "pendingCount": 0,
     "failedCount": 0,
-    "currentCount": 2215,
-    "assessableCount": 2215,
+    "currentCount": 2223,
+    "assessableCount": 2223,
     "llmCalls": 0
   },
   "history": [
