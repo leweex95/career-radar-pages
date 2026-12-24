@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-23T23:24:34.115618+00:00",
+  "generatedAt": "2026-12-24T01:02:15.555368+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -114,8 +114,8 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-23T23:13:26Z",
-    "reason": "Recent runner job heartbeat; live inventory unavailable; job queued"
+    "checkedAt": "2026-12-24T00:07:51Z",
+    "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
     "status": "degraded",
@@ -123,23 +123,18 @@
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "degraded",
-    "checkedAt": "2026-12-23T22:56:04Z",
-    "reason": "Matching execution succeeded; assessments remain queued",
-    "executionStatus": "partial",
-    "coverageStatus": "partial",
-    "pendingCount": 74,
+    "status": "healthy",
+    "checkedAt": "2026-12-24T00:02:49Z",
+    "reason": "Matching finished; assessable queue settled",
+    "executionStatus": "complete",
+    "coverageStatus": "complete",
+    "pendingCount": 0,
     "failedCount": 0,
-    "currentCount": 2132,
-    "assessableCount": 2206,
+    "currentCount": 2215,
+    "assessableCount": 2215,
     "llmCalls": 0
   },
   "history": [
-    {
-      "id": "matching",
-      "status": "running",
-      "at": "2026-12-05T23:17:29.941998+00:00"
-    },
     {
       "id": "matching",
       "status": "healthy",
@@ -434,6 +429,11 @@
       "id": "matching",
       "status": "degraded",
       "at": "2026-12-23T23:24:34.115618+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "healthy",
+      "at": "2026-12-24T01:02:15.555368+00:00"
     }
   ]
 }
