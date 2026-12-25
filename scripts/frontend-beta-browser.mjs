@@ -172,7 +172,9 @@ try {
   await navigate(origin + "/?reload=1");
   await click("#profile-tab");
   await wait("document.querySelector('#profile-filename').textContent.includes('synthetic.txt')");
-  await click("#candidate-profile-create"); await upload("second.txt"); await click("#profile-submit");
+  await click("#candidate-profile-create");
+  await wait("document.querySelector('#profile-status').textContent.includes('Started a new private candidate profile')");
+  await upload("second.txt"); await click("#profile-submit");
   await wait("!document.querySelector('#profile-review-save').hidden");
   await click("#profile-review-save");
   await wait("document.querySelectorAll('#candidate-profile-select option').length === 2");
