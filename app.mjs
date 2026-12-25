@@ -6,9 +6,9 @@ const WORKPLACE_LABELS = {
 };
 
 const GEOGRAPHY_LABELS = {
-  match: "EU match",
+  match: "Published match",
   uncertain: "Uncertain",
-  excluded: "Outside EU",
+  excluded: "Outside published target",
 };
 
 export const TABLE_COLUMNS = [
@@ -42,7 +42,7 @@ export function discoveryPriority(job) {
 
 export function eligibilityPresentation(job) {
   const decision = job.geographyDecision;
-  if (decision === "excluded") return "Outside EU";
+  if (decision === "excluded") return "Outside published target";
   if (decision !== "match") return "Uncertain · verify Hungary";
   // An EU match alone does not establish that the employer hires in Hungary.
   const location = String(job.locationOriginal ?? "");
@@ -501,14 +501,14 @@ export function evaluateProfilePreferences(job, preferences) {
   if (country) {
     const name = countryNames.of(country);
     const listed = EUROPE_COUNTRIES.find(code => countryNames.of(code).toLowerCase() === location);
-    const status = listed === country ? "met" : listed || job.geographyDecision === "excluded" ? "excluded" : "uncertain";
-    criteria.push({ status, label: status === "met" ? `${name} listed`
-      : listed ? `${countryNames.of(listed)} listed`
-      : status === "excluded" ? "Outside target geography" : `Hiring in ${name} needs checking` });
+    const status = job.geographyDecision === "excluded" ? "excluded" : "uncertain";
+    criteria.push({ status, label: status === "excluded" ? "Outside published target geography"
+      : listed ? `${countryNames.of(listed)} advertised · hiring in ${name} needs checking`
+        : `Hiring in ${name} needs checking` });
   } else {
     const geography = job.geographyDecision ?? "uncertain";
-    criteria.push({ status: geography === "match" ? "met" : geography,
-      label: geography === "match" ? "Europe eligible" : geography === "excluded" ? "Outside target geography" : "Europe eligibility to verify" });
+    criteria.push({ status: geography === "match" ? "uncertain" : geography,
+      label: geography === "match" ? "Published European eligibility match · verify country" : geography === "excluded" ? "Outside target geography" : "Europe eligibility to verify" });
   }
   if (preferences.arrangement !== "any") {
     const met = arrangement === "remote" || (preferences.arrangement === "remote-hybrid" && arrangement === "hybrid");
@@ -653,7 +653,7 @@ function formatDate(value) {
 }
 
 export function sourceLabel(source) {
-  return ({greenhouse:"Greenhouse",lever:"Lever",ashby:"Ashby",smartrecruiters:"SmartRecruiters",career_page:"Employer career page",recruitee:"Recruitee",teamtailor:"Teamtailor",personio:"Personio",workable:"Workable",workday:"Workday",jobicy:"Jobicy",remote_rocketship:"Remote Rocketship",nofluffjobs:"No Fluff Jobs",wellfound:"Wellfound","All sources":"All sources"})[source] ?? "Other source";
+  return ({greenhouse:"Greenhouse",lever:"Lever",ashby:"Ashby",smartrecruiters:"SmartRecruiters",career_page:"Employer career page",recruitee:"Recruitee",teamtailor:"Teamtailor",personio:"Personio",workable:"Workable",workday:"Workday",remote_rocketship:"Remote Rocketship",nofluffjobs:"No Fluff Jobs",wellfound:"Wellfound","All sources":"All sources"})[source] ?? "Other source";
 }
 export function sourceProviders(data) {
   const providers=new Set(data.sources.map(row=>row.ats));
@@ -793,7 +793,7 @@ function renderPersonalFit(job, personal) {
     appendText(section, "p", "Save a CV or career text under Career profile to calculate Fit privately in this browser.", "profile-note");
   } else if (personal.source === "browser" && (!match || match.assessmentStatus !== "complete")) {
     const broad = Number.isFinite(match?.retrievalScore) ? ` Broad role relevance: ${Math.round(match.retrievalScore * 100)}%.` : "";
-    appendText(section, "p", `Fit is calculated in your browser from ${personal.profileSource === "published_cv" ? "your public CV" : "your saved profile"} and the posting.${broad} The estimate uses recognized skill and role signals.`, "profile-note");
+    appendText(section, "p", `Fit is calculated in your browser from your saved profile and the posting.${broad} The estimate uses recognized skill and role signals.`, "profile-note");
   } else if (isStale) {
     appendText(section, "p", "⚠ Likely outdated: your CV or LinkedIn profile changed after this assessment. Reassess using the active profile.", "assessment-freshness assessment-stale");
   } else if (state === "current") {
@@ -893,7 +893,7 @@ function renderDetails(job, company, source, personal) {
   const links = document.createElement("div");
   links.className = "detail-links";
   appendSafeLink(links, job.applyUrl, rocketship ? "Open Remote Rocketship listing" : "Open application", "primary-link");
-  if (!rocketship) appendSafeLink(links, job.jobUrl, job.source === "jobicy" ? "Jobicy source listing" : "Open source posting", "secondary-link");
+  if (!rocketship) appendSafeLink(links, job.jobUrl, "Open source posting", "secondary-link");
   appendSafeLink(links, company?.website, "Company website", "secondary-link");
   appendSafeLink(links, company?.glassdoorProfileUrl, "Glassdoor profile", "secondary-link");
   applicant.append(links);
@@ -998,7 +998,8 @@ function initialize() {
     if (payload) headers["Content-Type"] = "application/json";
     if (localBackend || ownerToken) headers["X-Career-Profile-Token"] = ownerToken || sessionStorage.getItem("career-profile-token") || "";
     try {
-      const base = localBackend ? "" : "http://127.0.0.1:8765";
+      if (!localBackend) throw new Error("Private runner access is unavailable on Pages.");
+      const base = "";
       const response = await fetch(`${base}/api${path}`, {
         method: payload ? "POST" : "GET", headers,
         body: payload ? JSON.stringify(payload) : undefined,
@@ -1025,57 +1026,26 @@ function initialize() {
     };
   }
 
-  async function browserOrPublishedProfile() {
-    const browser = await import("./profile-browser.mjs");
-    const saved = await browser.readBrowserProfile().catch(() => null);
-    return saved?.profile ? saved : browser.readPublishedCareerProfile(appState.data);
-  }
-
   async function loadPersonalAssessments(force = false) {
     const personal = appState.personal;
     if (personal.pending) return personal.pending;
     if (personal.loaded && !force) return;
     personal.loading = true;
-    const revision=profileLoadRevision;
-    const apply=(...args)=>{if(revision===profileLoadRevision)setPersonalProfile(...args);};
+    const revision = profileLoadRevision;
     personal.pending = (async () => {
       try {
-        if (localBackend) {
-          const value = await privateRequest("/profile");
-          apply(value, "runner", true);
-        } else if (sessionStorage.getItem("career-profile-token")) {
-          // A paired runner is optional. Ordinary browsing never contacts localhost.
-          try {
-            const bridge = await privateRequest("/bridge", null, 2_500);
-            if (!bridge.ownerAuthorized) throw new Error("Runner pairing unavailable.");
-            const value = await privateRequest("/profile");
-            const browserValue = await (await import("./profile-browser.mjs")).readBrowserProfile().catch(() => null);
-            if (!value?.profile) {
-              apply(await browserOrPublishedProfile(), "browser", false, true);
-              renderAll();
-              return;
-            }
-            const browserCandidate = browserValue?.profile?.candidate_profile;
-            const runnerCandidate = value?.profile?.candidate_profile;
-            if (browserCandidate && (!runnerCandidate || value.profileSource === "repository_summary"
-                || browserCandidate.profile_id !== runnerCandidate.profile_id
-                || browserCandidate.profile_version > runnerCandidate.profile_version)) {
-              apply(browserValue, "browser", false, true);
-            } else apply(value, "runner", true, true);
-          } catch {
-            const value = await browserOrPublishedProfile();
-            apply(value, "browser", false);
-          }
-        } else {
-          const value = await browserOrPublishedProfile();
-          apply(value, "browser", false);
-        }
+        const value = localBackend ? await privateRequest("/profile")
+          : await (await import("./profile-browser.mjs")).readBrowserProfile();
+        if (revision === profileLoadRevision) setPersonalProfile(value, localBackend ? "runner" : "browser", localBackend);
       } catch {
-        apply(null, "none", false);
+        if (revision === profileLoadRevision) setPersonalProfile(null, "none", false);
       }
       renderAll();
     })();
-    try { await personal.pending; } finally { personal.pending = null; if(revision!==profileLoadRevision){appState.personal.pending=null;void loadPersonalAssessments(true);} }
+    try { await personal.pending; } finally {
+      personal.pending = null;
+      if (revision !== profileLoadRevision) { appState.personal.pending = null; void loadPersonalAssessments(true); }
+    }
   }
 
   async function importSavedBrowserProfile(button) {
@@ -1282,6 +1252,12 @@ function initialize() {
     });
   });
 
+  const setupProfile = document.querySelector("#setup-profile");
+  setupProfile?.addEventListener("click", () => {
+    document.querySelector("#profile-tab")?.click();
+    document.querySelector("#profile-cv")?.focus();
+  });
+
   const tabs = [...document.querySelectorAll("[data-tab-target]")];
   tabs.forEach((tab, index) => {
     tab.addEventListener("keydown", (event) => {
@@ -1481,10 +1457,13 @@ function initialize() {
     const selectedCount=document.querySelector("#"+name+"-selected-count");if(selectedCount)selectedCount.textContent=selectedJobs.size+" selected";
     const importButton=document.querySelector("#"+name+"-panel [data-import-saved-profile]");
     if(importButton)importButton.hidden=!(appState.personal.source==="browser"&&appState.personal.bridgeAvailable&&appState.personal.profileAvailable);
+    if (name === "shortlist" && setupProfile) {
+      setupProfile.hidden = Boolean(appState.personal.profileAvailable);
+    }
     const fitStatus=document.querySelector("#"+name+"-fit-profile");
     if(fitStatus){
       const person=appState.personal;
-      fitStatus.textContent=!person.loaded||person.loading?"Checking profile…":!person.profileAvailable?"Fit unavailable · profile data could not be loaded":person.profileSource==="published_cv"?"Preliminary Fit based on your public CV · ~ indicates an estimate":person.profileSource==="repository_summary"?"Fit based on repository career summary (full CV not available) · profile v"+person.profileVersion:person.runnerAvailable?"Private profile v"+person.profileVersion+" · ✓ current · ! outdated":"Browser-local preliminary Fit · profile v"+person.profileVersion+" · ~ indicates an estimate";
+      fitStatus.textContent=!person.loaded||person.loading?"Checking profile…":!person.profileAvailable?"Add a career profile for preliminary Fit estimates.":person.profileSource==="repository_summary"?"Fit based on repository career summary (full CV not available) · profile v"+person.profileVersion:person.runnerAvailable?"Private profile v"+person.profileVersion+" · ✓ current · ! outdated":"Browser-local preliminary Fit · profile v"+person.profileVersion+" · ~ indicates an estimate";
     }
     if(fitStatus && appState.personal.runnerAvailable && appState.personal.profileEvidence){
       const evidence=appState.personal.profileEvidence, coverage=appState.personal.matchingCoverage;
@@ -1584,3 +1563,4 @@ function initialize() {
 }
 
 if (typeof document !== "undefined") initialize();
+

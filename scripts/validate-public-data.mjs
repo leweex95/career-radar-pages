@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 const TOP_KEYS = ["collectedJobs", "companies", "generatedAt", "jobs", "lastSuccessfulPublicationAt", "schemaVersion", "sources"];
 const V3_JOB_KEYS = ["applyUrl", "boardId", "closureReason", "companyId", "descriptionText", "geographyDecision", "geographyEvidence", "geographyReason", "id", "jobUrl", "locationOriginal", "roleFamily", "roleFit", "roleFitEvidence", "roleFitReason", "salaryOriginal", "source", "sourceIsRemote", "sourceWorkplaceType", "status", "title", "workplace", "workplaceEvidence"];
 const V4_EXTRA_KEYS = ["sourceJobId", "canonicalUrl", "employmentType", "contractType", "salaryMin", "salaryMax", "salaryCurrency", "salaryPeriod", "salaryBasis", "annualEurMin", "annualEurMax", "salaryDisclosureStatus", "firstSeenAt", "lastSeenAt", "publishedAt", "contentHash", "postingSchemaVersion", "sourceProvenance"];
-const PUBLIC_SOURCES = new Set(["greenhouse", "lever", "ashby", "remote_rocketship", "nofluffjobs", "wellfound"]);
+const PUBLIC_SOURCES = new Set(["greenhouse", "lever", "ashby", "remote_rocketship", "nofluffjobs", "wellfound", "jobicy"]);
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const exactKeys = (value, expected) => isRecord(value)
   && JSON.stringify(Object.keys(value).sort()) === JSON.stringify([...expected].sort());
@@ -16,6 +16,8 @@ const safeHttps = (value) => {
     return url.protocol === "https:" && Boolean(url.hostname) && !url.username && !url.password;
   } catch { return false; }
 };
+const validJobicyUrl = (value) => typeof value === "string" && /^https:\/\/jobicy\.com\/jobs\/[A-Za-z0-9_-]+\/?$/.test(value);
+const validJobicyBoard = (source, board) => source !== "jobicy" || board === "licensed-remote-jobs";
 const validTimestamp = (value, optional = false) => optional && value === null
   || typeof value === "string" && Number.isFinite(Date.parse(value)) && /(?:Z|[+-]\d\d:\d\d)$/i.test(value);
 const optionalText = (value) => value === null || typeof value === "string";
@@ -37,6 +39,10 @@ function validateJob(job, version, companyIds, seenIds) {
       || !`${job.title}\n${job.descriptionText}`.toLocaleLowerCase().includes(quote.toLocaleLowerCase()))
     || (["strong", "adjacent"].includes(job.roleFit) && !job.roleFitEvidence.length)) {
     throw new Error("Public posting is malformed or has ungrounded fit evidence.");
+  }
+  if (!validJobicyBoard(job.source, job.boardId) || (job.source === "jobicy" &&
+    (!validJobicyUrl(job.jobUrl) || job.applyUrl !== job.jobUrl || (version === 4 && job.canonicalUrl !== job.jobUrl)))) {
+    throw new Error("Public Jobicy posting has invalid board or canonical URL.");
   }
   for (const field of ["salaryOriginal", "locationOriginal", "geographyEvidence", "geographyReason", "workplaceEvidence", "closureReason", "sourceWorkplaceType", "roleFitReason"]) {
     if (!optionalText(job[field])) throw new Error(`Public posting field ${field} must be text or null.`);
@@ -66,7 +72,8 @@ function validateJob(job, version, companyIds, seenIds) {
     for (const origin of job.sourceProvenance) {
       if (!exactKeys(origin, ["source", "boardId", "sourceJobId", "canonicalUrl"])
         || !PUBLIC_SOURCES.has(origin.source) || !nonempty(origin.boardId) || !nonempty(origin.sourceJobId)
-        || !safeHttps(origin.canonicalUrl)) throw new Error("Public posting contains invalid source provenance.");
+        || !safeHttps(origin.canonicalUrl) || !validJobicyBoard(origin.source, origin.boardId)
+        || (origin.source === "jobicy" && !validJobicyUrl(origin.canonicalUrl))) throw new Error("Public posting contains invalid source provenance.");
     }
   }
   seenIds.add(job.id);
@@ -82,7 +89,7 @@ export function validatePublicDocument(data) {
   }
   for (const source of data.sources) {
     if (!exactKeys(source, ["ats", "boardId", "lastSuccessfulAt", "latestAttemptAt", "complete", "jobCount"])
-      || !PUBLIC_SOURCES.has(source.ats) || !nonempty(source.boardId) || typeof source.complete !== "boolean"
+      || !PUBLIC_SOURCES.has(source.ats) || !validJobicyBoard(source.ats, source.boardId) || !nonempty(source.boardId) || typeof source.complete !== "boolean"
       || (source.jobCount !== null && (!Number.isInteger(source.jobCount) || source.jobCount < 0))
       || !validTimestamp(source.lastSuccessfulAt, true) || !validTimestamp(source.latestAttemptAt, true)) {
       throw new Error("Public source metadata is invalid.");

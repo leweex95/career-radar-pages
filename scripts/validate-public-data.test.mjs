@@ -26,3 +26,23 @@ test("rejects ungrounded shortlist evidence", () => {
   job.roleFitEvidence = ["not present in the posting"];
   assert.throws(() => validatePublicDocument(data), /ungrounded fit evidence/);
 });
+
+test("accepts only licensed Jobicy boards and canonical links", () => {
+  const data = structuredClone(candidate);
+  const job = data.collectedJobs[0];
+  const url = "https://jobicy.com/jobs/123";
+  job.source = "jobicy";
+  job.boardId = "licensed-remote-jobs";
+  job.jobUrl = job.applyUrl = url;
+  if (data.schemaVersion === 4) {
+    job.canonicalUrl = url;
+    job.sourceProvenance = [{ source: "jobicy", boardId: job.boardId, sourceJobId: "123", canonicalUrl: url }];
+  }
+  assert.doesNotThrow(() => validatePublicDocument(data));
+  job.boardId = "private-pilot";
+  assert.throws(() => validatePublicDocument(data), /Jobicy posting/);
+  job.boardId = "licensed-remote-jobs";
+  job.jobUrl = "https://example.com/jobs/123";
+  job.applyUrl = job.jobUrl;
+  assert.throws(() => validatePublicDocument(data), /Jobicy posting/);
+});
