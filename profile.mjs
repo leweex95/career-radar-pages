@@ -12,6 +12,8 @@ const qualificationsJson = document.querySelector("#candidate-qualifications-jso
 const candidateSelectorBox = document.querySelector("#candidate-profile-selector");
 const candidateSelect = document.querySelector("#candidate-profile-select");
 const candidateCreate = document.querySelector("#candidate-profile-create");
+const candidateDelete = document.querySelector("#candidate-profile-delete");
+candidateDelete.hidden = document.querySelector('meta[name="career-profile-backend"]')?.content === "local";
 const link = document.querySelector("#profile-linkedin");
 const manualText = document.querySelector("#profile-manual-text");
 const linkedinNote = document.querySelector("#profile-linkedin-note");
@@ -35,64 +37,35 @@ const linkedinRecoveryMessage = document.querySelector("#linkedin-recovery-messa
 document.querySelector("#linkedin-recovery-close").addEventListener("click", () => linkedinRecoveryDialog.close());
 
 const localBackend = document.querySelector('meta[name="career-profile-backend"]')?.content === "local";
-const RUNNER_API = "http://127.0.0.1:8765/api";
-// Reachability and the selected profile's storage are different facts.
-let bridgeConnected = false;
 let runnerAvailable = false;
 const storageNote = document.querySelector("#profile-storage-note");
-const syncButton = document.querySelector("#profile-runner-sync");
-const useRunnerButton = document.querySelector("#profile-use-runner");
-const pairButton = document.querySelector("#profile-pair-pages");
-const PAGES = "https://leweex95.github.io/career-radar-pages/";
+const token = localBackend ? sessionStorage.getItem("career-profile-token") : null;
 if (localBackend) {
   ai.closest("label").hidden = false;
   document.querySelector("#profile-private-scoring").hidden = false;
-  document.querySelector("#profile-storage-note").textContent =
-    "Your CV and LinkedIn details are stored in the private Career Radar runner state. After you save a LinkedIn URL, the scheduled private workflow refreshes it and reranks open postings.";
-} else if (!localBackend) {
-  document.querySelector("#profile-storage-note").textContent =
-    "Your profile stays in this browser unless you connect the private Windows runner. Cross-device encrypted sync is not configured yet.";
+  storageNote.textContent = "Your CV is stored in the private local runner.";
+} else {
+  storageNote.textContent = "Your CV and preliminary matches stay in this browser. Review extracted evidence before saving. You can delete the profile at any time.";
+  document.querySelector("#profile-private-scoring").hidden = false;
+  document.querySelector("#profile-score-download").hidden = true;
 }
-const launchToken = localBackend && new URLSearchParams(location.hash.slice(1)).get("profile");
-if (launchToken) {
-  sessionStorage.setItem("career-profile-token", launchToken);
-  history.replaceState(null, "", location.pathname + location.search);
-}
-const token = localBackend ? sessionStorage.getItem("career-profile-token") : null;
-// Pairing is explicitly initiated in the already authenticated local dashboard.
-// The fragment is never part of an HTTP request; remove it from the visible URL.
-const pairToken = !localBackend && location.origin === new URL(PAGES).origin
-  && location.pathname === new URL(PAGES).pathname
-  && new URLSearchParams(location.hash.slice(1)).get("runner-pair");
-if (pairToken) {
-  history.replaceState(null, "", location.pathname + location.search + "#career-profile");
-  sessionStorage.setItem("career-profile-token", pairToken);
-}
-if (localBackend && token) {
-  pairButton.hidden = false;
-  pairButton.addEventListener("click", async () => {
-    try {
-      // Reuse the existing owner authorization, never a new unauthenticated grant.
-      await request();
-      const url = new URL(PAGES);
-      url.hash = new URLSearchParams({ "runner-pair": token }).toString();
-      const anchor = document.createElement("a");
-      anchor.href = url.href;
-      anchor.target = "_blank";
-      anchor.rel = "noopener noreferrer";
-      anchor.click();
-      status.textContent = "Pages pairing opened. Sync your saved profile there.";
-    } catch (error) {
-      status.textContent = "The local owner session is unavailable. Reopen its authorized launch link.";
-    }
-  });
-}
+function showRunnerConnection() {}
+async function requestRunner() { throw new Error("Private runner access is unavailable on Pages."); }
 let cv = null;
 let state = null;
 let visible = 20;
 let pendingReview = false;
 let pendingSignature = "";
 let pendingIdentity = null;
+
+function notifyProfileChanged() {
+  window.dispatchEvent(new Event("career-profile-changed"));
+  if (typeof BroadcastChannel !== "undefined") {
+    const channel = new BroadcastChannel("career-radar-profile");
+    channel.postMessage("changed");
+    channel.close();
+  }
+}
 
 function showEvidenceWarning(candidate) {
   const gaps = [];
@@ -117,28 +90,12 @@ const minimumPay = document.querySelector("#profile-minimum-pay");
 const preferenceStatus = document.querySelector("#profile-preference-status");
 let preferences = { country: "", arrangement: "remote", minimumPay: 0 };
 for (const [code, name] of profileCountries()) country.add(new Option(name, code));
-try {
-  const saved = JSON.parse(localStorage.getItem("career-radar-job-preferences"));
-  if (saved && [...country.options].some(option => option.value === saved.country)
-      && [...arrangement.options].some(option => option.value === saved.arrangement)
-      && Number.isInteger(saved.minimumPay) && saved.minimumPay >= 0 && saved.minimumPay <= 2_000_000) {
-    preferences = saved;
-  }
-} catch {
-  // Default preferences remain usable when browser storage is unavailable.
-}
 country.value = preferences.country;
 arrangement.value = preferences.arrangement;
 minimumPay.value = preferences.minimumPay || "";
 preferenceForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   preferences = { country: country.value, arrangement: arrangement.value, minimumPay: Number(minimumPay.value) };
-  try {
-    localStorage.setItem("career-radar-job-preferences", JSON.stringify(preferences));
-    preferenceStatus.textContent = "Job preferences saved.";
-  } catch {
-    preferenceStatus.textContent = "Preferences apply for this visit.";
-  }
   try {
     if (state?.profile?.candidate_profile) {
       const candidate = structuredClone(state.profile.candidate_profile);
@@ -154,7 +111,7 @@ preferenceForm.addEventListener("submit", async (event) => {
       render(await saveBrowserProfile(payload, null));
       if (localBackend) render(await request(payload));
       else if (runnerAvailable) render(await requestRunner(payload));
-      window.dispatchEvent(new Event("career-profile-changed"));
+      notifyProfileChanged();
     }
     preferenceStatus.textContent = "Preferences saved separately from your qualifications.";
   } catch (error) {
@@ -343,7 +300,7 @@ function render(next) {
       country.value = preferences.country;
       arrangement.value = preferences.arrangement;
       minimumPay.value = preferences.minimumPay || "";
-      try { localStorage.setItem("career-radar-job-preferences", JSON.stringify(preferences)); } catch { /* in-memory only */ }
+
     }
     const hasLinkedinDetails = Boolean(state.profile.linkedin_text || state.profile.linkedin_api_text);
     linkedinNote.textContent = hasLinkedinDetails
@@ -367,6 +324,15 @@ function render(next) {
       showEvidenceWarning(state.profile.candidate_profile);
     }
   } else {
+    preferences = { country: "", arrangement: "remote", minimumPay: 0 };
+    country.value = "";
+    arrangement.value = "remote";
+    minimumPay.value = "";
+    link.value = manualText.value = targets.value = qualificationsJson.value = "";
+    filename.textContent = "No CV saved.";
+    qualificationsReview.hidden = true;
+    download.disabled = true;
+    report.textContent = "Your analysis will appear after you save a reviewed profile.";
     qualifications.disabled = true;
     evidenceWarning.hidden = true;
   }
@@ -404,128 +370,6 @@ async function request(payload, endpoint = "./api/profile") {
   if (!response.ok) throw new Error(result.error);
   return result;
 }
-
-async function requestRunner(payload, path = "/profile", ownerToken = null, timeoutMs = payload ? 120_000 : 25_000) {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(`${RUNNER_API}${path}`, {
-      method: payload ? "POST" : "GET",
-      headers: { ...(payload ? { "Content-Type": "application/json" } : {}), ...(ownerToken ? { "X-Career-Profile-Token": ownerToken } : {}) },
-      body: payload ? JSON.stringify(payload) : undefined,
-      cache: "no-store",
-      signal: controller.signal,
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "The private runner rejected the request.");
-    return result;
-  } finally {
-    window.clearTimeout(timeout);
-  }
-}
-
-function showRunnerConnection() {
-  if (localBackend) return;
-  syncButton.hidden = runnerAvailable;
-  syncButton.textContent = bridgeConnected && state?.profile ? "Sync saved profile to runner" : "Connect private runner";
-  useRunnerButton.hidden = !bridgeConnected || runnerAvailable;
-  storageNote.textContent = runnerAvailable
-    ? "Saved to the private Windows runner. Automatic matching and LinkedIn refresh use this profile."
-    : bridgeConnected
-      ? "Your browser profile is not active on the connected runner. Sync it here without uploading your CV again, or use the runner profile."
-      : "Your profile and preliminary Fit scores stay in this browser. No runner is required.";
-}
-
-async function connectRunner() {
-  try {
-    bridgeConnected = (await requestRunner(undefined, "/bridge", null, 2_500)).available === true;
-  } catch {
-    bridgeConnected = false;
-  }
-  return bridgeConnected;
-}
-
-function prefersBrowser(saved, runner) {
-  const local = saved?.profile?.candidate_profile;
-  const remote = runner?.profile?.candidate_profile;
-  return Boolean(local && (!remote || runner.profileSource === "repository_summary"
-    || local.profile_id !== remote.profile_id || local.profile_version > remote.profile_version));
-}
-
-async function importBrowserProfile({ allowPrompt = false } = {}) {
-  const browser = await import("./profile-browser.mjs");
-  const record = await browser.exportBrowserProfileRecord();
-  const candidate = record.profile.candidate_profile;
-  let ownerToken = sessionStorage.getItem("career-profile-token");
-  if (!ownerToken && allowPrompt) {
-    ownerToken = window.prompt("Pair once using your local app’s Pair with Pages button, or enter its existing owner launch token. Your CV stays on this computer.");
-  }
-  if (!ownerToken) throw new Error("Saved in this browser only. Use Pair with Pages in your already-open local app, then click Sync saved profile to runner.");
-  const bridge = await requestRunner(undefined, "/bridge", ownerToken, 5_000);
-  if (bridge.ownerAuthorized !== true) {
-    sessionStorage.removeItem("career-profile-token");
-    throw new Error("Runner pairing expired. Use Pair with Pages in the local app again.");
-  }
-  const result = await requestRunner({ action: "import_saved", record }, "/profiles", ownerToken);
-  const remote = result?.profile?.candidate_profile;
-  if (result.profileSource !== "browser_imported" || result.activeProfileId !== candidate.profile_id
-      || remote?.profile_id !== candidate.profile_id || remote?.profile_version !== candidate.profile_version) {
-    throw new Error("The runner did not confirm the exact saved profile. Your browser copy is retained.");
-  }
-  sessionStorage.setItem("career-profile-token", ownerToken);
-  bridgeConnected = runnerAvailable = true;
-  return result;
-}
-
-syncButton.addEventListener("click", async () => {
-  syncButton.disabled = useRunnerButton.disabled = true;
-  try {
-    if (pendingReview) throw new Error("Save or finish reviewing your draft first.");
-    if (!await connectRunner()) throw new Error("The private runner is not reachable from this browser.");
-    const runner = await requestRunner();
-    const browser = await import("./profile-browser.mjs");
-    const saved = await browser.readBrowserProfile();
-    if (prefersBrowser(saved, runner)) {
-      const result = await importBrowserProfile({ allowPrompt: true });
-      render(result);
-      status.textContent = "Saved profile synchronized and activated on the private runner. Automatic matching will use it.";
-      window.dispatchEvent(new Event("career-profile-changed"));
-    } else {
-      runnerAvailable = true;
-      render(runner);
-      status.textContent = "Connected to the private runner.";
-    }
-  } catch (error) {
-    status.textContent = error.message || "Profile synchronization failed.";
-  } finally {
-    showRunnerConnection();
-    syncButton.disabled = useRunnerButton.disabled = false;
-  }
-});
-
-useRunnerButton.addEventListener("click", async () => {
-  try {
-    if (pendingReview) throw new Error("Save or finish reviewing your draft first.");
-    const next = await requestRunner();
-    if (!next.activeProfileId) throw new Error("The runner did not return an active profile.");
-    // Explicit owner selection. The browser's previous profile remains saved.
-    await (await import("./profile-browser.mjs")).setActiveBrowserProfile(next.activeProfileId);
-    bridgeConnected = runnerAvailable = true;
-    cv = null;
-    input.value = "";
-    render(next);
-    if (!next.profile) {
-      link.value = manualText.value = targets.value = "";
-      filename.textContent = "No CV saved.";
-      qualificationsJson.value = "";
-      qualificationsReview.hidden = true;
-    }
-    status.textContent = "Runner profile selected. Upload your CV and LinkedIn URL here, then review and save.";
-    window.dispatchEvent(new Event("career-profile-changed"));
-  } catch (error) {
-    status.textContent = error.message || "Runner profile could not be selected.";
-  } finally { showRunnerConnection(); }
-});
 
 function encodeFile(file) {
   return new Promise((resolve, reject) => {
@@ -590,19 +434,13 @@ form.addEventListener("submit", async (event) => {
       } else {
         const { saveBrowserProfile } = await import("./profile-browser.mjs");
         saved = await saveBrowserProfile(payload, cv);
-        // A reviewed browser save is durable even if the bridge or pairing fails.
-        if (sessionStorage.getItem("career-profile-token") && await connectRunner()) {
-          try { saved = await importBrowserProfile(); }
-          catch (error) { saved = { ...saved, notice: error.message || "Saved in browser only; sync is pending." }; }
-        }
+
       }
     }
     resetReview();
     render(saved);
-    if (localBackend || runnerAvailable) {
-      status.textContent = "Reviewed profile saved to private runner storage.";
-      window.dispatchEvent(new Event("career-profile-changed"));
-    }
+    status.textContent = localBackend ? "Reviewed profile saved to private runner storage." : "Reviewed profile saved in this browser.";
+    notifyProfileChanged();
     cv = null;
     input.value = "";
     removeLinkedin.checked = false;
@@ -688,7 +526,7 @@ async function refreshCandidateProfileOptions() {
   try {
     let rows = [];
     if (localBackend || runnerAvailable) {
-      const result = await requestRunner(undefined, "/profiles");
+      const result = await request(null, "./api/profiles");
       rows = result.profiles || [];
     } else {
       const { listBrowserProfiles } = await import("./profile-browser.mjs");
@@ -712,7 +550,7 @@ candidateSelect.addEventListener("change", async () => {
   submit.disabled = true;
   try {
     if (localBackend || runnerAvailable) {
-      const next = await requestRunner({ action: "activate", profile_id: id }, "/profiles");
+      const next = await request({ action: "activate", profile_id: id }, "./api/profiles");
       await (await import("./profile-browser.mjs")).setActiveBrowserProfile(id);
       render(next);
     } else {
@@ -722,6 +560,7 @@ candidateSelect.addEventListener("change", async () => {
     resetReview();
     render(state);
     exportStatus.textContent = "";
+    notifyProfileChanged();
   } catch (error) {
     status.textContent = error.message || "The selected profile could not be opened.";
   } finally {
@@ -735,7 +574,7 @@ candidateCreate.addEventListener("click", async () => {
   try {
     let id;
     if (localBackend || runnerAvailable) {
-      const created = await requestRunner({ action: "create" }, "/profiles");
+      const created = await request({ action: "create" }, "./api/profiles");
       id = created.profile_id;
       await (await import("./profile-browser.mjs")).setActiveBrowserProfile(id);
     } else {
@@ -761,11 +600,43 @@ candidateCreate.addEventListener("click", async () => {
     candidateSelectorBox.hidden = false;
     report.textContent = "Add a CV and review the extracted qualifications before saving this profile.";
     status.textContent = "Started a new private candidate profile. Your existing profiles remain saved.";
+    notifyProfileChanged();
   } catch (error) {
     status.textContent = error.message || "A new candidate profile could not be created.";
   } finally {
     if (localBackend) window.dispatchEvent(new Event("career-geography-profile-changed"));
   }
+});
+
+candidateDelete.addEventListener("click", async () => {
+  const id = candidateSelect.value;
+  if (!id || !window.confirm("Delete this profile and its saved matches from this browser? This cannot be undone.")) return;
+  candidateDelete.disabled = true;
+  try {
+    const browser = await import("./profile-browser.mjs");
+    await browser.deleteBrowserProfile(id);
+    const remaining = await browser.listBrowserProfiles();
+    const next = remaining.length ? await browser.activateBrowserProfile(remaining[0].id) : { profile: null, matches: [] };
+    cv = null;
+    input.value = link.value = manualText.value = targets.value = qualificationsJson.value = "";
+    filename.textContent = "No CV saved.";
+    qualificationsReview.hidden = true;
+    qualificationsReview.open = false;
+    resetReview();
+    render(next);
+    if (!next.profile) {
+      report.textContent = "Add a CV and review the extracted qualifications to create a profile.";
+      download.disabled = true;
+      qualifications.disabled = true;
+      list.replaceChildren();
+      matchCount.textContent = "";
+      more.hidden = true;
+    }
+    status.textContent = "Profile and saved matches deleted from this browser.";
+    notifyProfileChanged();
+  } catch (error) {
+    status.textContent = error.message || "The profile could not be deleted.";
+  } finally { candidateDelete.disabled = false; }
 });
 
 profileTab.addEventListener("click", async () => {
@@ -775,11 +646,7 @@ profileTab.addEventListener("click", async () => {
     if(localBackend) initial=await request();
     else {
       const browser=await import("./profile-browser.mjs");
-      const runner=sessionStorage.getItem("career-profile-token") && await connectRunner()?await requestRunner().catch(()=>null):null;
-      const saved=await browser.readBrowserProfile().catch(()=>null);
-      bridgeConnected = Boolean(runner);
-      runnerAvailable = bridgeConnected && !prefersBrowser(saved, runner);
-      initial = runnerAvailable ? runner : saved ?? {profile:null,matches:[]};
+      initial = await browser.readBrowserProfile();
     }
     render(initial);
     if (localBackend && initial.activeProfileId) {
@@ -791,6 +658,21 @@ profileTab.addEventListener("click", async () => {
     status.textContent = error.message || "Browser storage is unavailable.";
   }
 });
+if (typeof BroadcastChannel !== "undefined") {
+  const channel = new BroadcastChannel("career-radar-profile");
+  channel.addEventListener("message", async () => {
+    try {
+      const browser = await import("./profile-browser.mjs");
+      const next = await browser.readBrowserProfile();
+      cv = null;
+      input.value = "";
+      resetReview();
+      render(next);
+    } catch {
+      render({ profile: null, matches: [] });
+    }
+  });
+}
 window.addEventListener("career-profile-imported",()=>{if(!localBackend){state=null;profileTab.click();}});
 if (localBackend || location.hash === "#career-profile") profileTab.click();
 {
@@ -810,3 +692,4 @@ if (localBackend || location.hash === "#career-profile") profileTab.click();
     }
   }, 300_000);
 }
+

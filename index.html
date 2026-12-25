@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Discover roles from multiple job sources across Europe and compare disclosed salary.">
     <meta name="referrer" content="no-referrer">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' http://127.0.0.1:8765 https://api.frankfurter.dev https://raw.githubusercontent.com; img-src 'self' data:; base-uri 'self'; object-src 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.frankfurter.dev https://raw.githubusercontent.com; img-src 'self' data:; base-uri 'self'; object-src 'none'">
     <meta name="theme-color" content="#090e18">
     <title>Career Radar — Job Discovery in Europe</title>
     <link rel="icon" type="image/png" href="./assets/career-radar-logo.png">
@@ -65,16 +65,12 @@
     <section class="filters-panel profile-intake" aria-labelledby="profile-title">
       <h2 id="profile-title">Career profile</h2>
       <p id="profile-storage-note" class="profile-note">Save your CV here to calculate preliminary Fit privately in this browser. No installation or local command is required.</p>
-      <div class="profile-preferences">
-        <button id="profile-runner-sync" class="quiet-button" type="button" hidden>Connect private runner</button>
-        <button id="profile-use-runner" class="quiet-button" type="button" hidden>Use runner profile</button>
-        <button id="profile-pair-pages" class="quiet-button" type="button" hidden>Pair with Pages</button>
-      </div>
       <div class="profile-preferences" id="candidate-profile-selector" hidden>
         <label class="filter-control" for="candidate-profile-select">Active candidate profile
           <select id="candidate-profile-select"></select>
         </label>
         <button id="candidate-profile-create" class="quiet-button" type="button">Create another profile</button>
+        <button id="candidate-profile-delete" class="quiet-button danger-button" type="button">Delete selected profile</button>
       </div>
       <form id="profile-form">
         <label id="profile-drop" class="profile-drop" for="profile-cv">
@@ -183,7 +179,7 @@
           <div class="core-filter-layout">
             <fieldset><legend>Job preferences</legend><div class="primary-grid"><label class="filter-control" for="shortlist-source">Platform<select id="shortlist-source" aria-label="Platform"><option value="">All platforms</option></select></label>
 <label class="filter-control" for="shortlist-workplace">Work arrangement<select id="shortlist-workplace"><option value="">Any arrangement</option><option value="remote" selected>Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Not specified</option></select></label>
-<label class="filter-control" for="shortlist-geography">EU eligibility<select id="shortlist-geography"><option value="">Any eligibility</option><option value="match" selected>EU match</option><option value="uncertain">Uncertain</option><option value="excluded">Outside EU</option></select></label></div>
+<label class="filter-control" for="shortlist-geography">Geographic eligibility<select id="shortlist-geography"><option value="">Any eligibility</option><option value="match" selected>Published match</option><option value="uncertain">Uncertain</option><option value="excluded">Published exclusion</option></select></label></div>
               <label class="closed-check"><input id="shortlist-include-uncertain" type="checkbox" checked> Include uncertain eligibility for Hungary review</label></fieldset>
             <fieldset><legend>Compensation</legend><div class="salary-filter-block"><div class="compensation-grid"><label class="filter-control" for="shortlist-salary-currency">Currency<select id="shortlist-salary-currency"><option value="EUR" selected>EUR · €</option><option value="USD">USD · $</option><option value="HUF">HUF · Ft</option></select></label><label class="filter-control" for="shortlist-salary-period">Pay period
               <select id="shortlist-salary-period"><option value="year" selected>Annual</option><option value="month">Monthly</option><option value="week">Weekly</option><option value="day">Daily</option><option value="hour">Hourly</option></select>
@@ -211,7 +207,7 @@
 
         <section class="results-section" aria-labelledby="shortlist-heading">
           <div class="results-heading"><h2 id="shortlist-heading">Matching roles</h2></div>
-          <div class="fit-profile-line"><p class="fit-profile-status" id="shortlist-fit-profile" role="status">Checking private profile…</p><button class="quiet-button" type="button" data-import-saved-profile hidden>Use saved browser profile on runner</button></div>
+          <div class="fit-profile-line"><p class="fit-profile-status" id="shortlist-fit-profile" role="status">Checking local profile…</p><button class="quiet-button" id="setup-profile" type="button">Set up career profile</button><button class="quiet-button" type="button" data-import-saved-profile hidden>Use saved browser profile on runner</button></div>
           <div class="results-toolbar"><p id="shortlist-load-status" class="load-status" role="status" aria-live="polite">Loading validated job data…</p>          <label class="filter-control compact-sort">Sort by<select id="shortlist-compact-sort" aria-label="Sort by"></select></label></div>
           <div class="table-frame" role="region" aria-label="Filterable open job postings" tabindex="0">
             <table id="shortlist-table" role="table"><thead><tr>
@@ -222,7 +218,7 @@
               <th scope="col" data-sort-key="source" aria-sort="none"><button data-view="shortlist" data-sort-key="source" type="button">Platform <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="location" aria-sort="none"><button data-view="shortlist" data-sort-key="location" type="button">Location <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="workplace" aria-sort="none"><button data-view="shortlist" data-sort-key="workplace" type="button">Work style <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
-              <th scope="col" data-sort-key="geography" aria-sort="none"><button data-view="shortlist" data-sort-key="geography" type="button">EU eligibility <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
+              <th scope="col" data-sort-key="geography" aria-sort="none"><button data-view="shortlist" data-sort-key="geography" type="button">Geographic eligibility <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="rating" aria-sort="none"><button data-view="shortlist" data-sort-key="rating" type="button">Glassdoor <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="status" aria-sort="none"><button data-view="shortlist" data-sort-key="status" type="button">Status <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="sourceFreshness" aria-sort="none"><button data-view="shortlist" data-sort-key="sourceFreshness" type="button">Source success <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
@@ -244,7 +240,7 @@
           <div class="core-filter-layout">
             <fieldset><legend>Job preferences</legend><div class="primary-grid"><label class="filter-control" for="collected-source">Platform<select id="collected-source"><option value="">All platforms</option></select></label>
 <label class="filter-control" for="collected-workplace">Work arrangement<select id="collected-workplace"><option value="">Any arrangement</option><option value="remote" selected>Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Not specified</option></select></label>
-<label class="filter-control" for="collected-geography">EU eligibility<select id="collected-geography"><option value="">Any eligibility</option><option value="match" selected>EU match</option><option value="uncertain">Uncertain</option><option value="excluded">Outside EU</option></select></label></div></fieldset>
+<label class="filter-control" for="collected-geography">Geographic eligibility<select id="collected-geography"><option value="">Any eligibility</option><option value="match" selected>Published match</option><option value="uncertain">Uncertain</option><option value="excluded">Published exclusion</option></select></label></div></fieldset>
             <fieldset><legend>Compensation</legend><div class="salary-filter-block"><div class="compensation-grid"><label class="filter-control" for="collected-salary-currency">Currency<select id="collected-salary-currency"><option value="EUR" selected>EUR · €</option><option value="USD">USD · $</option><option value="HUF">HUF · Ft</option></select></label><label class="filter-control" for="collected-salary-period">Pay period
               <select id="collected-salary-period"><option value="year" selected>Annual</option><option value="month">Monthly</option><option value="week">Weekly</option><option value="day">Daily</option><option value="hour">Hourly</option></select>
             </label>
@@ -279,7 +275,7 @@
               <th scope="col" data-sort-key="source" aria-sort="none"><button data-view="collected" data-sort-key="source" type="button">Platform <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="location" aria-sort="none"><button data-view="collected" data-sort-key="location" type="button">Location <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="workplace" aria-sort="none"><button data-view="collected" data-sort-key="workplace" type="button">Work style <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
-              <th scope="col" data-sort-key="geography" aria-sort="none"><button data-view="collected" data-sort-key="geography" type="button">EU eligibility <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
+              <th scope="col" data-sort-key="geography" aria-sort="none"><button data-view="collected" data-sort-key="geography" type="button">Geographic eligibility <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="rating" aria-sort="none"><button data-view="collected" data-sort-key="rating" type="button">Glassdoor <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="status" aria-sort="none"><button data-view="collected" data-sort-key="status" type="button">Status <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
               <th scope="col" data-sort-key="sourceFreshness" aria-sort="none"><button data-view="collected" data-sort-key="sourceFreshness" type="button">Source success <span class="sort-indicator" aria-hidden="true">↕</span></button></th>
@@ -315,3 +311,4 @@
     <footer class="site-footer"><div class="shell footer-inner"><p>Only source-backed facts are shown. Unknown salary, rating, workplace, or eligibility is never estimated.</p><p>Career Radar</p></div></footer>
   </body>
 </html>
+

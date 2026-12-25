@@ -160,40 +160,25 @@ function initialize() {
   const workflow="https://github.com/leweex95/career-radar/actions/workflows/career-radar-daily.yml";
   const pair=panel.querySelector("#health-pair");
   const local=document.querySelector('meta[name="career-profile-backend"]')?.content==="local";
-  if(pair){pair.hidden=local;pair.addEventListener("click",async()=>{
-    const token=window.prompt("Enter the local Career Radar profile app launch token (the value after #profile=). It stays in this browser session and is sent only to localhost.");
-    if(!token)return;
-    pair.disabled=true;
-    try{
-      const response=await fetch("http://127.0.0.1:8765/api/bridge",{headers:{"X-Career-Profile-Token":token},cache:"no-store",signal:AbortSignal.timeout(6000)});
-      if(!response.ok||(await response.json()).ownerAuthorized!==true)throw Error("Local token rejected");
-      sessionStorage.setItem("career-profile-token",token);
-      recheckStatus.textContent="Local runner paired for this session. Re-check now dispatches directly.";
-      pair.textContent="Re-pair local runner";
-    }catch{recheckStatus.textContent="Could not pair. Start the private profile app, verify its launch token and allow localhost access.";}finally{pair.disabled=false;}
-  });}
-  recheck?.addEventListener("click",async()=>{
-    // GitHub Pages cannot dispatch a private workflow with anonymous credentials.
-    // Use the explicitly authenticated local profile app when available.
-    const token=sessionStorage.getItem("career-profile-token");
-    if(!token){
-      recheckStatus.textContent="Open Run workflow in GitHub to launch all provider checks.";
-      window.open(workflow,"_blank","noopener,noreferrer");void refresh();return;
-    }
-    recheck.disabled=true;
-    recheckStatus.textContent="Requesting production re-check…";
-    try{
-      const local=document.querySelector('meta[name="career-profile-backend"]')?.content==="local";
-      const response=await fetch((local?"":"http://127.0.0.1:8765")+"/api/health/recheck",{method:"POST",headers:{"Content-Type":"application/json","X-Career-Profile-Token":token},body:"{}",signal:AbortSignal.timeout(20000)});
-      const value=await response.json();
-      if(!response.ok||value.queued!==true)throw Error(value.error||"Re-check not dispatched");
-      recheckStatus.textContent="Collection requested. The health feed will update after verified results.";
-    }catch{
-      recheckStatus.replaceChildren(document.createTextNode("Direct re-check unavailable. "));
-      const link=document.createElement("a");link.href=workflow;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Run workflow in GitHub";recheckStatus.append(link);
-    }finally{recheck.disabled=false;void refresh();}
+  if (pair) pair.hidden = true;
+  if (recheck) recheck.hidden = !local;
+  if (local) recheck?.addEventListener("click", async () => {
+    const token = sessionStorage.getItem("career-profile-token");
+    if (!token) { recheckStatus.textContent = "Open the private local app to request a re-check."; return; }
+    recheck.disabled = true;
+    try {
+      const response = await fetch("./api/health/recheck", { method: "POST",
+        headers: { "Content-Type": "application/json", "X-Career-Profile-Token": token },
+        body: "{}", signal: AbortSignal.timeout(20000) });
+      const value = await response.json();
+      if (!response.ok || value.queued !== true) throw Error();
+      recheckStatus.textContent = "Collection requested. The health feed will update after verified results.";
+    } catch {
+      recheckStatus.textContent = "The local re-check could not be requested.";
+    } finally { recheck.disabled = false; void refresh(); }
   });
   refresh(); setInterval(refresh,30000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden) refresh();});
 }
 if(typeof document!=="undefined") initialize();
+
