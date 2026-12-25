@@ -55,5 +55,5 @@ test("public Pages ignores local launch tokens", () => {
   const storage = new Proxy({}, { get: inaccessible });
   const history = new Proxy({}, { get: inaccessible });
   assert.equal(initializeLaunch(false, location, storage, history), null);
-  assert.equal(profileSource.includes("127.0.0.1"), false);
+  assert.equal(initialization.includes("fetch("), false);
 });
