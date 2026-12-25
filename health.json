@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-25T07:37:53.361536+00:00",
+  "generatedAt": "2026-12-25T14:31:26.170835+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -16,7 +16,7 @@
     {
       "id": "greenhouse/yld",
       "status": "healthy",
-      "checkedAt": "2026-12-24T13:54:54.086993Z",
+      "checkedAt": "2026-12-25T13:46:40.727438Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -27,18 +27,18 @@
     {
       "id": "greenhouse/cloudflare",
       "status": "healthy",
-      "checkedAt": "2026-12-24T13:54:54.086993Z",
+      "checkedAt": "2026-12-25T13:46:40.727438Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 544
+      "jobCount": 542
     },
     {
       "id": "lever/swissborg",
       "status": "healthy",
-      "checkedAt": "2026-12-24T13:54:54.086993Z",
+      "checkedAt": "2026-12-25T13:46:40.727438Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -48,30 +48,30 @@
     },
     {
       "id": "lever/weloglobal",
-      "status": "degraded",
-      "checkedAt": "2026-12-24T13:54:54.086993Z",
-      "reason": "Collection incomplete; prior inventory retained",
-      "attempted": 6,
+      "status": "healthy",
+      "checkedAt": "2026-12-25T13:46:40.727438Z",
+      "reason": "Collection complete",
+      "attempted": 5,
       "succeeded": 5,
-      "failed": 1,
+      "failed": 0,
       "rateLimited": 0,
-      "jobCount": 421
+      "jobCount": 419
     },
     {
       "id": "ashby/n8n",
       "status": "healthy",
-      "checkedAt": "2026-12-24T13:54:54.086993Z",
+      "checkedAt": "2026-12-25T13:46:40.727438Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
       "failed": 0,
       "rateLimited": 0,
-      "jobCount": 76
+      "jobCount": 75
     },
     {
       "id": "ashby/coder",
       "status": "healthy",
-      "checkedAt": "2026-12-24T22:17:08.406408Z",
+      "checkedAt": "2026-12-25T13:46:40.727438Z",
       "reason": "Collection complete",
       "attempted": 1,
       "succeeded": 1,
@@ -103,48 +103,39 @@
     },
     {
       "id": "wellfound/public",
-      "status": "healthy",
-      "checkedAt": "2026-12-24T13:56:06.712868Z",
-      "reason": "Configured role-search scans succeeded; full inventory not claimed",
-      "attempted": 25,
-      "succeeded": 25,
+      "status": "degraded",
+      "checkedAt": "2026-12-25T13:47:41.268839Z",
+      "reason": "Listings retrieved; pagination boundary unverified",
+      "attempted": 27,
+      "succeeded": 27,
       "failed": 0,
-      "rateLimited": 0
+      "rateLimited": 0,
+      "jobCount": 628
     }
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-24T22:59:01Z",
-    "reason": "Recent runner job heartbeat; live inventory unavailable; job queued"
+    "checkedAt": "2026-12-25T14:02:18Z",
+    "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
     "status": "degraded",
-    "checkedAt": "2026-12-24T22:25:54Z",
+    "checkedAt": "2026-12-25T14:02:18Z",
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
     "status": "healthy",
-    "checkedAt": "2026-12-24T22:59:01Z",
+    "checkedAt": "2026-12-25T08:51:19Z",
     "reason": "Matching finished; assessable queue settled",
     "executionStatus": "complete",
     "coverageStatus": "complete",
     "pendingCount": 0,
     "failedCount": 0,
-    "currentCount": 2140,
-    "assessableCount": 2140,
+    "currentCount": 2167,
+    "assessableCount": 2167,
     "llmCalls": 0
   },
   "history": [
-    {
-      "id": "matching",
-      "status": "running",
-      "at": "2026-12-06T14:21:43.382815+00:00"
-    },
-    {
-      "id": "matching",
-      "status": "unavailable",
-      "at": "2026-12-06T14:27:19.877039+00:00"
-    },
     {
       "id": "greenhouse/yld",
       "status": "healthy",
@@ -434,6 +425,16 @@
       "id": "matching",
       "status": "healthy",
       "at": "2026-12-25T07:36:32.174235+00:00"
+    },
+    {
+      "id": "lever/weloglobal",
+      "status": "healthy",
+      "at": "2026-12-25T14:31:26.170835+00:00"
+    },
+    {
+      "id": "wellfound/public",
+      "status": "degraded",
+      "at": "2026-12-25T14:31:26.170835+00:00"
     }
   ]
 }
