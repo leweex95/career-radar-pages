@@ -39,6 +39,17 @@ document.querySelector("#linkedin-recovery-close").addEventListener("click", () 
 const localBackend = document.querySelector('meta[name="career-profile-backend"]')?.content === "local";
 let runnerAvailable = false;
 const storageNote = document.querySelector("#profile-storage-note");
+if (localBackend) {
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  if (fragment.has("profile")) {
+    try {
+      const launchToken = fragment.get("profile");
+      if (launchToken) sessionStorage.setItem("career-profile-token", launchToken);
+    } finally {
+      history.replaceState(history.state, "", location.pathname + location.search);
+    }
+  }
+}
 const token = localBackend ? sessionStorage.getItem("career-profile-token") : null;
 if (localBackend) {
   ai.closest("label").hidden = false;
