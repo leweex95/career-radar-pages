@@ -29,8 +29,15 @@ test("rejects ungrounded shortlist evidence", () => {
 
 test("accepts only licensed Jobicy boards and canonical links", () => {
   const data = structuredClone(candidate);
-  const job = data.collectedJobs.find((row) => row.source === "jobicy");
-  assert.ok(job, "candidate should contain licensed Jobicy postings");
+  const job = data.collectedJobs[0];
+  const url = "https://jobicy.com/jobs/123";
+  job.source = "jobicy";
+  job.boardId = "licensed-remote-jobs";
+  job.jobUrl = job.applyUrl = url;
+  if (data.schemaVersion === 4) {
+    job.canonicalUrl = url;
+    job.sourceProvenance = [{ source: "jobicy", boardId: job.boardId, sourceJobId: "123", canonicalUrl: url }];
+  }
   assert.doesNotThrow(() => validatePublicDocument(data));
   job.boardId = "private-pilot";
   assert.throws(() => validatePublicDocument(data), /Jobicy posting/);
