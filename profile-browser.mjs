@@ -125,22 +125,6 @@ export async function activateBrowserProfile(id) {
   return readBrowserProfile();
 }
 
-export function deleteBrowserProfile(id) {
-  return exclusive(async () => {
-    if (typeof id !== "string" || !id || [ENTRY, ACTIVE_KEY].includes(id)) throw new Error("Select a valid profile.");
-    const db = await openStorage();
-    const active = await activeProfileKey();
-    await new Promise((resolve, reject) => {
-      const transaction = db.transaction("profiles", "readwrite");
-      const objects = transaction.objectStore("profiles");
-      objects.delete(id);
-      if (active === id) objects.delete(ACTIVE_KEY);
-      transaction.oncomplete = resolve;
-      transaction.onabort = () => reject(new Error("The browser could not delete this profile."));
-    });
-  });
-}
-
 function exclusive(action) {
   return globalThis.navigator?.locks ? navigator.locks.request("career-radar-profile", action) : action();
 }
@@ -279,9 +263,8 @@ export function browserConstraintOutcomes(job, constraints = {}) {
   });
   const broadLocation = actual => !actual.trim() || /\b(?:eu|europe|emea|worldwide|global|anywhere)\b/i.test(actual);
   if (constraints.locations?.length) {
-    const hiring = Array.isArray(job.hiringCountries) ? job.hiringCountries.join(" ").toLowerCase() : "";
-    result.geography = { status: job.geographyDecision === "excluded" ? "unsatisfied"
-      : hiring && checkLocation(constraints.locations, hiring) ? "satisfied" : "unknown" };
+    const location = String(job.locationOriginal ?? "").toLowerCase();
+    result.geography = { status: checkLocation(constraints.locations, location) ? "satisfied" : broadLocation(location) ? "unknown" : "unsatisfied" };
   }
   if (constraints.workplace_arrangements?.length) {
     const workplace = job.sourceWorkplaceType ?? job.workplace ?? (job.sourceIsRemote ? "remote" : "unknown");
@@ -540,4 +523,45 @@ export function recalculateBrowserProfile() {
     if (!record) throw new Error("Save a career profile first.");
     return refreshRanking(record, false, true);
   });
+}
+
+// Public CV fallback keeps the dashboard usable when no browser profile exists.
+// This snapshot contains only text already published in the public CV.
+const PUBLIC_CV_URL = "https://leweex95.github.io/curriculum_vitae/";
+let publishedProfilePromise;
+let publishedSnapshot;
+
+export function extractPublishedCareerText(markup) {
+  const document = new DOMParser().parseFromString(markup, "text/html");
+  return ["about", "highlights", "experience", "skills", "education"].flatMap(id =>
+    Array.from(document.querySelectorAll(`section#${id} h3, section#${id} h4, section#${id} p,
+      section#${id} li, section#${id} .skill-name, section#${id} .skill-description`),
+      element => element.textContent.trim()).filter(Boolean)).join("\n");
+}
+
+export function readPublishedCareerProfile(data) {
+  if (publishedProfilePromise && publishedSnapshot === data.generatedAt) return publishedProfilePromise;
+  publishedSnapshot = data.generatedAt;
+  publishedProfilePromise = (async () => {
+    let cvText = "";
+    // The CV and dashboard share the same GitHub Pages origin.
+    if (globalThis.location?.origin === "https://leweex95.github.io") {
+      try {
+        const response = await fetch(PUBLIC_CV_URL, { signal: AbortSignal.timeout(3000) });
+        if (response.ok) {
+          const extracted = extractPublishedCareerText(await response.text());
+          if (extracted.length > 200) cvText = extracted;
+        }
+      } catch { /* published CV unavailable */ }
+    }
+    if (!cvText) return null;
+    const candidate = extractCandidateProfile({ cvText, filename: "Published CV", targets: "" });
+    const profile = { candidate_profile: candidate, targets: "" };
+    const rules = await readRules();
+    const { found, rolePatterns, targetPatterns } = describeProfile(profile, rules);
+    const result = rank(data, profile, rules.skills, found, rolePatterns, targetPatterns);
+    return { ...result, profile, profileSource: "published_cv", snapshot: data.generatedAt,
+      listingFreshness: "current", notice: "Preliminary Fit uses the public CV." };
+  })().catch(error => { publishedProfilePromise = null; throw error; });
+  return publishedProfilePromise;
 }
