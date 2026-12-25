@@ -527,3 +527,22 @@ export function recalculateBrowserProfile() {
 
 // Public CV fallback keeps the dashboard usable when no browser profile exists.
 // This snapshot contains only text already published in the public CV.
+
+export async function deleteBrowserProfile(id) {
+  const profiles = await listBrowserProfiles();
+  if (!profiles.some(profile => profile.id === id)) throw new Error("Select a saved profile to delete.");
+  const db = await openStorage();
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction("profiles", "readwrite");
+    const objects = transaction.objectStore("profiles");
+    objects.delete(id);
+    if (profiles.find(profile => profile.id === id)?.active) {
+      const next = profiles.find(profile => profile.id !== id);
+      if (next) objects.put(next.id, ACTIVE_KEY);
+      else objects.delete(ACTIVE_KEY);
+    }
+    transaction.oncomplete = resolve;
+    transaction.onabort = () => reject(new Error("The browser profile could not be deleted."));
+  });
+  return readBrowserProfile();
+}
