@@ -481,3 +481,15 @@ button, input, select, summary { transition: border-color .16s ease, background-
 
 .fit-preliminary { color:#b5cafa; background:#202c43; border-color:#415577; }
 .fit-refresh[hidden] { display:none; }
+
+
+/* Local profile controls and onboarding */
+.danger-button { color: #ffb7b7; border-color: #70464e; }
+.danger-button:hover { border-color: #ffb7b7; }
+#setup-profile { min-height: 2rem; }
+#candidate-qualifications-json { min-height: 12rem; font-family: ui-monospace, monospace; }
+@media (max-width: 600px) {
+  .profile-preferences { gap: .75rem; }
+  .profile-intake button, .profile-preferences button { min-height: 2.75rem; }
+  .profile-preferences .filter-control { min-width: 0; }
+}

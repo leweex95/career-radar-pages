@@ -19,7 +19,8 @@ const KEYS = ["career-radar-exchange-rates-v1", "career-radar-selected-job-ids",
 export function isolateSource(name, source, pr = PR) {
   const namespace = "career-radar-staging-pr-" + pr;
   if (name === "index.html") {
-    if (!source.includes('http://127.0.0.1:8765 https://api.frankfurter.dev')) throw Error("Unexpected preview CSP");
+    if (!source.includes("connect-src 'self' https://api.frankfurter.dev")
+        && !source.includes('http://127.0.0.1:8765 https://api.frankfurter.dev')) throw Error("Unexpected preview CSP");
     return source.replace("http://127.0.0.1:8765 https://api.frankfurter.dev", "https://api.frankfurter.dev")
       .replace("<title>", '<meta name="robots" content="noindex,nofollow"><title>STAGING · ')
       .replace('<span>Career Radar</span>', '<span>Career Radar <small class="preview-label">STAGING · PR #' + pr + '</small></span>')
@@ -72,3 +73,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!process.argv[2] || !process.argv[3]) throw Error("Usage: build-staging-preview.mjs source output");
   buildPreview(process.argv[2],process.argv[3],process.argv[4]===undefined?PR:Number(process.argv[4]),process.argv[5]??COMMIT);
 }
+
