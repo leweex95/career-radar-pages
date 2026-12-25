@@ -697,7 +697,7 @@ async function refreshCandidateProfileOptions() {
     }
     candidateSelect.replaceChildren();
     for (const row of rows) candidateSelect.add(new Option(row.profile_name || row.name, row.profile_id || row.id));
-    const activeId = state?.profile?.candidate_profile?.profile_id;
+    const activeId = rows.find(row => row.active)?.id ?? state?.profile?.candidate_profile?.profile_id;
     if (activeId && [...candidateSelect.options].some(option => option.value === activeId)) candidateSelect.value = activeId;
     candidateSelectorBox.hidden = rows.length === 0;
     candidateDelete.hidden = localBackend || runnerAvailable || rows.length === 0;
