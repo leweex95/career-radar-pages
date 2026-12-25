@@ -125,7 +125,7 @@ try {
       try { if (await evaluate(expression)) return; } catch {}
       await new Promise(r => setTimeout(r, 100));
     }
-    throw Error("Timed out: " + expression);
+    throw Error("Timed out: " + expression + " · status: " + await evaluate("document.querySelector('#profile-status')?.textContent"));
   }
   const click = selector => evaluate("document.querySelector(" + JSON.stringify(selector) + ").click()");
   const size = (width, height) => send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
@@ -157,11 +157,14 @@ try {
   await screenshot("mobile-profile");
   await size(1440, 950);
   for (const name of ["synthetic.pdf", "synthetic.docx", "synthetic.txt"]) {
+    console.log("Uploading", name);
     await upload(name); await click("#profile-submit");
     await wait("!document.querySelector('#profile-review-save').hidden");
+    console.log("Review ready", name);
     await click("#profile-review-save");
     await wait("document.querySelector('#profile-status').textContent.includes('saved')");
   }
+  console.log("CV saves complete");
   await click("#shortlist-tab");
   await evaluate("document.querySelector('#shortlist-keywords').value='AI Product';document.querySelector('#shortlist-keywords').dispatchEvent(new Event('input',{bubbles:true}))");
   await wait("document.querySelector('#shortlist-load-status').textContent.includes('Showing')");
@@ -187,7 +190,17 @@ try {
   assert.deepEqual(exceptions, []);
   assert.ok(!requests.some(url => /127\.0\.0\.1:8765|curriculum_vitae/.test(url)), "unexpected private endpoint or owner CV request");
   console.log("Synthetic PDF, DOCX, text, review, persistence, separation, deletion, filters and mobile checks passed.");
+} catch (error) {
+  console.error("Browser verification failed:", error);
+  throw error;
 } finally {
-  socket?.close(); chrome.kill(); server.close();
-  await rm(temp, { recursive: true, force: true });
+  socket?.close();
+  await new Promise(resolve => {
+    if (chrome.exitCode !== null) return resolve();
+    chrome.once("exit", resolve);
+    chrome.kill();
+    setTimeout(resolve, 2000).unref();
+  });
+  server.close();
+  await rm(temp, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }).catch(() => {});
 }
