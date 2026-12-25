@@ -46,3 +46,20 @@ test("accepts only licensed Jobicy boards and canonical links", () => {
   job.applyUrl = job.jobUrl;
   assert.throws(() => validatePublicDocument(data), /Jobicy posting/);
 });
+
+test("accepts only licensed Remote OK boards and original listing links", () => {
+  const data = structuredClone(candidate);
+  const job = data.collectedJobs[0];
+  const url = "https://remoteok.com/remote-jobs/remote-product-manager-123";
+  job.source = "remoteok";
+  job.boardId = "licensed-public-api";
+  job.jobUrl = job.applyUrl = job.canonicalUrl = url;
+  job.sourceJobId = "123";
+  job.sourceProvenance = [{ source: "remoteok", boardId: job.boardId, sourceJobId: "123", canonicalUrl: url }];
+  assert.doesNotThrow(() => validatePublicDocument(data));
+  job.boardId = "unreviewed";
+  assert.throws(() => validatePublicDocument(data), /Remote OK posting/);
+  job.boardId = "licensed-public-api";
+  job.jobUrl = job.applyUrl = job.canonicalUrl = "https://example.com/remote-jobs/remote-product-manager-123";
+  assert.throws(() => validatePublicDocument(data), /Remote OK posting/);
+});
