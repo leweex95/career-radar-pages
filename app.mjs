@@ -493,6 +493,14 @@ export function profileCountries() {
   return EUROPE_COUNTRIES.map(code => [code, countryNames.of(code)]).sort((a, b) => a[1].localeCompare(b[1]));
 }
 
+export function publishedHiringCountries(job) {
+  if (job.source !== "euro_remote"
+      || !["source_hiring_countries", "source_hiring_countries_mixed"].includes(job.geographyReason)
+      || typeof job.geographyEvidence !== "string"
+      || !/^[A-Z]{2}(?:, [A-Z]{2})*$/.test(job.geographyEvidence)) return [];
+  return job.geographyEvidence.split(", ");
+}
+
 export function evaluateProfilePreferences(job, preferences) {
   const criteria = [];
   const arrangement = job.workplace ?? "unknown";

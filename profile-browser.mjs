@@ -1,4 +1,4 @@
-import { careerEligibility, compareCandidateMatches, profileCountries, validatePublicData } from "./app.mjs";
+import { careerEligibility, compareCandidateMatches, profileCountries, publishedHiringCountries, validatePublicData } from "./app.mjs";
 import { extractCandidateProfile, renderCandidateReport, validateCandidateProfile } from "./candidate-intelligence.mjs";
 
 const MAX_TEXT = 80_000;
@@ -6,7 +6,7 @@ const MAX_FILE = 8_000_000;
 const OPEN_STATUSES = new Set(["active", "pending_absence"]);
 const ENTRY = "current";
 const ACTIVE_KEY = "__active_candidate_profile__";
-const RANK_VERSION = 4;
+const RANK_VERSION = 5;
 const COUNTRY_OPTIONS = profileCountries();
 let database;
 let rulePromise;
@@ -327,6 +327,7 @@ export function rank(data, profile, skills, found, rolePatterns, targetPatterns 
       qualificationScore: null, mandatoryAssessment: "unknown", preferenceScore,
       constraints, retrievalScore: required.length ? matched.length / required.length : (roleSignals.length + preferred.length ? 0.25 : 0),
       eligibility: careerEligibility(job), geographyDecision: job.geographyDecision, location: job.locationOriginal,
+      hiringCountries: publishedHiringCountries(job),
       workplace: job.workplace, source: job.source, salary: job.salaryOriginal,
       matched: [...new Set(matched)].sort(), gaps: [], unknown: required.filter(name => !found.has(name)).sort(),
       transferableStrengths: [...new Set(roleSignals)].slice(0, 8),
