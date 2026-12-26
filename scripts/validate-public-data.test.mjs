@@ -62,6 +62,9 @@ test("accepts only canonical Remote OK and metadata-only Arbeitnow records", () 
       job.sourceProvenance = [{ source, boardId, sourceJobId: job.sourceJobId, canonicalUrl: url }];
     }
     assert.doesNotThrow(() => validatePublicDocument(data));
+    job.boardId = "unreviewed";
+    assert.throws(() => validatePublicDocument(data), /feed posting/);
+    job.boardId = boardId;
     job.jobUrl = job.applyUrl = "https://example.com/jobs/123";
     assert.throws(() => validatePublicDocument(data), /feed posting/);
     if (source === "arbeitnow") {

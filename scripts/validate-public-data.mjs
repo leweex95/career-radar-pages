@@ -51,7 +51,8 @@ function validateJob(job, version, companyIds, seenIds) {
     || (["strong", "adjacent"].includes(job.roleFit) && !job.roleFitEvidence.length)) {
     throw new Error("Public posting is malformed or has ungrounded fit evidence.");
   }
-  if (!validFeedBoard(job.source, job.boardId)
+  if ((job.source === "remoteok" && version !== 4)
+    || !validFeedBoard(job.source, job.boardId)
     || (["jobicy", "remoteok", "arbeitnow"].includes(job.source) &&
       (!validFeedUrl(job.source, job.jobUrl) || job.applyUrl !== job.jobUrl || (version === 4 && job.canonicalUrl !== job.jobUrl)))
     || (job.source === "arbeitnow" && (job.descriptionText || job.roleFitReason || job.roleFitEvidence.length))) {
