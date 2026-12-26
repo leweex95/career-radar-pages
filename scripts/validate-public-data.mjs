@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 const TOP_KEYS = ["collectedJobs", "companies", "generatedAt", "jobs", "lastSuccessfulPublicationAt", "schemaVersion", "sources"];
 const V3_JOB_KEYS = ["applyUrl", "boardId", "closureReason", "companyId", "descriptionText", "geographyDecision", "geographyEvidence", "geographyReason", "id", "jobUrl", "locationOriginal", "roleFamily", "roleFit", "roleFitEvidence", "roleFitReason", "salaryOriginal", "source", "sourceIsRemote", "sourceWorkplaceType", "status", "title", "workplace", "workplaceEvidence"];
 const V4_EXTRA_KEYS = ["sourceJobId", "canonicalUrl", "employmentType", "contractType", "salaryMin", "salaryMax", "salaryCurrency", "salaryPeriod", "salaryBasis", "annualEurMin", "annualEurMax", "salaryDisclosureStatus", "firstSeenAt", "lastSeenAt", "publishedAt", "contentHash", "postingSchemaVersion", "sourceProvenance"];
-const PUBLIC_SOURCES = new Set(["greenhouse", "lever", "ashby", "remote_rocketship", "nofluffjobs", "wellfound", "jobicy", "remoteok"]);
+const PUBLIC_SOURCES = new Set(["greenhouse", "lever", "ashby", "remote_rocketship", "nofluffjobs", "wellfound", "jobicy", "remoteok", "arbeitnow"]);
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const exactKeys = (value, expected) => isRecord(value)
   && JSON.stringify(Object.keys(value).sort()) === JSON.stringify([...expected].sort());
@@ -18,8 +18,17 @@ const safeHttps = (value) => {
 };
 const validJobicyUrl = (value) => typeof value === "string" && /^https:\/\/jobicy\.com\/jobs\/[A-Za-z0-9_-]+\/?$/.test(value);
 const validJobicyBoard = (source, board) => source !== "jobicy" || board === "licensed-remote-jobs";
-const validRemoteOkUrl = (value) => typeof value === "string" && /^https:\/\/remoteok\.com\/remote-jobs\/[a-z0-9][a-z0-9-]*-[1-9][0-9]*$/.test(value);
-const validRemoteOkBoard = (source, board) => source !== "remoteok" || board === "licensed-public-api";
+const validFeedBoard = (source, board) => validJobicyBoard(source, board)
+  && (source !== "remoteok" || board === "licensed-public-api")
+  && (source !== "arbeitnow" || board === "public-job-board-api");
+const validFeedUrl = (source, value) => {
+  if (source === "jobicy") return validJobicyUrl(value);
+  if (source === "remoteok") return typeof value === "string" && /^https:\/\/remoteok\.com\/remote-jobs\/[a-z0-9][a-z0-9-]*-[1-9][0-9]*$/.test(value);
+  if (source === "arbeitnow") return typeof value === "string" && /^https:\/\/www\.arbeitnow\.(?:com|fr|ch|co\.uk)\/jobs\/companies\/[a-z0-9-]+\/[a-z0-9][a-z0-9-]*-[0-9]+$/.test(value);
+  return true;
+};
+const validFeedId = (source, url, id) => source === "remoteok" ? url?.endsWith("-" + id)
+  : source === "arbeitnow" ? url?.endsWith("/" + id) : true;
 const validTimestamp = (value, optional = false) => optional && value === null
   || typeof value === "string" && Number.isFinite(Date.parse(value)) && /(?:Z|[+-]\d\d:\d\d)$/i.test(value);
 const optionalText = (value) => value === null || typeof value === "string";
@@ -42,22 +51,21 @@ function validateJob(job, version, companyIds, seenIds) {
     || (["strong", "adjacent"].includes(job.roleFit) && !job.roleFitEvidence.length)) {
     throw new Error("Public posting is malformed or has ungrounded fit evidence.");
   }
-  if (job.source === "remoteok" && (version !== 4 || !validRemoteOkBoard(job.source, job.boardId)
-    || !validRemoteOkUrl(job.jobUrl) || job.applyUrl !== job.jobUrl || job.canonicalUrl !== job.jobUrl
-    || !job.jobUrl.endsWith("-" + job.sourceJobId))) {
-    throw new Error("Public Remote OK posting has invalid board or canonical URL.");
+  if ((job.source === "remoteok" && version !== 4)
+    || !validFeedBoard(job.source, job.boardId)
+    || (["jobicy", "remoteok", "arbeitnow"].includes(job.source) &&
+      (!validFeedUrl(job.source, job.jobUrl) || job.applyUrl !== job.jobUrl || (version === 4 && job.canonicalUrl !== job.jobUrl)))
+    || (job.source === "arbeitnow" && (job.descriptionText || job.roleFitReason || job.roleFitEvidence.length))) {
+    throw new Error("Public feed posting has invalid board, canonical URL or description.");
   }
-  if (!validJobicyBoard(job.source, job.boardId) || (job.source === "jobicy" &&
-    (!validJobicyUrl(job.jobUrl) || job.applyUrl !== job.jobUrl || (version === 4 && job.canonicalUrl !== job.jobUrl)))) {
-    throw new Error("Public Jobicy posting has invalid board or canonical URL.");
-  }
+
   for (const field of ["salaryOriginal", "locationOriginal", "geographyEvidence", "geographyReason", "workplaceEvidence", "closureReason", "sourceWorkplaceType", "roleFitReason"]) {
     if (!optionalText(job[field])) throw new Error(`Public posting field ${field} must be text or null.`);
   }
   if (job.sourceIsRemote !== null && typeof job.sourceIsRemote !== "boolean") throw new Error("sourceIsRemote must be boolean or null.");
 
   if (version === 4) {
-    if (!nonempty(job.sourceJobId) || !safeHttps(job.canonicalUrl)
+    if (!nonempty(job.sourceJobId) || !validFeedId(job.source, job.jobUrl, job.sourceJobId) || !safeHttps(job.canonicalUrl)
       || !["gross", "net", "unknown"].includes(job.salaryBasis)
       || !["not_disclosed", "disclosed_unparsed", "disclosed"].includes(job.salaryDisclosureStatus)
       || !/^[a-f0-9]{64}$/.test(job.contentHash)
@@ -79,10 +87,8 @@ function validateJob(job, version, companyIds, seenIds) {
     for (const origin of job.sourceProvenance) {
       if (!exactKeys(origin, ["source", "boardId", "sourceJobId", "canonicalUrl"])
         || !PUBLIC_SOURCES.has(origin.source) || !nonempty(origin.boardId) || !nonempty(origin.sourceJobId)
-        || !safeHttps(origin.canonicalUrl) || !validJobicyBoard(origin.source, origin.boardId)
-        || !validRemoteOkBoard(origin.source, origin.boardId)
-        || (origin.source === "remoteok" && (!validRemoteOkUrl(origin.canonicalUrl) || !origin.canonicalUrl.endsWith("-" + origin.sourceJobId)))
-        || (origin.source === "jobicy" && !validJobicyUrl(origin.canonicalUrl))) throw new Error("Public posting contains invalid source provenance.");
+        || !safeHttps(origin.canonicalUrl) || !validFeedBoard(origin.source, origin.boardId)
+        || !validFeedUrl(origin.source, origin.canonicalUrl) || !validFeedId(origin.source, origin.canonicalUrl, origin.sourceJobId)) throw new Error("Public posting contains invalid source provenance.");
     }
   }
   seenIds.add(job.id);
@@ -98,7 +104,7 @@ export function validatePublicDocument(data) {
   }
   for (const source of data.sources) {
     if (!exactKeys(source, ["ats", "boardId", "lastSuccessfulAt", "latestAttemptAt", "complete", "jobCount"])
-      || !PUBLIC_SOURCES.has(source.ats) || !validJobicyBoard(source.ats, source.boardId) || !validRemoteOkBoard(source.ats, source.boardId) || !nonempty(source.boardId) || typeof source.complete !== "boolean"
+      || !PUBLIC_SOURCES.has(source.ats) || !validFeedBoard(source.ats, source.boardId) || !nonempty(source.boardId) || typeof source.complete !== "boolean"
       || (source.jobCount !== null && (!Number.isInteger(source.jobCount) || source.jobCount < 0))
       || !validTimestamp(source.lastSuccessfulAt, true) || !validTimestamp(source.latestAttemptAt, true)) {
       throw new Error("Public source metadata is invalid.");

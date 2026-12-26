@@ -36,30 +36,41 @@ test("accepts only licensed Jobicy boards and canonical links", () => {
   job.jobUrl = job.applyUrl = url;
   if (data.schemaVersion === 4) {
     job.canonicalUrl = url;
-    job.sourceProvenance = [{ source: "jobicy", boardId: job.boardId, sourceJobId: "123", canonicalUrl: url }];
+    job.sourceProvenance = [{ source: "jobicy", boardId: job.boardId, sourceJobId: job.sourceJobId, canonicalUrl: url }];
   }
   assert.doesNotThrow(() => validatePublicDocument(data));
   job.boardId = "private-pilot";
-  assert.throws(() => validatePublicDocument(data), /Jobicy posting/);
+  assert.throws(() => validatePublicDocument(data), /feed posting/);
   job.boardId = "licensed-remote-jobs";
   job.jobUrl = "https://example.com/jobs/123";
   job.applyUrl = job.jobUrl;
-  assert.throws(() => validatePublicDocument(data), /Jobicy posting/);
+  assert.throws(() => validatePublicDocument(data), /feed posting/);
 });
 
-test("accepts only licensed Remote OK boards and original listing links", () => {
-  const data = structuredClone(candidate);
-  const job = data.collectedJobs[0];
-  const url = "https://remoteok.com/remote-jobs/remote-product-manager-123";
-  job.source = "remoteok";
-  job.boardId = "licensed-public-api";
-  job.jobUrl = job.applyUrl = job.canonicalUrl = url;
-  job.sourceJobId = "123";
-  job.sourceProvenance = [{ source: "remoteok", boardId: job.boardId, sourceJobId: "123", canonicalUrl: url }];
-  assert.doesNotThrow(() => validatePublicDocument(data));
-  job.boardId = "unreviewed";
-  assert.throws(() => validatePublicDocument(data), /Remote OK posting/);
-  job.boardId = "licensed-public-api";
-  job.jobUrl = job.applyUrl = job.canonicalUrl = "https://example.com/remote-jobs/remote-product-manager-123";
-  assert.throws(() => validatePublicDocument(data), /Remote OK posting/);
+test("accepts only canonical Remote OK and metadata-only Arbeitnow records", () => {
+  for (const [source, boardId, url] of [
+    ["remoteok", "licensed-public-api", "https://remoteok.com/remote-jobs/remote-ai-pm-123"],
+    ["arbeitnow", "public-job-board-api", "https://www.arbeitnow.com/jobs/companies/example/remote-ai-pm-123"],
+  ]) {
+    const data = structuredClone(candidate);
+    const job = data.collectedJobs[0];
+    Object.assign(job, { source, boardId, jobUrl: url, applyUrl: url, descriptionText: "",
+      roleFit: "not_screened", roleFamily: "other", roleFitReason: null, roleFitEvidence: [] });
+    if (data.schemaVersion === 4) {
+      job.canonicalUrl = url;
+      job.sourceJobId = source === "arbeitnow" ? "remote-ai-pm-123" : "123";
+      job.sourceProvenance = [{ source, boardId, sourceJobId: job.sourceJobId, canonicalUrl: url }];
+    }
+    assert.doesNotThrow(() => validatePublicDocument(data));
+    job.boardId = "unreviewed";
+    assert.throws(() => validatePublicDocument(data), /feed posting/);
+    job.boardId = boardId;
+    job.jobUrl = job.applyUrl = "https://example.com/jobs/123";
+    assert.throws(() => validatePublicDocument(data), /feed posting/);
+    if (source === "arbeitnow") {
+      job.jobUrl = job.applyUrl = url;
+      job.descriptionText = "Private text";
+      assert.throws(() => validatePublicDocument(data), /feed posting/);
+    }
+  }
 });
