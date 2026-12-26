@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-26T07:35:20.089204+00:00",
+  "generatedAt": "2026-12-26T11:19:44.946939+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -103,39 +103,33 @@
     },
     {
       "id": "wellfound/public",
-      "status": "degraded",
-      "checkedAt": "2026-12-25T13:47:41.268839Z",
-      "reason": "Listings retrieved; pagination boundary unverified",
-      "attempted": 27,
-      "succeeded": 27,
+      "status": "healthy",
+      "checkedAt": "2026-12-26T11:01:12.864485Z",
+      "reason": "Configured role-search scans succeeded; full inventory not claimed",
+      "attempted": 24,
+      "succeeded": 24,
       "failed": 0,
-      "rateLimited": 0,
-      "jobCount": 628
+      "rateLimited": 0
     }
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-26T07:34:14Z",
+    "checkedAt": "2026-12-26T11:19:07Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
     "status": "degraded",
-    "checkedAt": "2026-12-25T14:02:18Z",
+    "checkedAt": "2026-12-26T11:19:07Z",
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
     "status": "degraded",
-    "checkedAt": "2026-12-26T07:34:14Z",
+    "checkedAt": "2026-12-26T09:57:49Z",
     "reason": "Matching interrupted or telemetry incomplete",
     "executionStatus": "interrupted",
     "coverageStatus": "unknown"
   },
   "history": [
-    {
-      "id": "greenhouse/cloudflare",
-      "status": "healthy",
-      "at": "2026-12-06T15:00:03.027839+00:00"
-    },
     {
       "id": "lever/swissborg",
       "status": "healthy",
@@ -430,6 +424,11 @@
       "id": "matching",
       "status": "degraded",
       "at": "2026-12-25T20:07:12.128146+00:00"
+    },
+    {
+      "id": "wellfound/public",
+      "status": "healthy",
+      "at": "2026-12-26T11:19:44.946939+00:00"
     }
   ]
 }
