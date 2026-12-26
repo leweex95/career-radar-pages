@@ -36,7 +36,7 @@ test("accepts only licensed Jobicy boards and canonical links", () => {
   job.jobUrl = job.applyUrl = url;
   if (data.schemaVersion === 4) {
     job.canonicalUrl = url;
-    job.sourceProvenance = [{ source: "jobicy", boardId: job.boardId, sourceJobId: "123", canonicalUrl: url }];
+    job.sourceProvenance = [{ source: "jobicy", boardId: job.boardId, sourceJobId: job.sourceJobId, canonicalUrl: url }];
   }
   assert.doesNotThrow(() => validatePublicDocument(data));
   job.boardId = "private-pilot";
@@ -58,7 +58,8 @@ test("accepts only canonical Remote OK and metadata-only Arbeitnow records", () 
       roleFit: "not_screened", roleFamily: "other", roleFitReason: null, roleFitEvidence: [] });
     if (data.schemaVersion === 4) {
       job.canonicalUrl = url;
-      job.sourceProvenance = [{ source, boardId, sourceJobId: "123", canonicalUrl: url }];
+      job.sourceJobId = source === "arbeitnow" ? "remote-ai-pm-123" : "123";
+      job.sourceProvenance = [{ source, boardId, sourceJobId: job.sourceJobId, canonicalUrl: url }];
     }
     assert.doesNotThrow(() => validatePublicDocument(data));
     job.jobUrl = job.applyUrl = "https://example.com/jobs/123";

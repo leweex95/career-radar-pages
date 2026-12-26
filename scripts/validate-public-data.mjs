@@ -27,6 +27,8 @@ const validFeedUrl = (source, value) => {
   if (source === "arbeitnow") return typeof value === "string" && /^https:\/\/www\.arbeitnow\.(?:com|fr|ch|co\.uk)\/jobs\/companies\/[a-z0-9-]+\/[a-z0-9][a-z0-9-]*-[0-9]+$/.test(value);
   return true;
 };
+const validFeedId = (source, url, id) => source === "remoteok" ? url?.endsWith("-" + id)
+  : source === "arbeitnow" ? url?.endsWith("/" + id) : true;
 const validTimestamp = (value, optional = false) => optional && value === null
   || typeof value === "string" && Number.isFinite(Date.parse(value)) && /(?:Z|[+-]\d\d:\d\d)$/i.test(value);
 const optionalText = (value) => value === null || typeof value === "string";
@@ -62,7 +64,7 @@ function validateJob(job, version, companyIds, seenIds) {
   if (job.sourceIsRemote !== null && typeof job.sourceIsRemote !== "boolean") throw new Error("sourceIsRemote must be boolean or null.");
 
   if (version === 4) {
-    if (!nonempty(job.sourceJobId) || !safeHttps(job.canonicalUrl)
+    if (!nonempty(job.sourceJobId) || !validFeedId(job.source, job.jobUrl, job.sourceJobId) || !safeHttps(job.canonicalUrl)
       || !["gross", "net", "unknown"].includes(job.salaryBasis)
       || !["not_disclosed", "disclosed_unparsed", "disclosed"].includes(job.salaryDisclosureStatus)
       || !/^[a-f0-9]{64}$/.test(job.contentHash)
@@ -85,7 +87,7 @@ function validateJob(job, version, companyIds, seenIds) {
       if (!exactKeys(origin, ["source", "boardId", "sourceJobId", "canonicalUrl"])
         || !PUBLIC_SOURCES.has(origin.source) || !nonempty(origin.boardId) || !nonempty(origin.sourceJobId)
         || !safeHttps(origin.canonicalUrl) || !validFeedBoard(origin.source, origin.boardId)
-        || !validFeedUrl(origin.source, origin.canonicalUrl)) throw new Error("Public posting contains invalid source provenance.");
+        || !validFeedUrl(origin.source, origin.canonicalUrl) || !validFeedId(origin.source, origin.canonicalUrl, origin.sourceJobId)) throw new Error("Public posting contains invalid source provenance.");
     }
   }
   seenIds.add(job.id);

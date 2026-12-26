@@ -148,8 +148,7 @@ try {
   await wait("!document.querySelector('#profile-submit').disabled");
   await screenshot("before-profile");
   await navigate(origin + "/");
-  await wait("!document.querySelector('#setup-profile').hidden");
-  await click("#setup-profile");
+  await click("#profile-tab");
   await wait("!document.querySelector('#profile-submit').disabled");
   await screenshot("after-profile");
   await size(390, 844);
