@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-26T00:25:16.442121+00:00",
+  "generatedAt": "2026-12-26T07:35:20.089204+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -115,7 +115,7 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-26T00:08:26Z",
+    "checkedAt": "2026-12-26T07:34:14Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
@@ -125,7 +125,7 @@
   },
   "matching": {
     "status": "degraded",
-    "checkedAt": "2026-12-25T21:49:34Z",
+    "checkedAt": "2026-12-26T07:34:14Z",
     "reason": "Matching interrupted or telemetry incomplete",
     "executionStatus": "interrupted",
     "coverageStatus": "unknown"
