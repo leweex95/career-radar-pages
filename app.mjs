@@ -656,7 +656,7 @@ function formatDate(value) {
 }
 
 export function sourceLabel(source) {
-  return ({greenhouse:"Greenhouse",lever:"Lever",ashby:"Ashby",smartrecruiters:"SmartRecruiters",career_page:"Employer career page",recruitee:"Recruitee",teamtailor:"Teamtailor",personio:"Personio",workable:"Workable",workday:"Workday",jobicy:"Jobicy",remoteok:"Remote OK",euro_remote:"Euro Remote Talent",remote_rocketship:"Remote Rocketship",nofluffjobs:"No Fluff Jobs",wellfound:"Wellfound","All sources":"All sources"})[source] ?? "Other source";
+  return ({greenhouse:"Greenhouse",lever:"Lever",ashby:"Ashby",smartrecruiters:"SmartRecruiters",career_page:"Employer career page",recruitee:"Recruitee",teamtailor:"Teamtailor",personio:"Personio",workable:"Workable",workday:"Workday",jobicy:"Jobicy",remoteok:"Remote OK",arbeitnow:"Arbeitnow",euro_remote:"Euro Remote Talent",remote_rocketship:"Remote Rocketship",nofluffjobs:"No Fluff Jobs",wellfound:"Wellfound","All sources":"All sources"})[source] ?? "Other source";
 }
 export function sourceProviders(data) {
   const providers=new Set(data.sources.map(row=>row.ats));
@@ -902,7 +902,7 @@ function renderDetails(job, company, source, personal) {
   const links = document.createElement("div");
   links.className = "detail-links";
   appendSafeLink(links, job.applyUrl, rocketship ? "Open Remote Rocketship listing" : "Open application", "primary-link");
-  if (!rocketship) appendSafeLink(links, job.jobUrl, job.source === "jobicy" ? "Jobicy source listing" : job.source === "remoteok" ? "Remote OK source listing" : job.source === "euro_remote" ? "Euro Remote Talent source listing" : "Open source posting", "secondary-link");
+  if (!rocketship) appendSafeLink(links, job.jobUrl, job.source === "jobicy" ? "Jobicy source listing" : job.source === "remoteok" ? "Remote OK source listing" : job.source === "arbeitnow" ? "Arbeitnow source listing" : job.source === "euro_remote" ? "Euro Remote Talent source listing" : "Open source posting", "secondary-link");
   appendSafeLink(links, company?.website, "Company website", "secondary-link");
   appendSafeLink(links, company?.glassdoorProfileUrl, "Glassdoor profile", "secondary-link");
   applicant.append(links);
@@ -1593,4 +1593,5 @@ function initialize() {
 }
 
 if (typeof document !== "undefined") initialize();
+
 
