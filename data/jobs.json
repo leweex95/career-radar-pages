@@ -321953,7 +321953,7 @@
       "website": "https://www.yld.com/"
     }
   ],
-  "generatedAt": "2026-12-26T19:12:17+00:00",
+  "generatedAt": "2026-12-26T19:36:36+00:00",
   "jobs": [],
   "lastSuccessfulPublicationAt": null,
   "schemaVersion": 4,
@@ -322036,7 +322036,7 @@
       "complete": false,
       "jobCount": 0,
       "lastSuccessfulAt": null,
-      "latestAttemptAt": "2026-12-26T12:05:40+00:00"
+      "latestAttemptAt": "2026-12-26T19:36:27+00:00"
     },
     {
       "ats": "remoteok",
