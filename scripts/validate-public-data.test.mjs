@@ -74,3 +74,28 @@ test("accepts only canonical Remote OK and metadata-only Arbeitnow records", () 
     }
   }
 });
+
+test("accepts only canonical licensed Euro Remote Talent records", () => {
+  const data = structuredClone(candidate);
+  assert.equal(data.schemaVersion, 4);
+  const job = data.collectedJobs[0];
+  const id = "remote-ai-pm";
+  const url = "https://euroremotetalent.com/remote-jobs/" + id;
+  Object.assign(job, { source: "euro_remote", boardId: "licensed-public-api",
+    sourceJobId: id, jobUrl: url, applyUrl: url, canonicalUrl: url,
+    descriptionText: "", roleFit: "not_screened", roleFamily: "other",
+    roleFitReason: null, roleFitEvidence: [],
+    sourceProvenance: [{ source: "euro_remote", boardId: "licensed-public-api", sourceJobId: id, canonicalUrl: url }] });
+  assert.doesNotThrow(() => validatePublicDocument(data));
+  job.boardId = "unreviewed";
+  assert.throws(() => validatePublicDocument(data), /feed posting/);
+  job.boardId = "licensed-public-api";
+  job.jobUrl = job.applyUrl = "https://example.com/remote-ai-pm";
+  assert.throws(() => validatePublicDocument(data), /feed posting/);
+  job.jobUrl = job.applyUrl = url;
+  job.descriptionText = "x".repeat(241);
+  assert.throws(() => validatePublicDocument(data), /feed posting/);
+  job.descriptionText = "";
+  job.sourceJobId = "remote-other";
+  assert.throws(() => validatePublicDocument(data));
+});
