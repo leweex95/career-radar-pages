@@ -501,9 +501,12 @@ export function evaluateProfilePreferences(job, preferences) {
   if (country) {
     const name = countryNames.of(country);
     const listed = EUROPE_COUNTRIES.find(code => countryNames.of(code).toLowerCase() === location);
-    const status = listed === country ? "met" : listed || job.geographyDecision === "excluded" ? "excluded" : "uncertain";
+    const hiringCountries = Array.isArray(job.hiringCountries) ? job.hiringCountries : [];
+    const explicitlyListed = hiringCountries.some(value => String(value).toUpperCase() === country
+      || String(value).toLowerCase() === name.toLowerCase());
+    const status = job.geographyDecision === "excluded" ? "excluded" : explicitlyListed ? "met" : "uncertain";
     criteria.push({ status, label: status === "met" ? `${name} listed`
-      : listed ? `${countryNames.of(listed)} listed`
+      : listed ? `${countryNames.of(listed)} location listed · hiring unconfirmed`
       : status === "excluded" ? "Outside target geography" : `Hiring in ${name} needs checking` });
   } else {
     const geography = job.geographyDecision ?? "uncertain";
@@ -793,7 +796,7 @@ function renderPersonalFit(job, personal) {
     appendText(section, "p", "Save a CV or career text under Career profile to calculate Fit privately in this browser.", "profile-note");
   } else if (personal.source === "browser" && (!match || match.assessmentStatus !== "complete")) {
     const broad = Number.isFinite(match?.retrievalScore) ? ` Broad role relevance: ${Math.round(match.retrievalScore * 100)}%.` : "";
-    appendText(section, "p", `Fit is calculated in your browser from ${personal.profileSource === "published_cv" ? "your public CV" : "your saved profile"} and the posting.${broad} The estimate uses recognized skill and role signals.`, "profile-note");
+    appendText(section, "p", `Fit is calculated in your browser from ${"your saved profile"} and the posting.${broad} The estimate uses recognized skill and role signals.`, "profile-note");
   } else if (isStale) {
     appendText(section, "p", "⚠ Likely outdated: your CV or LinkedIn profile changed after this assessment. Reassess using the active profile.", "assessment-freshness assessment-stale");
   } else if (state === "current") {
@@ -1025,10 +1028,10 @@ function initialize() {
     };
   }
 
-  async function browserOrPublishedProfile() {
+  async function browserLocalProfile() {
     const browser = await import("./profile-browser.mjs");
     const saved = await browser.readBrowserProfile().catch(() => null);
-    return saved?.profile ? saved : browser.readPublishedCareerProfile(appState.data);
+    return saved?.profile ? saved : null;
   }
 
   async function loadPersonalAssessments(force = false) {
@@ -1051,7 +1054,7 @@ function initialize() {
             const value = await privateRequest("/profile");
             const browserValue = await (await import("./profile-browser.mjs")).readBrowserProfile().catch(() => null);
             if (!value?.profile) {
-              apply(await browserOrPublishedProfile(), "browser", false, true);
+              apply(await browserLocalProfile(), "browser", false, true);
               renderAll();
               return;
             }
@@ -1063,11 +1066,11 @@ function initialize() {
               apply(browserValue, "browser", false, true);
             } else apply(value, "runner", true, true);
           } catch {
-            const value = await browserOrPublishedProfile();
+            const value = await browserLocalProfile();
             apply(value, "browser", false);
           }
         } else {
-          const value = await browserOrPublishedProfile();
+          const value = await browserLocalProfile();
           apply(value, "browser", false);
         }
       } catch {

@@ -11,6 +11,7 @@ const qualificationsReview = document.querySelector("#candidate-qualifications-r
 const qualificationsJson = document.querySelector("#candidate-qualifications-json");
 const candidateSelectorBox = document.querySelector("#candidate-profile-selector");
 const candidateSelect = document.querySelector("#candidate-profile-select");
+const candidateDelete = document.querySelector("#candidate-profile-delete");
 const candidateCreate = document.querySelector("#candidate-profile-create");
 const link = document.querySelector("#profile-linkedin");
 const manualText = document.querySelector("#profile-manual-text");
@@ -696,9 +697,10 @@ async function refreshCandidateProfileOptions() {
     }
     candidateSelect.replaceChildren();
     for (const row of rows) candidateSelect.add(new Option(row.profile_name || row.name, row.profile_id || row.id));
-    const activeId = state?.profile?.candidate_profile?.profile_id;
+    const activeId = rows.find(row => row.active)?.id ?? state?.profile?.candidate_profile?.profile_id;
     if (activeId && [...candidateSelect.options].some(option => option.value === activeId)) candidateSelect.value = activeId;
     candidateSelectorBox.hidden = rows.length === 0;
+    candidateDelete.hidden = localBackend || runnerAvailable || rows.length === 0;
   } catch (error) {
     candidateSelectorBox.hidden = true;
   } finally {
@@ -727,6 +729,21 @@ candidateSelect.addEventListener("change", async () => {
   } finally {
     submit.disabled = false;
     if (localBackend) window.dispatchEvent(new Event("career-geography-profile-changed"));
+  }
+});
+
+candidateDelete.addEventListener("click", async () => {
+  if (localBackend || runnerAvailable || !candidateSelect.value) return;
+  if (!window.confirm("Permanently delete this browser profile?")) return;
+  try {
+    const browser = await import("./profile-browser.mjs");
+    const next = await browser.deleteBrowserProfile(candidateSelect.value);
+    resetReview();
+    if (next?.profile) render(next);
+    else window.location.reload();
+    status.textContent = "Browser profile deleted.";
+  } catch (error) {
+    status.textContent = error.message || "The browser profile could not be deleted.";
   }
 });
 

@@ -525,43 +525,24 @@ export function recalculateBrowserProfile() {
   });
 }
 
-// Public CV fallback keeps the dashboard usable when no browser profile exists.
-// This snapshot contains only text already published in the public CV.
-const PUBLIC_CV_URL = "https://leweex95.github.io/curriculum_vitae/";
-let publishedProfilePromise;
-let publishedSnapshot;
-
-export function extractPublishedCareerText(markup) {
-  const document = new DOMParser().parseFromString(markup, "text/html");
-  return ["about", "highlights", "experience", "skills", "education"].flatMap(id =>
-    Array.from(document.querySelectorAll(`section#${id} h3, section#${id} h4, section#${id} p,
-      section#${id} li, section#${id} .skill-name, section#${id} .skill-description`),
-      element => element.textContent.trim()).filter(Boolean)).join("\n");
-}
-
-export function readPublishedCareerProfile(data) {
-  if (publishedProfilePromise && publishedSnapshot === data.generatedAt) return publishedProfilePromise;
-  publishedSnapshot = data.generatedAt;
-  publishedProfilePromise = (async () => {
-    let cvText = "";
-    // The CV and dashboard share the same GitHub Pages origin.
-    if (globalThis.location?.origin === "https://leweex95.github.io") {
-      try {
-        const response = await fetch(PUBLIC_CV_URL, { signal: AbortSignal.timeout(3000) });
-        if (response.ok) {
-          const extracted = extractPublishedCareerText(await response.text());
-          if (extracted.length > 200) cvText = extracted;
-        }
-      } catch { /* published CV unavailable */ }
+export function deleteBrowserProfile(id) {
+  return exclusive(async () => {
+    const profiles = await listBrowserProfiles();
+    if (!profiles.some(profile => profile.id === id && profile.active)) {
+      throw new Error("Select the active saved profile to delete.");
     }
-    if (!cvText) return null;
-    const candidate = extractCandidateProfile({ cvText, filename: "Published CV", targets: "" });
-    const profile = { candidate_profile: candidate, targets: "" };
-    const rules = await readRules();
-    const { found, rolePatterns, targetPatterns } = describeProfile(profile, rules);
-    const result = rank(data, profile, rules.skills, found, rolePatterns, targetPatterns);
-    return { ...result, profile, profileSource: "published_cv", snapshot: data.generatedAt,
-      listingFreshness: "current", notice: "Preliminary Fit uses the public CV." };
-  })().catch(error => { publishedProfilePromise = null; throw error; });
-  return publishedProfilePromise;
+    const db = await openStorage();
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction("profiles", "readwrite");
+      const objects = transaction.objectStore("profiles");
+      objects.delete(id);
+      const next = profiles.find(profile => profile.id !== id);
+      if (next) objects.put(next.id, ACTIVE_KEY);
+      else objects.delete(ACTIVE_KEY);
+      transaction.oncomplete = resolve;
+      transaction.onabort = () => reject(new Error("The browser profile could not be deleted."));
+    });
+    const record = await storedProfile();
+    return record ? refreshRanking(record, false) : view(null);
+  });
 }
