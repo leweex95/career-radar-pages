@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-26T16:49:02.527123+00:00",
+  "generatedAt": "2026-12-26T20:41:10.104547+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -114,7 +114,7 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-26T16:36:19Z",
+    "checkedAt": "2026-12-26T20:30:00Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
@@ -123,18 +123,11 @@
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "degraded",
-    "checkedAt": "2026-12-26T14:12:03Z",
-    "reason": "Matching interrupted or telemetry incomplete",
-    "executionStatus": "interrupted",
-    "coverageStatus": "unknown"
+    "status": "running",
+    "checkedAt": "2026-12-26T20:30:00Z",
+    "reason": "Matching workflow running"
   },
   "history": [
-    {
-      "id": "lever/swissborg",
-      "status": "healthy",
-      "at": "2026-12-06T15:00:03.027839+00:00"
-    },
     {
       "id": "lever/weloglobal",
       "status": "healthy",
@@ -429,6 +422,11 @@
       "id": "wellfound/public",
       "status": "healthy",
       "at": "2026-12-26T11:19:44.946939+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "running",
+      "at": "2026-12-26T20:41:10.104547+00:00"
     }
   ]
 }
