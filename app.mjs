@@ -665,7 +665,6 @@ function formatDate(value) {
 }
 
 export function sourceLabel(source) {
-  if (source === "stapply") return "Stapply (source-reported)";
   return ({greenhouse:"Greenhouse",lever:"Lever",ashby:"Ashby",smartrecruiters:"SmartRecruiters",career_page:"Employer career page",recruitee:"Recruitee",teamtailor:"Teamtailor",personio:"Personio",workable:"Workable",workday:"Workday",jobicy:"Jobicy",remoteok:"Remote OK",arbeitnow:"Arbeitnow",euro_remote:"Euro Remote Talent",remote_rocketship:"Remote Rocketship",nofluffjobs:"No Fluff Jobs",wellfound:"Wellfound","All sources":"All sources"})[source] ?? "Other source";
 }
 export function sourceProviders(data) {
