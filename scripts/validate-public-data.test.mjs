@@ -11,17 +11,17 @@ test("accepts only reviewed-board Stapply metadata without descriptions", () => 
   const job = data.collectedJobs[0];
   const url = "https://careers.example.com/jobs/123";
   const id = "a".repeat(64);
-  Object.assign(job, { source: "stapply", boardId: "cc0-metadata", sourceJobId: id,
+  Object.assign(job, { source: "stapply", boardId: "cc0-metadata-ashby", sourceJobId: id,
     jobUrl: url, applyUrl: url, canonicalUrl: url, descriptionText: "", roleFit: "not_screened",
     roleFamily: "other", roleFitReason: null, roleFitEvidence: [],
-    sourceProvenance: [{ source: "stapply", boardId: "cc0-metadata", sourceJobId: id, canonicalUrl: url }] });
+    sourceProvenance: [{ source: "stapply", boardId: "cc0-metadata-ashby", sourceJobId: id, canonicalUrl: url }] });
   assert.doesNotThrow(() => validatePublicDocument(data));
   job.descriptionText = "Unlicensed description";
   assert.throws(() => validatePublicDocument(data), /feed posting/);
   job.descriptionText = "";
   job.boardId = "unreviewed";
   assert.throws(() => validatePublicDocument(data), /feed posting/);
-  job.boardId = "cc0-metadata";
+  job.boardId = "cc0-metadata-ashby";
   job.jobUrl = job.applyUrl = "https://example.com/jobs/123?token=secret";
   assert.throws(() => validatePublicDocument(data), /feed posting/);
 });

@@ -22,7 +22,7 @@ const validFeedBoard = (source, board) => validJobicyBoard(source, board)
   && (source !== "remoteok" || board === "licensed-public-api")
   && (source !== "arbeitnow" || board === "public-job-board-api")
   && (source !== "euro_remote" || board === "licensed-public-api")
-  && (source !== "stapply" || board === "cc0-metadata");
+  && (source !== "stapply" || /^cc0-metadata(?:-[a-z0-9_]{1,60})?$/.test(board));
 const validFeedUrl = (source, value) => {
   if (source === "stapply") {
     if (!safeHttps(value)) return false;
