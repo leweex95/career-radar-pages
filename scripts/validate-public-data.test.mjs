@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { readInventory } from "./read-inventory.mjs";
 import { validatePublicDocument } from "./validate-public-data.mjs";
 
-const candidate = JSON.parse(readFileSync(new URL("../data/jobs.json", import.meta.url), "utf8"));
+const candidate = await readInventory(fileURLToPath(new URL("../", import.meta.url)));
 
 test("validates the checked-in publication candidate", () => {
   assert.doesNotThrow(() => validatePublicDocument(structuredClone(candidate)));
@@ -99,3 +100,4 @@ test("accepts only canonical licensed Euro Remote Talent records", () => {
   job.sourceJobId = "remote-other";
   assert.throws(() => validatePublicDocument(data));
 });
+
