@@ -1,6 +1,8 @@
 name: Deploy GitHub Pages
 
 on:
+  pull_request:
+    branches: [master]
   push:
     branches: [master]
   workflow_dispatch:
@@ -12,11 +14,19 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: |
+          node --test health.test.mjs scripts/validate-public-data.test.mjs scripts/inventory.test.mjs
+          node scripts/stage-inventory.mjs "$RUNNER_TEMP/public-inventory"
   deploy:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Check out public static site
@@ -39,9 +49,8 @@ jobs:
             cp vendor/pdf.mjs vendor/pdf.worker.mjs vendor/fflate.mjs \
               vendor/pdfjs-LICENSE vendor/fflate-LICENSE _site/vendor/
           fi
-          cp data/jobs.json _site/data/jobs.json
-          node --test health.test.mjs scripts/validate-public-data.test.mjs
-          node scripts/validate-public-data.mjs data/jobs.json _site/data/jobs.json
+          node scripts/stage-inventory.mjs _site
+          node --test health.test.mjs scripts/validate-public-data.test.mjs scripts/inventory.test.mjs
 
       - name: Build isolated PR 9 staging preview
         run: |
@@ -136,3 +145,4 @@ jobs:
             sleep 5
           done
           exit 1
+
