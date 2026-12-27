@@ -1,3 +1,4 @@
+import { loadPublicInventory } from "./inventory.mjs";
 const WORKPLACE_LABELS = {
   remote: "Remote",
   hybrid: "Hybrid",
@@ -1561,12 +1562,7 @@ function initialize() {
   });
   window.addEventListener("focus",()=>{if(appState.data)void loadPersonalAssessments(true);});
   window.setInterval(()=>{if(appState.data&&!document.hidden)void loadPersonalAssessments(true);},120000);
-  const url = new URL("./data/jobs.json", document.baseURI);
-  fetch(url, { headers: { Accept: "application/json" } })
-    .then((response) => {
-      if (!response.ok) throw new Error("public data unavailable");
-      return response.json();
-    })
+  loadPublicInventory(document.baseURI)
     .then((data) => {
       if (!validatePublicData(data)) throw new Error("public data failed schema validation");
       data = prepareDashboardSnapshot(dashboardInventory(data));
@@ -1601,5 +1597,6 @@ function initialize() {
 }
 
 if (typeof document !== "undefined") initialize();
+
 
 
