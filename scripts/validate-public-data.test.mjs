@@ -6,6 +6,25 @@ import { validatePublicDocument } from "./validate-public-data.mjs";
 
 const candidate = await readInventory(fileURLToPath(new URL("../", import.meta.url)));
 
+test("validates optional direct source evidence without accepting mismatched identities", () => {
+  const data = structuredClone(candidate);
+  assert.equal(data.schemaVersion, 4);
+  const job = data.collectedJobs.find((row) => ["greenhouse", "lever", "ashby"].includes(row.source));
+  assert.ok(job);
+  job.directSourceVerification = { source: job.source, boardId: job.boardId, sourceJobId: job.sourceJobId,
+    status: "inaccessible", lastCheckedAt: "2026-12-28T12:00:00+00:00", lastConfirmedOpenAt: null };
+  assert.doesNotThrow(() => validatePublicDocument(data));
+  for (const status of ["open", "absent", "closed", "inconclusive"]) {
+    job.directSourceVerification.status = status;
+    assert.doesNotThrow(() => validatePublicDocument(data));
+  }
+  job.directSourceVerification.sourceJobId = "different";
+  assert.throws(() => validatePublicDocument(data), /direct source verification/);
+  job.directSourceVerification.sourceJobId = job.sourceJobId;
+  job.directSourceVerification.lastCheckedAt = null;
+  assert.throws(() => validatePublicDocument(data), /direct source verification/);
+});
+
 test("accepts only reviewed-board Stapply metadata without descriptions", () => {
   const data = structuredClone(candidate);
   const job = data.collectedJobs[0];
