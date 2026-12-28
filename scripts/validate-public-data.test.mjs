@@ -25,7 +25,7 @@ test("validates optional direct source evidence without accepting mismatched ide
   assert.throws(() => validatePublicDocument(data), /direct source verification/);
 });
 
-test("accepts only reviewed-board Stapply metadata without descriptions", () => {
+test("accepts structurally valid Stapply descriptions supplied by the rights-filtered exporter", () => {
   const data = structuredClone(candidate);
   const job = data.collectedJobs[0];
   const url = "https://careers.example.com/jobs/123";
@@ -36,13 +36,31 @@ test("accepts only reviewed-board Stapply metadata without descriptions", () => 
     sourceProvenance: [{ source: "stapply", boardId: "cc0-metadata-ashby", sourceJobId: id, canonicalUrl: url }] });
   assert.doesNotThrow(() => validatePublicDocument(data));
   job.descriptionText = "Unlicensed description";
+  assert.doesNotThrow(() => validatePublicDocument(data));
+  job.roleFitReason = "Unpublished assessment";
   assert.throws(() => validatePublicDocument(data), /feed posting/);
+  job.roleFitReason = null;
   job.descriptionText = "";
   job.boardId = "unreviewed";
   assert.throws(() => validatePublicDocument(data), /feed posting/);
   job.boardId = "cc0-metadata-ashby";
   job.jobUrl = job.applyUrl = "https://example.com/jobs/123?token=secret";
   assert.throws(() => validatePublicDocument(data), /feed posting/);
+});
+
+test("accepts expanded direct ATS sources and rejects unknown providers", () => {
+  for (const source of ["personio", "workable", "teamtailor", "recruitee", "smartrecruiters"]) {
+    const data = structuredClone(candidate);
+    const job = data.collectedJobs[0];
+    delete job.directSourceVerification;
+    Object.assign(job, { source, boardId: "example", sourceJobId: "123" });
+    job.sourceProvenance = [{ source, boardId: "example", sourceJobId: "123", canonicalUrl: job.canonicalUrl }];
+    data.sources.push({ ats: source, boardId: "example", lastSuccessfulAt: null,
+      latestAttemptAt: null, complete: false, jobCount: null });
+    assert.doesNotThrow(() => validatePublicDocument(data));
+    data.sources.at(-1).ats = "unknown-provider";
+    assert.throws(() => validatePublicDocument(data), /source metadata/);
+  }
 });
 
 test("validates the checked-in publication candidate", () => {
