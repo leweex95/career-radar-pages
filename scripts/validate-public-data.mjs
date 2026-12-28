@@ -73,7 +73,8 @@ function validateJob(job, version, companyIds, seenIds) {
     || (["jobicy", "remoteok", "arbeitnow", "euro_remote", "stapply", "cloudjobs"].includes(job.source) &&
       (!validFeedUrl(job.source, job.jobUrl) || job.applyUrl !== job.jobUrl || (version === 4 && job.canonicalUrl !== job.jobUrl)))
     || (job.source === "euro_remote" && job.descriptionText.length > 240)
-    || (["arbeitnow", "stapply", "cloudjobs"].includes(job.source) && (job.descriptionText || job.roleFitReason || job.roleFitEvidence.length))
+    || (["arbeitnow", "cloudjobs"].includes(job.source) && job.descriptionText)
+    || (["arbeitnow", "stapply", "cloudjobs"].includes(job.source) && (job.roleFitReason || job.roleFitEvidence.length))
     || (job.source === "stapply" && !/^[a-f0-9]{64}$/.test(job.sourceJobId))) {
     throw new Error("Public feed posting has invalid board, canonical URL or description.");
   }
