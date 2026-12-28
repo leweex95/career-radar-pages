@@ -25,6 +25,11 @@ export const TABLE_COLUMNS = [
   { key: "sourceFreshness", label: "Source last succeeded" },
 ];
 
+export function directAvailabilityLabel(status) {
+  return ({ open: "Listed", absent: "Absent from board", closed: "Confirmed closed",
+    inaccessible: "Inaccessible", inconclusive: "Inconclusive" })[status] ?? "Unknown";
+}
+
 // A transparent discovery heuristic. It orders titles for exploration and
 // never claims a personalized assessment or rejects an unrecognized role.
 export function discoveryPriority(job) {
@@ -948,6 +953,14 @@ function renderDetails(job, company, source, personal) {
   addDetailField(record, "Salary disclosure state", job.salaryDisclosureStatus?.replaceAll("_", " "));
   addDetailField(record, "First seen", job.firstSeenAt ? formatDate(job.firstSeenAt) : null);
   addDetailField(record, "Last seen", job.lastSeenAt ? formatDate(job.lastSeenAt) : null);
+  const direct = job.directSourceVerification;
+  addDetailField(record, "Direct source availability", direct ? directAvailabilityLabel(direct.status) : "Not checked");
+  if (direct) {
+    addDetailField(record, "Last direct check", direct.lastCheckedAt ? formatDate(direct.lastCheckedAt) : null);
+    addDetailField(record, "Last confirmed open", direct.lastConfirmedOpenAt ? formatDate(direct.lastConfirmedOpenAt) : null);
+    addDetailField(record, "Direct source", sourceLabel(direct.source));
+    addDetailField(record, "Source board", direct.boardId);
+  }
   addDetailField(record, "Listing status", ({ active: "Active", pending_absence: "Pending review", closed: "Closed" })[job.status] ?? "Unknown");
   addDetailField(record, "Closure reason", job.closureReason);
   addDetailField(record, "Last complete source observation", source?.lastSuccessfulAt ? formatDate(source.lastSuccessfulAt) : null);
@@ -1438,6 +1451,10 @@ function initialize() {
           if (column.key === "title") {
             const link = appendSafeLink(cell, job.jobUrl ?? job.applyUrl, value, "job-title-link");
             if (link) cell.replaceChildren(link);
+            if (job.directSourceVerification) {
+              const direct = job.directSourceVerification;
+              appendText(cell, "span", `Direct source · ${directAvailabilityLabel(direct.status)}${direct.lastCheckedAt ? " · " + formatDate(direct.lastCheckedAt) : ""}`, "match-score");
+            }
             if (name === "shortlist" && appState.scores !== null) {
               const score = appState.scores.get(job.id);
               appendText(cell, "span", score === undefined ? "Match score unavailable" : `Qualification match ${score}/100`, "match-score");
