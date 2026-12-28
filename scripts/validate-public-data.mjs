@@ -50,7 +50,9 @@ const optionalText = (value) => value === null || typeof value === "string";
 const validJobKeys = (version) => version === 4 ? [...V3_JOB_KEYS, ...V4_EXTRA_KEYS] : V3_JOB_KEYS;
 
 function validateJob(job, version, companyIds, seenIds) {
-  if (!exactKeys(job, validJobKeys(version)) || !nonempty(job.id) || seenIds.has(job.id)
+  const keys = validJobKeys(version);
+  if (version === 4 && isRecord(job) && Object.hasOwn(job, "directSourceVerification")) keys.push("directSourceVerification");
+  if (!exactKeys(job, keys) || !nonempty(job.id) || seenIds.has(job.id)
     || !nonempty(job.companyId) || !companyIds.has(job.companyId)
     || !PUBLIC_SOURCES.has(job.source) || !nonempty(job.boardId) || !nonempty(job.title)
     || typeof job.descriptionText !== "string" || (version === 3 && !job.descriptionText.trim())
@@ -82,6 +84,16 @@ function validateJob(job, version, companyIds, seenIds) {
   if (job.sourceIsRemote !== null && typeof job.sourceIsRemote !== "boolean") throw new Error("sourceIsRemote must be boolean or null.");
 
   if (version === 4) {
+    if (Object.hasOwn(job, "directSourceVerification")) {
+      const evidence = job.directSourceVerification;
+      if (!exactKeys(evidence, ["source", "boardId", "sourceJobId", "status", "lastCheckedAt", "lastConfirmedOpenAt"])
+        || !["greenhouse", "lever", "ashby", "smartrecruiters"].includes(evidence.source)
+        || ["source", "boardId", "sourceJobId"].some((key) => evidence[key] !== job[key])
+        || !["open", "closed", "absent", "inaccessible", "inconclusive"].includes(evidence.status)
+        || !validTimestamp(evidence.lastCheckedAt) || !validTimestamp(evidence.lastConfirmedOpenAt, true)) {
+        throw new Error("Public posting has invalid direct source verification.");
+      }
+    }
     if (!nonempty(job.sourceJobId) || !validFeedId(job.source, job.jobUrl, job.sourceJobId) || !safeHttps(job.canonicalUrl)
       || !["gross", "net", "unknown"].includes(job.salaryBasis)
       || !["not_disclosed", "disclosed_unparsed", "disclosed"].includes(job.salaryDisclosureStatus)
