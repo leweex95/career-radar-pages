@@ -25,7 +25,7 @@ test("validates optional direct source evidence without accepting mismatched ide
   assert.throws(() => validatePublicDocument(data), /direct source verification/);
 });
 
-test("accepts only reviewed-board Stapply metadata without descriptions", () => {
+test("accepts reviewed-board Stapply text from the rights-checked exporter", () => {
   const data = structuredClone(candidate);
   const job = data.collectedJobs[0];
   const url = "https://careers.example.com/jobs/123";
@@ -35,8 +35,11 @@ test("accepts only reviewed-board Stapply metadata without descriptions", () => 
     roleFamily: "other", roleFitReason: null, roleFitEvidence: [],
     sourceProvenance: [{ source: "stapply", boardId: "cc0-metadata-ashby", sourceJobId: id, canonicalUrl: url }] });
   assert.doesNotThrow(() => validatePublicDocument(data));
-  job.descriptionText = "Unlicensed description";
+  job.descriptionText = "Source-checked description.";
+  assert.doesNotThrow(() => validatePublicDocument(data));
+  job.roleFitReason = "Unapproved excerpt";
   assert.throws(() => validatePublicDocument(data), /feed posting/);
+  job.roleFitReason = null;
   job.descriptionText = "";
   job.boardId = "unreviewed";
   assert.throws(() => validatePublicDocument(data), /feed posting/);
