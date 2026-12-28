@@ -170,3 +170,18 @@ test("accepts only canonical CloudJobs live-dataset metadata", () => {
   assert.throws(() => validatePublicDocument(data), /source metadata/);
 });
 
+
+test("accepts authorized Personio board metadata and postings", () => {
+  const data = structuredClone(candidate);
+  const job = data.collectedJobs[0];
+  const url = "https://acme.jobs.personio.com/job/123";
+  const boardId = "acme", sourceJobId = "123";
+  Object.assign(job, { source: "personio", boardId, sourceJobId, jobUrl: url, applyUrl: url,
+    canonicalUrl: url, sourceProvenance: [{ source: "personio", boardId, sourceJobId, canonicalUrl: url }] });
+  delete job.directSourceVerification;
+  data.sources.push({ ats: "personio", boardId, lastSuccessfulAt: null, latestAttemptAt: null,
+    complete: false, jobCount: null });
+  assert.doesNotThrow(() => validatePublicDocument(data));
+  data.sources.at(-1).ats = "unreviewed-provider";
+  assert.throws(() => validatePublicDocument(data), /source metadata/);
+});
