@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 const TOP_KEYS = ["collectedJobs", "companies", "generatedAt", "jobs", "lastSuccessfulPublicationAt", "schemaVersion", "sources"];
 const V3_JOB_KEYS = ["applyUrl", "boardId", "closureReason", "companyId", "descriptionText", "geographyDecision", "geographyEvidence", "geographyReason", "id", "jobUrl", "locationOriginal", "roleFamily", "roleFit", "roleFitEvidence", "roleFitReason", "salaryOriginal", "source", "sourceIsRemote", "sourceWorkplaceType", "status", "title", "workplace", "workplaceEvidence"];
 const V4_EXTRA_KEYS = ["sourceJobId", "canonicalUrl", "employmentType", "contractType", "salaryMin", "salaryMax", "salaryCurrency", "salaryPeriod", "salaryBasis", "annualEurMin", "annualEurMax", "salaryDisclosureStatus", "firstSeenAt", "lastSeenAt", "publishedAt", "contentHash", "postingSchemaVersion", "sourceProvenance"];
-const PUBLIC_SOURCES = new Set(["greenhouse", "lever", "ashby", "remote_rocketship", "nofluffjobs", "wellfound", "jobicy", "remoteok", "arbeitnow", "euro_remote", "stapply", "cloudjobs"]);
+const PUBLIC_SOURCES = new Set(["greenhouse", "lever", "ashby", "personio", "remote_rocketship", "nofluffjobs", "wellfound", "jobicy", "remoteok", "arbeitnow", "euro_remote", "stapply", "cloudjobs"]);
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const exactKeys = (value, expected) => isRecord(value)
   && JSON.stringify(Object.keys(value).sort()) === JSON.stringify([...expected].sort());
