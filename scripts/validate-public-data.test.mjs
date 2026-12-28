@@ -121,3 +121,33 @@ test("accepts only canonical licensed Euro Remote Talent records", () => {
   assert.throws(() => validatePublicDocument(data));
 });
 
+test("accepts only canonical CloudJobs live-dataset metadata", () => {
+  const data = structuredClone(candidate);
+  assert.equal(data.schemaVersion, 4);
+  const job = data.collectedJobs[0];
+  const sourceJobId = "wd_JR-123";
+  const url = "https://cloudjobs.io/job/cloud-engineer--" + sourceJobId;
+  const boardId = "cc-by-live-dataset";
+  Object.assign(job, { source: "cloudjobs", boardId, sourceJobId, jobUrl: url, applyUrl: url,
+    canonicalUrl: url, descriptionText: "", roleFit: "not_screened", roleFamily: "other",
+    roleFitReason: null, roleFitEvidence: [],
+    sourceProvenance: [{ source: "cloudjobs", boardId, sourceJobId, canonicalUrl: url }] });
+  data.sources.push({ ats: "cloudjobs", boardId, lastSuccessfulAt: null, latestAttemptAt: null,
+    complete: false, jobCount: 1 });
+  assert.doesNotThrow(() => validatePublicDocument(data));
+  job.descriptionText = "Unlicensed description";
+  assert.throws(() => validatePublicDocument(data), /feed posting/);
+  job.descriptionText = "";
+  job.roleFitReason = "Unlicensed excerpt";
+  assert.throws(() => validatePublicDocument(data), /feed posting/);
+  job.roleFitReason = null;
+  job.sourceJobId = "wd_other";
+  assert.throws(() => validatePublicDocument(data));
+  job.sourceJobId = sourceJobId;
+  job.jobUrl = job.applyUrl = "https://example.com/job/cloud-engineer--" + sourceJobId;
+  assert.throws(() => validatePublicDocument(data), /feed posting/);
+  job.jobUrl = job.applyUrl = url;
+  data.sources.at(-1).boardId = "unreviewed";
+  assert.throws(() => validatePublicDocument(data), /source metadata/);
+});
+

@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 const TOP_KEYS = ["collectedJobs", "companies", "generatedAt", "jobs", "lastSuccessfulPublicationAt", "schemaVersion", "sources"];
 const V3_JOB_KEYS = ["applyUrl", "boardId", "closureReason", "companyId", "descriptionText", "geographyDecision", "geographyEvidence", "geographyReason", "id", "jobUrl", "locationOriginal", "roleFamily", "roleFit", "roleFitEvidence", "roleFitReason", "salaryOriginal", "source", "sourceIsRemote", "sourceWorkplaceType", "status", "title", "workplace", "workplaceEvidence"];
 const V4_EXTRA_KEYS = ["sourceJobId", "canonicalUrl", "employmentType", "contractType", "salaryMin", "salaryMax", "salaryCurrency", "salaryPeriod", "salaryBasis", "annualEurMin", "annualEurMax", "salaryDisclosureStatus", "firstSeenAt", "lastSeenAt", "publishedAt", "contentHash", "postingSchemaVersion", "sourceProvenance"];
-const PUBLIC_SOURCES = new Set(["greenhouse", "lever", "ashby", "remote_rocketship", "nofluffjobs", "wellfound", "jobicy", "remoteok", "arbeitnow", "euro_remote", "stapply"]);
+const PUBLIC_SOURCES = new Set(["greenhouse", "lever", "ashby", "remote_rocketship", "nofluffjobs", "wellfound", "jobicy", "remoteok", "arbeitnow", "euro_remote", "stapply", "cloudjobs"]);
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const exactKeys = (value, expected) => isRecord(value)
   && JSON.stringify(Object.keys(value).sort()) === JSON.stringify([...expected].sort());
@@ -22,6 +22,7 @@ const validFeedBoard = (source, board) => validJobicyBoard(source, board)
   && (source !== "remoteok" || board === "licensed-public-api")
   && (source !== "arbeitnow" || board === "public-job-board-api")
   && (source !== "euro_remote" || board === "licensed-public-api")
+  && (source !== "cloudjobs" || board === "cc-by-live-dataset")
   && (source !== "stapply" || /^cc0-metadata(?:-[a-z0-9_]{1,60})?$/.test(board));
 const validFeedUrl = (source, value) => {
   if (source === "stapply") {
@@ -37,9 +38,11 @@ const validFeedUrl = (source, value) => {
   if (source === "remoteok") return typeof value === "string" && /^https:\/\/remoteok\.com\/remote-jobs\/[a-z0-9][a-z0-9-]*-[1-9][0-9]*$/.test(value);
   if (source === "euro_remote") return typeof value === "string" && value.length <= 500 && /^https:\/\/euroremotetalent\.com\/remote-jobs\/remote-[a-z0-9][a-z0-9-]*$/.test(value);
   if (source === "arbeitnow") return typeof value === "string" && /^https:\/\/www\.arbeitnow\.(?:com|fr|ch|co\.uk)\/jobs\/companies\/[a-z0-9-]+\/[a-z0-9][a-z0-9-]*-[0-9]+$/.test(value);
+  if (source === "cloudjobs") return typeof value === "string" && /^https:\/\/cloudjobs\.io\/job\/[a-z0-9][a-z0-9-]*--[A-Za-z0-9][A-Za-z0-9_-]{0,150}$/.test(value);
   return true;
 };
 const validFeedId = (source, url, id) => source === "remoteok" ? url?.endsWith("-" + id)
+  : source === "cloudjobs" ? url?.endsWith("--" + id)
   : source === "arbeitnow" || source === "euro_remote" ? url?.endsWith("/" + id) : true;
 const validTimestamp = (value, optional = false) => optional && value === null
   || typeof value === "string" && Number.isFinite(Date.parse(value)) && /(?:Z|[+-]\d\d:\d\d)$/i.test(value);
@@ -63,12 +66,12 @@ function validateJob(job, version, companyIds, seenIds) {
     || (["strong", "adjacent"].includes(job.roleFit) && !job.roleFitEvidence.length)) {
     throw new Error("Public posting is malformed or has ungrounded fit evidence.");
   }
-  if ((["remoteok", "euro_remote", "stapply"].includes(job.source) && version !== 4)
+  if ((["remoteok", "euro_remote", "stapply", "cloudjobs"].includes(job.source) && version !== 4)
     || !validFeedBoard(job.source, job.boardId)
-    || (["jobicy", "remoteok", "arbeitnow", "euro_remote", "stapply"].includes(job.source) &&
+    || (["jobicy", "remoteok", "arbeitnow", "euro_remote", "stapply", "cloudjobs"].includes(job.source) &&
       (!validFeedUrl(job.source, job.jobUrl) || job.applyUrl !== job.jobUrl || (version === 4 && job.canonicalUrl !== job.jobUrl)))
     || (job.source === "euro_remote" && job.descriptionText.length > 240)
-    || (["arbeitnow", "stapply"].includes(job.source) && (job.descriptionText || job.roleFitReason || job.roleFitEvidence.length))
+    || (["arbeitnow", "stapply", "cloudjobs"].includes(job.source) && (job.descriptionText || job.roleFitReason || job.roleFitEvidence.length))
     || (job.source === "stapply" && !/^[a-f0-9]{64}$/.test(job.sourceJobId))) {
     throw new Error("Public feed posting has invalid board, canonical URL or description.");
   }
