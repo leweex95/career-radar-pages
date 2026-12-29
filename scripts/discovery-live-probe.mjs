@@ -20,9 +20,12 @@ try {
   ws = new WebSocket(endpoint);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   let seq = 0, session;
+  const failures = [], requests = new Map();
   const pending = new Map();
   ws.onmessage = event => {
     const m = JSON.parse(event.data), p = pending.get(m.id);
+    if (m.method === "Network.requestWillBeSent") requests.set(m.params.requestId, m.params.request.url);
+    if (m.method === "Network.loadingFailed") failures.push({ url: requests.get(m.params.requestId), error: m.params.errorText });
     if (!p) return;
     pending.delete(m.id);
     m.error ? p.reject(Error(m.error.message)) : p.resolve(m.result);
@@ -36,21 +39,35 @@ try {
   }
   const target = await send("Target.createTarget", { url: "about:blank" }, null);
   session = (await send("Target.attachToTarget", { targetId: target.targetId, flatten: true }, null)).sessionId;
-  await send("Page.enable"); await send("Runtime.enable");
+  await send("Page.enable"); await send("Runtime.enable"); await send("Network.enable");
   async function evalPage(expression) {
-    const r = await send("Runtime.evaluate", { expression, returnByValue: true });
+    const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
     return r.result.value;
   }
-  for (const url of ["https://leweex95.github.io/career-radar-pages/",
-    "https://www.remoterocketship.com/remote-jobs/?page=1&sort=DateAdded"]) {
+  for (const url of ["https://leweex95.github.io/career-radar-pages/"]) {
     const start = Date.now();
     const nav = await send("Page.navigate", { url });
-    await new Promise(r => setTimeout(r, 7000));
+    let ready = false;
+    for (let i=0;i<360;i++) {
+      try { ready = await evalPage("document.querySelector('#shortlist-load-status')?.textContent.includes('Showing')"); } catch {}
+      if (ready) break;
+      await new Promise(r => setTimeout(r, 500));
+    }
     const state = await evalPage(`({url:location.href, title:document.title, ready:document.readyState,
       navigationMs:Math.round(performance.getEntriesByType('navigation')[0]?.loadEventEnd || 0),
-      controls:[...document.querySelectorAll('input,select,button')].filter(e=>e.getBoundingClientRect().width>0)
-        .slice(0,70).map(e=>({tag:e.tagName,id:e.id,placeholder:e.placeholder,text:(e.innerText||e.getAttribute('aria-label')||'').slice(0,70)})),
-      text:document.body?.innerText.slice(0,2200)})`);
-    console.log(JSON.stringify({ url, elapsedMs: Date.now() - start, error: nav.errorText, state }));
+      status:document.querySelector('#shortlist-load-status')?.textContent,
+      rows:document.querySelectorAll('#shortlist-job-rows tr[data-job-id]').length,
+      resources:performance.getEntriesByType('resource').filter(e=>e.name.includes('/data/inventory/')).reduce((a,e)=>({
+        count:a.count+1,encoded:a.encoded+e.encodedBodySize,decoded:a.decoded+e.decodedBodySize
+      }),{count:0,encoded:0,decoded:0})})`);
+    const checks = ready ? await evalPage(`(async()=>{
+      const input=document.querySelector('#shortlist-keywords'); input.value='product manager';input.dispatchEvent(new Event('input',{bubbles:true}));
+      await new Promise(r=>setTimeout(r,1200));
+      const status=document.querySelector('#shortlist-load-status').textContent;
+      const open=document.querySelector('#shortlist-job-rows [data-open-job]');open?.click();
+      return {searchStatus:status,detailOpened:!!document.querySelector('#shortlist-job-rows .detail-row'),
+        savedSearchUI:!!document.querySelector('[data-saved-search="shortlist"]')};
+    })()`) : null;
+    console.log(JSON.stringify({ url, elapsedMs: Date.now() - start, ready, error: nav.errorText, state, checks, failures: failures.slice(0, 20) }));
   }
 } finally { ws?.close(); chrome.kill(); }

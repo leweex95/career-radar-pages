@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 
 const sizes = (process.env.BENCH_SIZES || "10000,50000,100000").split(",").map(Number);
 const variants = (process.env.BENCH_VARIANTS || "before,after").split(",");
-const revision = process.env.BASELINE_REVISION || "b636708c5291d915fcc76582f65f65d777d1e1d5";
+const revision = process.env.BASELINE_REVISION || "74cbf4cba4c438cf79bc47a705041b775a5d65ac";
 const samples = Number(process.env.BENCH_SAMPLES || 12);
 const temp = await mkdtemp(join(tmpdir(), "radar-profile-"));
 let manifest, parts;
@@ -155,7 +155,7 @@ try {
       const url = origin + "/" + variant + "/?discoveryProfile=1";
       await send("Storage.clearDataForOrigin", { origin, storageTypes: "all" });
       await send("Network.clearBrowserCache");
-      const loads = [];
+      const loads = [], complete = [];
       let stages, resources, long, peakHeap = 0;
       for (let run = 0; run < 2; run++) {
         await send("Page.navigate", { url: "about:blank" });
@@ -168,6 +168,8 @@ try {
         await evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))");
         clearInterval(sampler);
         loads.push(Math.round(performance.now()-start));
+        if (variant === "after") await wait("window.__discoveryReady === true");
+        complete.push(Math.round(performance.now()-start));
         if (!run) {
           stages = await evaluate("window.__radarProfile");
           resources = await evaluate(`performance.getEntriesByType('resource').filter(e=>e.name.includes('/data/inventory/')).reduce((a,e)=>({
@@ -203,27 +205,32 @@ try {
           peakWorkingSetMiB = Math.round(Number(sum.trim())/1048576);
         } catch {}
       }
-      const result = { size, variant, samples, coldMs:loads[0], warmMs:loads[1],
+      const result = { size, variant, samples, coldMs:loads[0], warmMs:loads[1], completeColdMs:complete[0], completeWarmMs:complete[1],
         searchP50:percentile(search,.5), searchP95:percentile(search,.95),
         filterP50:percentile(filter,.5), filterP95:percentile(filter,.95),
         peakHeapMiB:Math.round(peakHeap/1048576), peakWorkingSetMiB, stages, resources, long };
       console.log(JSON.stringify(result));
-      if (variant === "after" && size === sizes[0]) {
+      if (!process.env.BENCH_SKIP_INTERACTIONS && variant === "after" && size === sizes[0]) {
         await evaluate(`document.querySelector('[data-saved-search="shortlist"] [data-search-name]').value='Beta search';
           document.querySelector('[data-saved-search="shortlist"] [data-search-save]').click()`);
-        await send("Page.navigate", { url });
-        await wait("document.querySelector('#shortlist-load-status')?.textContent.includes('Showing') && !!document.querySelector('[data-search-select] option[value=\"1\"]')");
+        const verificationUrl = url + "&verify=1";
+        await send("Page.navigate", { url: verificationUrl });
+        await wait("location.href === " + JSON.stringify(verificationUrl) + " && document.querySelector('#shortlist-load-status')?.textContent.includes('Showing') && !!document.querySelector('[data-search-select] option[value=\"1\"]')");
+        await wait("window.__discoveryReady === true");
         await evaluate(`const s=document.querySelector('[data-saved-search="shortlist"] [data-search-select]');s.value='1';s.dispatchEvent(new Event('change'))`);
+        await wait("document.querySelector('#shortlist-load-status')?.textContent.includes('Showing')");
         assert.equal(await evaluate("document.querySelector('#shortlist-keywords').value"),
           samples % 2 ? "Cloud Engineer" : "AI Product Manager");
         const first = await evaluate("[...document.querySelectorAll('#shortlist-job-rows tr[data-job-id]')].map(r=>r.dataset.jobId)");
         await evaluate("document.querySelector('#shortlist-show-more').click()");
         const second = await evaluate("[...document.querySelectorAll('#shortlist-job-rows tr[data-job-id]')].map(r=>r.dataset.jobId)");
-        assert.ok(second.length <= 50 && second.length > 0 && !second.some(id => first.includes(id)));
+        assert.ok(second.length <= 50 && second.length > 0 && !second.some(id => first.includes(id)),
+          JSON.stringify({ first: first.length, second: second.length, status: await evaluate("document.querySelector('#shortlist-load-status').textContent") }));
         await evaluate("document.querySelector('#shortlist-prev').click()");
         assert.deepEqual(await evaluate("[...document.querySelectorAll('#shortlist-job-rows tr[data-job-id]')].map(r=>r.dataset.jobId)"), first);
         await evaluate(`const w=document.querySelector('#shortlist-workplace');w.value='remote';w.dispatchEvent(new Event('change'));
           const u=document.querySelector('#shortlist-include-uncertain');u.checked=false;u.dispatchEvent(new Event('change'));`);
+        await wait("document.querySelector('#shortlist-load-status')?.textContent.includes('Showing')");
         const combined = await evaluate("[...document.querySelectorAll('#shortlist-job-rows tr[data-job-id]')].map(r=>Number(r.dataset.jobId.slice(3)))");
         assert.ok(combined.length && combined.every(i=>i%3!==1 && i%7!==0));
         await send("Emulation.setDeviceMetricsOverride", { width:390, height:844, deviceScaleFactor:1, mobile:false });

@@ -1,4 +1,4 @@
-import { loadPublicInventory } from "./inventory.mjs";
+import { loadPublicInventory, createDiscoveryClient } from "./inventory.mjs";
 const WORKPLACE_LABELS = {
   remote: "Remote",
   hybrid: "Hybrid",
@@ -125,7 +125,7 @@ export function expiredFirstSeen(job, now = Date.now()) {
 export function dashboardInventory(data, now = Date.now()) {
   // Closed records without descriptions have no useful historical content.
   const retired = job => job.status === "closed"
-    && (typeof job.descriptionText !== "string" || !job.descriptionText.trim());
+    && (job.__lazyDescription ? !job.__hasDescription : typeof job.descriptionText !== "string" || !job.descriptionText.trim());
   const collectedJobs = data.collectedJobs.filter(job => !retired(job));
   if (!data.jobs.length) return { ...data, collectedJobs };
   const retained = new Set(collectedJobs.map(job => job.id));
@@ -375,7 +375,7 @@ export function missingCrucialFields(job, company) {
   // Legacy public schema has no description-provenance flag. Only the ATS
   // collectors currently require full descriptions, and search sources export
   // link-only metadata. Do not allow arbitrary nonempty snippets to qualify.
-  if (!present(job.descriptionText) || !FULL_DESCRIPTION_SOURCES.has(job.source)) missing.push("description");
+  if (!(job.__lazyDescription ? job.__hasDescription : present(job.descriptionText)) || !FULL_DESCRIPTION_SOURCES.has(job.source)) missing.push("description");
   if (!present(job.locationOriginal)) missing.push("location");
   if (!["remote", "hybrid", "onsite"].includes(job.workplace)) missing.push("workplace");
   if (!/^https:\/\//i.test(job.applyUrl ?? "") || !safeApplicationUrl(job.applyUrl)) missing.push("application");
@@ -430,7 +430,7 @@ export function coverageCounts(data) {
     const source = job.source;
     if (!buckets.has(source)) buckets.set(source, [0, 0, 0, 0, 0]);
     const stages = [true, ["active", "pending_absence"].includes(job.status),
-      Boolean(job.descriptionText?.trim()), Boolean(job.salaryOriginal?.trim()), Boolean(job.locationOriginal?.trim())];
+      Boolean(job.__lazyDescription ? job.__hasDescription : job.descriptionText?.trim()), Boolean(job.salaryOriginal?.trim()), Boolean(job.locationOriginal?.trim())];
     for (const bucket of [buckets.get("All sources"), buckets.get(source)]) {
       for (let i = 0; i < stages.length; i++) if (stages[i]) bucket[i]++;
     }
@@ -445,7 +445,7 @@ export async function matchFingerprint(job) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function scoresForJobs(document, jobs, profileFingerprint = null) {
+export async function scoresForJobs(document, jobs, profileFingerprint = null, hydrateJob = async job => job) {
   if (document?.schemaVersion !== 1 || !Array.isArray(document.scores)) {
     throw new Error("Invalid private score file.");
   }
@@ -462,10 +462,10 @@ export async function scoresForJobs(document, jobs, profileFingerprint = null) {
   }
   const candidates = jobs.filter(job => scores.has(job.id));
   const verified = new Map();
-  for (let offset = 0; offset < candidates.length; offset += 100) {
-    await Promise.all(candidates.slice(offset, offset + 100).map(async job => {
+  for (let offset = 0; offset < candidates.length; offset += 8) {
+    await Promise.all(candidates.slice(offset, offset + 8).map(async job => {
       const item = scores.get(job.id);
-      if (item.fingerprint === await matchFingerprint(job)) verified.set(job.id, item.score);
+      if (item.fingerprint === await matchFingerprint(await hydrateJob(job))) verified.set(job.id, item.score);
     }));
   }
   return verified;
@@ -812,7 +812,7 @@ export function fitPresentation(personal, job, fingerprint) {
   const match = personal?.matches?.get(job.id);
   if (personal?.loaded && !personal.loading && personal.profileAvailable && personal.source === "browser"
       && personal.listingFreshness === "current" && match?.listingFreshness === "current"
-      && typeof job.descriptionText === "string" && job.descriptionText.trim()
+      && (job.__lazyDescription ? job.__hasDescription : typeof job.descriptionText === "string" && job.descriptionText.trim())
       && Number.isFinite(match.retrievalScore) && match.retrievalScore >= 0 && match.retrievalScore <= 1) {
     const score = Math.round(match.retrievalScore * 100);
     return { state: "preliminary", label: `~${score}/100`,
@@ -938,7 +938,7 @@ function renderDetails(job, company, source, personal) {
   description.className = "detail-description";
   const rocketship = job.source === "remote_rocketship";
   appendText(description, "h3", rocketship ? "Listing notes" : "Description");
-  appendText(description, "p", job.descriptionText?.trim() || "Description not available from this source.", "description-text");
+      appendText(description, "p", job.descriptionText?.trim() || (job.__lazyDescription ? "Loading description…" : "Description not available from this source."), "description-text");
   applicant.append(description);
 
   if (job.source === "euro_remote") {
@@ -1035,17 +1035,38 @@ function initialize() {
   let selectedJobs=new Set();
   try { const saved=JSON.parse(localStorage.getItem("career-radar-selected-job-ids")||"[]"); if(Array.isArray(saved)) selectedJobs=new Set(saved.filter(id=>typeof id==="string")); } catch {}
   const runningFit=new Set();
+  let discoveryClient = null;
+  const hydrated = new Map(), hydrating = new Map(), textResults = new Map();
+  function hydrate(id) {
+    if (hydrated.has(id)) return Promise.resolve(hydrated.get(id));
+    if (hydrating.has(id)) return hydrating.get(id);
+    const request = discoveryClient.hydrate(id).then(job => {
+      hydrated.set(id, job);
+      if (hydrated.size > 12) hydrated.delete(hydrated.keys().next().value);
+      return job;
+    }).finally(() => hydrating.delete(id));
+    hydrating.set(id, request);
+    return request;
+  }
   const pendingFingerprints = new Set();
   function prepareVisibleFingerprints(jobs) {
     const personal = appState.personal;
-    const needed = jobs.filter(job => personal.matches.has(job.id) && !personal.jobFingerprints.has(job.id) && !pendingFingerprints.has(job.id));
+    const needed = jobs.filter(job => (!job.__lazyDescription || hydrated.has(job.id)
+      || (discoveryClient && personal.matches.get(job.id)?.assessmentStatus === "complete"))
+      && personal.matches.has(job.id) && !personal.jobFingerprints.has(job.id) && !pendingFingerprints.has(job.id));
     if (!needed.length) return;
     needed.forEach(job => pendingFingerprints.add(job.id));
-    void Promise.all(needed.map(async job => {
-      try { personal.jobFingerprints.set(job.id, await matchFingerprint(job)); }
-      catch { personal.jobFingerprints.set(job.id, null); }
-      finally { pendingFingerprints.delete(job.id); }
-    })).then(renderAll);
+    void (async () => {
+      for (let offset = 0; offset < needed.length; offset += 4) {
+        await Promise.all(needed.slice(offset, offset + 4).map(async job => {
+          try {
+            const full = hydrated.get(job.id) ?? (job.__lazyDescription && discoveryClient ? await discoveryClient.hydrate(job.id) : job);
+            personal.jobFingerprints.set(job.id, await matchFingerprint(full));
+          } catch { personal.jobFingerprints.set(job.id, null); }
+          finally { pendingFingerprints.delete(job.id); }
+        }));
+      }
+    })().then(renderAll);
   }
   function saveSelection() {
     try { localStorage.setItem("career-radar-selected-job-ids",JSON.stringify([...selectedJobs])); } catch {}
@@ -1409,6 +1430,12 @@ function initialize() {
       else views[name].expanded.add(id);
       renderTable(name);
       if (views[name].expanded.has(id)) void loadPersonalAssessments();
+      if (views[name].expanded.has(id) && discoveryClient && !hydrated.has(id)) {
+        void hydrate(id).then(() => renderTable(name)).catch(() => {
+          const status = document.querySelector(`#${name}-load-status`);
+          if (status) status.textContent = "Posting details could not be loaded. Close and reopen to retry.";
+        });
+      }
       [...tbody.querySelectorAll("[data-open-job]")].find((item) => item.dataset.openJob === id)?.focus();
     });
     tbody?.addEventListener("keydown", (event) => {
@@ -1471,6 +1498,8 @@ function initialize() {
     for (const name of Object.keys(views)) {
       const companyFilter = controls[name].company;
       const sourceFilter = controls[name].source;
+      if (companyFilter) while (companyFilter.options.length > 1) companyFilter.remove(1);
+      if (sourceFilter) while (sourceFilter.options.length > 1) sourceFilter.remove(1);
       for (const company of [...data.companies].sort((a, b) => a.name.localeCompare(b.name))) {
         const option = document.createElement("option");
         option.value = company.id;
@@ -1529,9 +1558,32 @@ function initialize() {
     const rawCollection = current.collection === "discovery" ? discoveryJobs(data) : data[current.collection];
     const collection = completeJobs(data, rawCollection);
     const cacheKey = JSON.stringify([current.filters, current.sortKey, current.direction, currency, rateData.rates]);
+    const textKey = JSON.stringify({ keywords: current.filters.keywords || "", query: current.filters.query || "" });
+    const hasText = Boolean(current.filters.keywords?.trim() || current.filters.query?.trim());
+    let textIds = null;
+    if (discoveryClient && hasText) {
+      let entry = textResults.get(textKey);
+      if (!entry) {
+        entry = {};
+        textResults.set(textKey, entry);
+        if (textResults.size > 8) textResults.delete(textResults.keys().next().value);
+        void discoveryClient.search(JSON.parse(textKey)).then(ids => {
+          entry.ids = new Set(ids);
+          renderTable(name);
+        }).catch(() => { entry.error = true; renderTable(name); });
+      }
+      if (entry.error) { status.textContent = "Full-text search is unavailable. Reset filters to retry."; return; }
+      if (!entry.ids) {
+        status.textContent = "Searching full posting descriptions…";
+        tbody.replaceChildren();
+        return;
+      }
+      textIds = entry.ids;
+    }
     let result = resultCache.get(name);
     if (!result || result.key !== cacheKey || result.data !== data) {
-      const filteredBase = filterJobs(data, current.filters, collection);
+      const filters = textIds ? { ...current.filters, keywords: "", query: "" } : current.filters;
+      const filteredBase = filterJobs(data, filters, textIds ? collection.filter(job => textIds.has(job.id)) : collection);
       const filtered = filterSalaryRange(filteredBase, current.filters, currency, rateData.rates);
       const sorted = sortJobs(data, filtered, current.sortKey, current.direction, {
         currency, rates: rateData.rates, query: current.filters.keywords || current.filters.query,
@@ -1639,7 +1691,7 @@ function initialize() {
         detailRow.id = `${name}-details-${job.id}`;
         const cell = document.createElement("td");
         cell.colSpan = TABLE_COLUMNS.length + 3;
-        cell.append(renderDetails(job, maps.companies.get(job.companyId), maps.sources.get(`${job.source}:${job.boardId}`), appState.personal));
+        cell.append(renderDetails(hydrated.get(job.id) ?? job, maps.companies.get(job.companyId), maps.sources.get(`${job.source}:${job.boardId}`), appState.personal));
         detailRow.append(cell);
         rows.push(detailRow);
       }
@@ -1711,7 +1763,8 @@ function initialize() {
       const local = document.querySelector('meta[name="career-profile-backend"]')?.content === "local";
       const fingerprint = local || !document.querySelector("#profile-tab") ? null
         : await (await import("./profile-browser.mjs")).browserProfileFingerprint();
-      const scores = await scoresForJobs(JSON.parse(await file.text()), appState.discovery, fingerprint);
+      const scores = await scoresForJobs(JSON.parse(await file.text()), appState.discovery, fingerprint,
+        job => job.__lazyDescription && discoveryClient ? hydrate(job.id) : job);
       if (scoreFile.files?.[0] !== file) return;
       appState.scores = scores;
       scoreStatus.textContent = scores.size
@@ -1733,18 +1786,17 @@ function initialize() {
     entry.count++; entry.ms += ms;
     window.__radarProfile = profile;
   };
-  loadPublicInventory(document.baseURI, fetch, record)
-    .then((data) => {
+  function activateInventory(data, partial = false) {
       const indexing = performance.now();
       if (!validatePublicData(data)) throw new Error("public data failed schema validation");
       data = prepareDashboardSnapshot(dashboardInventory(data), true);
       appState.data = data;
       appState.discovery = completeJobs(data, discoveryJobs(data));
-      if (selectedJobs.size) {
+      if (!partial && selectedJobs.size) {
         const availableIds = new Set(completeJobs(data).map(job => job.id));
         selectedJobs = new Set([...selectedJobs].filter(id => availableIds.has(id)));
       }
-      saveSelection();
+      if (!partial) saveSelection();
       if (scoreFile) scoreFile.disabled = false;
       populateFilters(data);
       record("indexing", performance.now() - indexing);
@@ -1752,8 +1804,32 @@ function initialize() {
       renderTable("shortlist");
       renderTable("collected");
       record("initialRender", performance.now() - rendering);
-      void loadPersonalAssessments();
-    })
+      if (partial) {
+        const status = document.querySelector("#shortlist-load-status");
+        if (status) status.textContent += " · Loading remaining postings and full-text index…";
+      } else void loadPersonalAssessments();
+  }
+  const load = async () => {
+    if (typeof Worker !== "undefined") {
+      try {
+        discoveryClient = createDiscoveryClient(document.baseURI, data => {
+          try { activateInventory(data, true); } catch { /* Wait for the complete validated snapshot. */ }
+        }, record);
+        const data = await discoveryClient.ready;
+        if (!data.collectedJobs.some(job => job.__lazyDescription)) {
+          discoveryClient.close(); discoveryClient = null;
+        }
+        activateInventory(data);
+        window.__discoveryReady = true;
+        return;
+      } catch {
+        discoveryClient?.close(); discoveryClient = null;
+        textResults.clear(); hydrated.clear();
+      }
+    }
+    activateInventory(await loadPublicInventory(document.baseURI, fetch, record));
+  };
+  void load()
     .catch(() => {
       publication.textContent = "Last updated: unavailable";
       publication.dataset.verified="false";
