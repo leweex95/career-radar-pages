@@ -92,10 +92,14 @@ export function validatePublicData(data) {
   );
 }
 
-export function prepareDashboardSnapshot(data) {
+export function prepareDashboardSnapshot(data, owned = false) {
   if (snapshotIndexes.has(data)) return data;
   if (!validatePublicData(data)) throw new Error("public data failed schema validation");
-  const rows = records => Object.freeze(records.map(record => Object.freeze({ ...record })));
+  const rows = records => {
+    if (!owned) return Object.freeze(records.map(record => Object.freeze({ ...record })));
+    for (const record of records) Object.freeze(record);
+    return Object.freeze(records);
+  };
   const snapshot = Object.freeze({ ...data, jobs: rows(data.jobs), collectedJobs: rows(data.collectedJobs),
     companies: rows(data.companies), sources: rows(data.sources) });
   snapshotIndexes.set(snapshot, { maps: null, discovery: null, complete: new WeakMap() });
@@ -123,6 +127,7 @@ export function dashboardInventory(data, now = Date.now()) {
   const retired = job => job.status === "closed"
     && (typeof job.descriptionText !== "string" || !job.descriptionText.trim());
   const collectedJobs = data.collectedJobs.filter(job => !retired(job));
+  if (!data.jobs.length) return { ...data, collectedJobs };
   const retained = new Set(collectedJobs.map(job => job.id));
   return { ...data, collectedJobs, jobs: data.jobs.filter(job => retained.has(job.id)) };
 }
@@ -267,6 +272,7 @@ export async function fetchExchangeRates(fetcher = globalThis.fetch, now = Date.
 export function filterSalaryRange(jobs, filters = {}, currency = "EUR", rates = {}) {
   const hasBounds = filters.salaryMinimum !== "" && filters.salaryMinimum != null
     || filters.salaryMaximum !== "" && filters.salaryMaximum != null;
+  if (!hasBounds && !filters.hideWithoutSalary) return jobs;
   const min = filters.salaryMinimum === "" || filters.salaryMinimum == null ? null : Number(filters.salaryMinimum);
   const max = filters.salaryMaximum === "" || filters.salaryMaximum == null ? null : Number(filters.salaryMaximum);
   return jobs.filter(job => {
@@ -384,6 +390,11 @@ export function completeJobs(data, collection = data?.collectedJobs) {
   const index = snapshotIndexes.get(data);
   const cacheable = index && [data.jobs, data.collectedJobs, index.discovery].includes(collection);
   if (cacheable && index.complete.has(collection)) return index.complete.get(collection);
+  if (index && collection === index.discovery) {
+    const ready = Object.freeze(completeJobs(data).filter(job => ["active", "pending_absence"].includes(job.status)));
+    index.complete.set(collection, ready);
+    return ready;
+  }
   const ready = collection.filter(job => displayableJob(job, companies.get(job.companyId)));
   if (cacheable) index.complete.set(collection, Object.freeze(ready));
   return ready;
@@ -1304,6 +1315,8 @@ function initialize() {
   });
 
   for (const name of Object.keys(views)) {
+    const rangeDetails = document.querySelector(`#${name}-salary-range-label`)?.closest("details");
+    rangeDetails?.addEventListener("toggle", () => { if (rangeDetails.open) renderTable(name); });
     let searchTimer;
     for (const control of Object.values(controls[name])) {
       if (!control) continue;
@@ -1311,7 +1324,7 @@ function initialize() {
       control.addEventListener(immediate ? "change" : "input", () => {
         clearTimeout(searchTimer);
         if (immediate) updateFilters(name);
-        else searchTimer = setTimeout(() => updateFilters(name), 180);
+        else searchTimer = setTimeout(() => updateFilters(name), 50);
       });
     }
     const minRange = document.querySelector(`#${name}-salary-min-range`);
@@ -1523,15 +1536,19 @@ function initialize() {
       const sorted = sortJobs(data, filtered, current.sortKey, current.direction, {
         currency, rates: rateData.rates, query: current.filters.keywords || current.filters.query,
       });
-      let minimum = Infinity, maximum = -Infinity;
-      for (const job of filteredBase) {
+      result = { key: cacheKey, data, sorted, filteredBase, minimum: Infinity, maximum: -Infinity, boundsReady: false };
+      resultCache.set(name, result);
+    }
+    const rangeLabel = document.querySelector(`#${name}-salary-range-label`);
+    const rangeDetails = rangeLabel?.closest("details");
+    if (!result.boundsReady && (!rangeDetails || rangeDetails.open)) {
+      for (const job of result.filteredBase) {
         const range = convertedSalaryRange(job, currency, rateData.rates, current.filters.salaryPeriod || "year");
         if (range?.min == null || range.max == null) continue;
-        minimum = Math.min(minimum, range.min);
-        maximum = Math.max(maximum, range.max);
+        result.minimum = Math.min(result.minimum, range.min);
+        result.maximum = Math.max(result.maximum, range.max);
       }
-      result = { key: cacheKey, data, sorted, minimum, maximum };
-      resultCache.set(name, result);
+      result.boundsReady = true;
     }
     const { sorted, minimum, maximum } = result;
     const dynamicMax = Math.max(1000, Math.ceil(Math.max(0, Number.isFinite(maximum) ? maximum : 0) / 1000) * 1000);
@@ -1546,8 +1563,7 @@ function initialize() {
       rangeTrack.style.setProperty("--range-low", `${Math.max(0, Math.min(100, lower / dynamicMax * 100))}%`);
       rangeTrack.style.setProperty("--range-high", `${Math.max(0, Math.min(100, upper / dynamicMax * 100))}%`);
     }
-    const rangeLabel = document.querySelector(`#${name}-salary-range-label`);
-    if (rangeLabel) rangeLabel.textContent = Number.isFinite(minimum)
+    if (rangeLabel && result.boundsReady) rangeLabel.textContent = Number.isFinite(minimum)
       ? `Available ${current.filters.salaryPeriod} range: ${new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(minimum)} – ${new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(maximum)}.`
       : `No convertible ${current.filters.salaryPeriod} salary ranges in this filtered result set.`;
     const rows = [];
@@ -1710,19 +1726,32 @@ function initialize() {
   });
   window.addEventListener("focus",()=>{if(appState.data)void loadPersonalAssessments(true);});
   window.setInterval(()=>{if(appState.data&&!document.hidden)void loadPersonalAssessments(true);},120000);
-  loadPublicInventory(document.baseURI)
+  const profile = new URLSearchParams(location.search).has("discoveryProfile") ? {} : null;
+  const record = (stage, ms) => {
+    if (!profile) return;
+    const entry = profile[stage] ??= { count: 0, ms: 0 };
+    entry.count++; entry.ms += ms;
+    window.__radarProfile = profile;
+  };
+  loadPublicInventory(document.baseURI, fetch, record)
     .then((data) => {
+      const indexing = performance.now();
       if (!validatePublicData(data)) throw new Error("public data failed schema validation");
-      data = prepareDashboardSnapshot(dashboardInventory(data));
+      data = prepareDashboardSnapshot(dashboardInventory(data), true);
       appState.data = data;
       appState.discovery = completeJobs(data, discoveryJobs(data));
-      const availableIds = new Set(completeJobs(data).map(job => job.id));
-      selectedJobs = new Set([...selectedJobs].filter(id => availableIds.has(id)));
+      if (selectedJobs.size) {
+        const availableIds = new Set(completeJobs(data).map(job => job.id));
+        selectedJobs = new Set([...selectedJobs].filter(id => availableIds.has(id)));
+      }
       saveSelection();
       if (scoreFile) scoreFile.disabled = false;
       populateFilters(data);
+      record("indexing", performance.now() - indexing);
+      const rendering = performance.now();
       renderTable("shortlist");
       renderTable("collected");
+      record("initialRender", performance.now() - rendering);
       void loadPersonalAssessments();
     })
     .catch(() => {

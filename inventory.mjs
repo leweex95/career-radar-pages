@@ -45,7 +45,8 @@ export async function decodeInventory(manifest, readPart) {
   return result;
 }
 
-export async function loadPublicInventory(base, fetcher = fetch) {
+export async function loadPublicInventory(base, fetcher = fetch, record = () => {}) {
+  const started = performance.now();
   const manifestUrl = new URL("./data/inventory.json", base);
   const response = await fetcher(manifestUrl, { cache: "no-cache" });
   if (response.status === 404) {
@@ -55,28 +56,52 @@ export async function loadPublicInventory(base, fetcher = fetch) {
   }
   if (!response.ok) throw new Error("Inventory manifest unavailable");
   const manifest = await response.json();
+  record("manifest", performance.now() - started);
   let cache;
   try { cache = await globalThis.caches?.open("career-radar-inventory-v1"); } catch {}
+  const writes = new Set();
+  function cachePart(url, bytes) {
+    const writing = performance.now();
+    const task = cache.put(url, new Response(bytes)).catch(() => {})
+      .finally(() => { writes.delete(task); record("cacheWrite", performance.now() - writing); });
+    writes.add(task);
+  }
   const result = await decodeInventory(manifest, async part => {
     const url = new URL("./inventory/" + part.hash + ".json", manifestUrl);
-    let response = await cache?.match(url);
+    const lookup = performance.now();
+    let response;
+    try { response = await cache?.match(url); } catch {}
+    const cached = Boolean(response);
+    record("cacheLookup", performance.now() - lookup);
+    const transfer = performance.now();
     if (!response) response = await fetcher(url);
     if (!response.ok) throw new Error("Inventory partition unavailable");
     const bytes = await response.arrayBuffer();
+    record(cached ? "cachedRead" : "transferAndDecode", performance.now() - transfer);
     if (bytes.byteLength !== part.bytes) throw new Error("Inventory partition size mismatch");
+    const hashing = performance.now();
     const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
       .map(byte => byte.toString(16).padStart(2, "0")).join("");
+    record("integrity", performance.now() - hashing);
     if (hash !== part.hash) throw new Error("Inventory partition hash mismatch");
-    if (cache) {
-      try { await cache.put(url, new Response(bytes)); } catch {}
+    const parsing = performance.now();
+    const shard = JSON.parse(new TextDecoder().decode(bytes));
+    record("parse", performance.now() - parsing);
+    if (cache && !cached) {
+      // Bound outstanding disk writes while keeping them off the parsing path.
+      if (writes.size >= 8) await Promise.race(writes);
+      cachePart(url, bytes);
     }
-    return JSON.parse(new TextDecoder().decode(bytes));
+    return shard;
   });
   // Bound browser storage to the currently published partitions.
   if (cache) {
     const active = new Set(manifest.parts.map(p => new URL("./inventory/" + p.hash + ".json", manifestUrl).href));
     try {
-      for (const request of await cache.keys()) if (!active.has(request.url)) await cache.delete(request);
+      // Cleanup is maintenance and does not delay a usable result.
+      void (async () => {
+        for (const request of await cache.keys()) if (!active.has(request.url)) await cache.delete(request);
+      })().catch(() => {});
     } catch {}
   }
   return result;
