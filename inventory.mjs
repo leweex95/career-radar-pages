@@ -138,7 +138,7 @@ async function discoveryWorker(base) {
           __hasDescription: Boolean(descriptionText?.trim()) }];
       });
     }
-    if (batches++ < 4) postMessage({ type: "batch", shard: compact, document: documentFields });
+    if (batches++ === 0) postMessage({ type: "batch", shard: compact, document: documentFields });
     // Index unique words once per posting. Compact postings after loading.
     for (const [, job] of shard.collectedJobs) {
       const ordinal = ids.length;
@@ -234,7 +234,7 @@ export function createDiscoveryClient(base, onPartial = () => {}, record = () =>
     if (data.type === "batch") {
       Object.assign(partial, data.document);
       for (const field of fields) for (const [, row] of data.shard[field]) partial[field].push(row);
-      if (++batches === 4) onPartial({ ...partial, ...data.document });
+      if (++batches === 1) onPartial({ ...partial, ...data.document });
     } else if (data.type === "ready") {
       for (const [stage, item] of Object.entries(data.stages ?? {})) {
         for (let i = 0; i < item.count; i++) record(stage, item.ms / item.count);
