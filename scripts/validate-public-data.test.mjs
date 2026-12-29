@@ -25,6 +25,20 @@ test("validates optional direct source evidence without accepting mismatched ide
   assert.throws(() => validatePublicDocument(data), /direct source verification/);
 });
 
+test("accepts corroborated employer evidence on supported aggregator records", () => {
+  const data = structuredClone(candidate);
+  const job = data.collectedJobs.find((row) => row.source === "stapply");
+  assert.ok(job);
+  job.directSourceVerification = { source: "lever", boardId: "example", sourceJobId: "native-id",
+    status: "open", lastCheckedAt: "2026-12-28T12:00:00+00:00", lastConfirmedOpenAt: "2026-12-28T12:00:00+00:00" };
+  assert.doesNotThrow(() => validatePublicDocument(data));
+  job.directSourceVerification.source = "stapply";
+  assert.throws(() => validatePublicDocument(data), /direct source verification/);
+  job.directSourceVerification.source = "lever";
+  job.directSourceVerification.boardId = "";
+  assert.throws(() => validatePublicDocument(data), /direct source verification/);
+});
+
 test("accepts rights-filtered Stapply descriptions without private fit evidence", () => {
   const data = structuredClone(candidate);
   const job = data.collectedJobs[0];

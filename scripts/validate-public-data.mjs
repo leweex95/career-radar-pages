@@ -89,7 +89,9 @@ function validateJob(job, version, companyIds, seenIds) {
       const evidence = job.directSourceVerification;
       if (!exactKeys(evidence, ["source", "boardId", "sourceJobId", "status", "lastCheckedAt", "lastConfirmedOpenAt"])
         || !["greenhouse", "lever", "ashby", "smartrecruiters"].includes(evidence.source)
-        || ["source", "boardId", "sourceJobId"].some((key) => evidence[key] !== job[key])
+        || !nonempty(evidence.boardId) || !nonempty(evidence.sourceJobId)
+        || (!["stapply", "cloudjobs", "jobicy"].includes(job.source)
+          && ["source", "boardId", "sourceJobId"].some((key) => evidence[key] !== job[key]))
         || !["open", "closed", "absent", "inaccessible", "inconclusive"].includes(evidence.status)
         || !validTimestamp(evidence.lastCheckedAt) || !validTimestamp(evidence.lastConfirmedOpenAt, true)) {
         throw new Error("Public posting has invalid direct source verification.");
