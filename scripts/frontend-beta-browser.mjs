@@ -14,7 +14,8 @@ const screenshots = resolve("browser-screenshots");
 await mkdir(screenshots, { recursive: true });
 const jobs = ["match", "uncertain", "excluded"].map((geographyDecision, i) => ({
   id: "job" + i, title: ["Senior AI Product Manager", "ML Engineer", "Product Owner"][i],
-  companyId: "co", source: "greenhouse", boardId: "board", descriptionText: "Build AI products with Python and machine learning.",
+  companyId: "co", source: "greenhouse", boardId: "board",
+  descriptionText: "Build AI products with Python and machine learning." + (i === 0 ? " Orbital telemetry." : ""),
   salaryOriginal: "€100,000 per year", locationOriginal: "Europe", location: "Europe", workplace: "remote",
   geographyDecision, geographyEvidence: "Published location: Europe", status: "active",
   applyUrl: "https://example.com/apply/" + i, jobUrl: "https://example.com/jobs/" + i,
@@ -182,6 +183,8 @@ try {
   await click("#shortlist-tab");
   await evaluate("document.querySelector('#shortlist-keywords').value='AI Product';document.querySelector('#shortlist-keywords').dispatchEvent(new Event('input',{bubbles:true}))");
   await wait("document.querySelector('#shortlist-load-status').textContent.includes('Showing')");
+  await evaluate("document.querySelector('#shortlist-keywords').value='';document.querySelector('#shortlist-keywords').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#shortlist-query').value='orbital telemetry';document.querySelector('#shortlist-query').dispatchEvent(new Event('input',{bubbles:true}))");
+  await wait("document.querySelectorAll('#shortlist-job-rows tr[data-job-id]').length === 1 && document.querySelector('#shortlist-job-rows tr[data-job-id]')?.dataset.jobId === 'job0'");
   await click("#profile-tab");
   await navigate(origin + "/?reload=1");
   await click("#profile-tab");

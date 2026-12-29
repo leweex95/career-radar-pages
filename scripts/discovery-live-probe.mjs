@@ -1,5 +1,5 @@
 // Read-only public UI probe. No sign-in, application or saved-search writes.
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -91,7 +91,7 @@ try {
     const nav = await send("Page.navigate", { url });
     let ready = false;
     for (let i=0;i<360;i++) {
-      try { ready = await evalPage("document.querySelector('#shortlist-load-status')?.textContent.includes('Showing')"); } catch {}
+      try { ready = await evalPage("document.querySelector('#shortlist-load-status')?.textContent.includes('Showing') && !!document.querySelector('#shortlist-job-rows tr[data-job-id]')"); } catch {}
       if (ready) break;
       await new Promise(r => setTimeout(r, 500));
     }
@@ -103,6 +103,14 @@ try {
       }
     }
     const completeMs = Date.now()-start;
+    const heap = await send("Runtime.getHeapUsage");
+    const processes = (await send("SystemInfo.getProcessInfo", {}, null)).processInfo.map(p=>p.id);
+    let peakWorkingSetMiB = null;
+    if (process.platform === "win32") try {
+      const sum = execFileSync("powershell",["-NoProfile","-Command",
+        "(Get-Process -Id "+processes.join(",")+" -ErrorAction SilentlyContinue | Measure-Object PeakWorkingSet64 -Sum).Sum"], {encoding:"utf8"});
+      peakWorkingSetMiB = Math.round(Number(sum.trim())/1048576);
+    } catch {}
     const state = await evalPage(`({url:location.href, title:document.title, ready:document.readyState,
       navigationMs:Math.round(performance.getEntriesByType('navigation')[0]?.loadEventEnd || 0),
       status:document.querySelector('#shortlist-load-status')?.textContent, stages:window.__radarProfile,
@@ -123,8 +131,10 @@ try {
     const shards = network.filter(r=>r.url.includes("/data/inventory/"));
     const ttfb = shards.map(r=>r.timing?.receiveHeadersEnd - r.timing?.sendEnd).filter(Number.isFinite).sort((a,b)=>a-b);
     const percentile = p => ttfb[Math.max(0,Math.ceil(ttfb.length*p)-1)];
+    const topTrace = Object.entries(trace).sort((a,b)=>b[1].ms-a[1].ms).slice(0,20);
     console.log(JSON.stringify({ url, replay:!!replay, firstResultsMs, completeMs, elapsedMs: Date.now() - start, ready, error: nav.errorText, state, checks,
+      heapMiB: Math.round(heap.usedSize/1048576), peakWorkingSetMiB,
       shardRequests: shards.length, encodedBytes: shards.reduce((n,r)=>n+(r.encodedBytes||0),0),
-      ttfbP50: percentile(.5), ttfbP95: percentile(.95), trace, failures: failures.slice(0, 20) }));
+      ttfbP50: percentile(.5), ttfbP95: percentile(.95), trace:topTrace, failures: failures.slice(0, 20) }));
   }
 } finally { ws?.close(); chrome.kill(); replay?.close(); }

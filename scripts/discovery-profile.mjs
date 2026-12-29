@@ -185,7 +185,9 @@ try {
         return evaluate(`new Promise(resolve=>{
           const status=document.querySelector('#shortlist-load-status'), control=document.querySelector(${JSON.stringify(selector)});
           const start=performance.now();
-          const observer=new MutationObserver(()=>{observer.disconnect();
+          const observer=new MutationObserver(()=>{
+            if (!status.textContent.startsWith("Showing")) return;
+            observer.disconnect();
             requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(Math.round(performance.now()-start))));});
           observer.observe(status,{childList:true,subtree:true,characterData:true});
           control.value=${JSON.stringify(value)}; control.dispatchEvent(new Event(${JSON.stringify(event)},{bubbles:true}));
