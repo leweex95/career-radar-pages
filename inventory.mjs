@@ -23,7 +23,8 @@ export async function decodeDiscoveryBootstrap(manifest) {
     if (manifest?.bundleVersion !== 1 || ![3, 4].includes(manifest.document?.schemaVersion)
       || typeof manifest.document.generatedAt !== "string"
       || Object.keys(manifest.document).some(k => !["schemaVersion", "generatedAt", "lastSuccessfulPublicationAt"].includes(k))
-      || !Number.isSafeInteger(manifest.counts?.collectedJobs) || manifest.counts.collectedJobs < 1
+      || !manifest.counts || fields.some(k => !Number.isSafeInteger(manifest.counts[k])
+        || manifest.counts[k] < 0 || manifest.counts[k] > 2_000_000) || manifest.counts.collectedJobs < 1
       || !Array.isArray(manifest.parts) || !manifest.parts.length || manifest.parts.length > 128
       || b?.version !== 1 || typeof b.payload !== "string" || b.payload.length > 2_000_000
       || !/^[0-9a-f]{64}$/.test(b.sha256) || !/^[0-9a-f]{64}$/.test(b.inventoryHash)) return null;
@@ -199,7 +200,10 @@ async function discoveryWorker(base) {
     for (const field of ["jobs", "collectedJobs"]) {
       compact[field] = shard[field].map(([index, job]) => {
         const bootstrap = field === "collectedJobs" ? bootstrapCompanies.get(job.id) : null;
-        if (bootstrap && (bootstrap.companyId !== job.companyId || bootstrap.hash !== part.hash)) {
+        if (bootstrap && (bootstrap.companyId !== job.companyId || bootstrap.hash !== part.hash
+          || bootstrap.title !== job.title || bootstrap.applyUrl !== job.applyUrl
+          || bootstrap.source !== job.source || bootstrap.boardId !== job.boardId
+          || bootstrap.hasPublicDescription !== Boolean(job.descriptionText?.trim()))) {
           bootstrapCompanies.clear();
           sendPartial = true;
           postMessage({ type: "bootstrapInvalid", document: documentFields });
@@ -248,7 +252,9 @@ async function discoveryWorker(base) {
         const part = bootstrap.references.get(job.id);
         partsById.set(job.id, part);
         const company = bootstrap.data.companies.find(c => c.id === job.companyId);
-        bootstrapCompanies.set(job.id, { companyId: job.companyId, companyName: company.name, hash: part.hash });
+        bootstrapCompanies.set(job.id, { companyId: job.companyId, companyName: company.name, hash: part.hash,
+          title: job.title, applyUrl: job.applyUrl, source: job.source, boardId: job.boardId,
+          hasPublicDescription: job.__hasDescription });
       }
       sendPartial = false;
       postMessage({ type: "bootstrap", data: bootstrap.data });

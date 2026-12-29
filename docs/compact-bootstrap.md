@@ -49,3 +49,24 @@ existing loader with the optional bootstrap at 10k, 50k and 100k synthetic
 records. The benchmark uses local compressed fixtures and cannot establish
 production CDN acceptance. Production verification requires an approved
 writer release containing the bootstrap.
+
+## Local benchmark
+
+The local compressed-fixture comparison used one cold and one warm
+navigation per variant and inventory size. Times below are milliseconds.
+The baseline uses the existing #35 shard path. These results exclude
+production CDN latency and are not production acceptance.
+
+| Inventory | Baseline first cold / warm | Bootstrap first cold / warm | Baseline complete cold / warm | Bootstrap complete cold / warm |
+|---|---:|---:|---:|---:|
+| 10k | 866 / 2244 | 1354 / 2184 | 3079 / 6100 | 3936 / 6197 |
+| 50k | 1657 / 1907 | 1004 / 1143 | 21993 / 22560 | 13630 / 17792 |
+| 100k | 1670 / 1009 | 1696 / 1025 | 58590 / 42267 | 29403 / 31197 |
+
+The local published 9,999-record snapshot produced a 19,018-byte gzip
+manifest with 50 default-view rows and their public company/source records,
+versus 5,370 bytes for the original manifest. The bootstrap path requires
+one manifest request before its first paint opportunity. Background shards
+still transfer afterward. These are gzip estimates from the local snapshot.
+Production measurement is required after the approved writer publishes
+the matching manifest.
