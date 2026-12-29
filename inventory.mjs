@@ -45,7 +45,7 @@ export async function decodeInventory(manifest, readPart) {
   return result;
 }
 
-export async function loadPublicInventory(base, fetcher = fetch, record = () => {}) {
+export async function loadPublicInventory(base, fetcher = fetch, record = () => {}, hooks = {}) {
   const started = performance.now();
   const manifestUrl = new URL("./data/inventory.json", base);
   const response = await fetcher(manifestUrl, { cache: "no-cache" });
@@ -56,6 +56,7 @@ export async function loadPublicInventory(base, fetcher = fetch, record = () => 
   }
   if (!response.ok) throw new Error("Inventory manifest unavailable");
   const manifest = await response.json();
+  hooks.manifest?.(manifest);
   record("manifest", performance.now() - started);
   let cache;
   try { cache = await globalThis.caches?.open("career-radar-inventory-v1"); } catch {}
@@ -92,7 +93,7 @@ export async function loadPublicInventory(base, fetcher = fetch, record = () => 
       if (writes.size >= 8) await Promise.race(writes);
       cachePart(url, bytes);
     }
-    return shard;
+    return hooks.projectPart ? hooks.projectPart(shard, part) : shard;
   });
   // Bound browser storage to the currently published partitions.
   if (cache) {
@@ -105,4 +106,162 @@ export async function loadPublicInventory(base, fetcher = fetch, record = () => 
     } catch {}
   }
   return result;
+}
+
+// Read a single content-addressed shard, including integrity verification.
+async function readDiscoveryPart(base, part) {
+  const url = new URL("./data/inventory/" + part.hash + ".json", base);
+  let response;
+  try { response = await (await caches.open("career-radar-inventory-v1")).match(url); } catch {}
+  response ??= await fetch(url);
+  if (!response.ok) throw Error("Posting data unavailable");
+  const bytes = await response.arrayBuffer();
+  if (bytes.byteLength !== part.bytes) throw Error("Posting size mismatch");
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  const hash = Array.from(digest, b => b.toString(16).padStart(2, "0")).join("");
+  if (hash !== part.hash) throw Error("Posting integrity mismatch");
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+// The worker owns full-text indexing. The UI receives only listing metadata.
+async function discoveryWorker(base) {
+  const partsById = new Map(), ids = [], postings = new Map(), recent = new Map();
+  let documentFields, batches = 0, metadata, indexReady;
+  const tokenize = text => String(text ?? "").match(/[\p{L}\p{N}]+/gu) ?? [];
+  function project(shard, part) {
+    const compact = { ...shard };
+    for (const field of ["jobs", "collectedJobs"]) {
+      compact[field] = shard[field].map(([index, job]) => {
+        partsById.set(job.id, part);
+        const { descriptionText, ...rest } = job;
+        return [index, { ...rest, descriptionText: "", __lazyDescription: true,
+          __hasDescription: Boolean(descriptionText?.trim()) }];
+      });
+    }
+    if (batches++ === 0) postMessage({ type: "batch", shard: compact, document: documentFields });
+    // Index unique words once per posting. Compact postings after loading.
+    for (const [, job] of shard.collectedJobs) {
+      const ordinal = ids.length;
+      ids.push(job.id);
+      for (const token of new Set(tokenize(job.title).concat(tokenize(job.descriptionText)))) {
+        let list = postings.get(token);
+        if (!list) postings.set(token, list = []);
+        list.push(ordinal);
+      }
+    }
+    return compact;
+  }
+  async function partFor(part) {
+    if (recent.has(part.hash)) {
+      const value = recent.get(part.hash);
+      recent.delete(part.hash); recent.set(part.hash, value);
+      return value;
+    }
+    const value = await readDiscoveryPart(base, part);
+    recent.set(part.hash, value);
+    if (recent.size > 2) recent.delete(recent.keys().next().value);
+    return value;
+  }
+  const stages = {};
+  indexReady = loadPublicInventory(base, fetch, (stage, ms) => {
+    const item = stages[stage] ??= { count: 0, ms: 0 };
+    item.count++; item.ms += ms;
+  }, {
+    manifest: manifest => { documentFields = manifest.document; },
+    projectPart: project
+  }).then(data => {
+    metadata = data;
+    for (const [word, list] of postings) postings.set(word, Uint32Array.from(list));
+    postMessage({ type: "ready", data, stages });
+  });
+  indexReady.catch(error => postMessage({ type: "error", error: error.message }));
+  self.onmessage = async ({ data: message }) => {
+    const { requestId, type } = message;
+    try {
+      if (type === "hydrate") {
+        const part = partsById.get(message.id);
+        if (!part) throw Error("Posting not found");
+        const shard = await partFor(part);
+        const row = [...shard.collectedJobs, ...shard.jobs].find(([, job]) => job.id === message.id);
+        if (!row) throw Error("Posting not found");
+        postMessage({ requestId, value: row[1] }); return;
+      }
+      if (type === "search") {
+        await indexReady;
+        const filters = message.filters;
+        if (filters.keywords && !filters.query) {
+          const terms = tokenize(String(filters.keywords).toLowerCase());
+          let matches = null;
+          for (const term of terms) {
+            const pattern = new RegExp("^" + term + "s?$", "iu");
+            const found = new Set();
+            for (const [word, list] of postings) if (pattern.test(word)) {
+              for (const ordinal of list) if (!matches || matches.has(ordinal)) found.add(ordinal);
+            }
+            matches = found;
+          }
+          postMessage({ requestId, value: matches ? Array.from(matches, i => ids[i]) : ids }); return;
+        }
+        // Literal all-field searches retain the original substring semantics.
+        const { filterJobs } = await import("./app.mjs");
+        const companyData = { schemaVersion: 4, jobs: [], collectedJobs: [], companies: metadata.companies, sources: metadata.sources };
+        const uniqueParts = new Map([...partsById.values()].map(part => [part.hash, part]));
+        const found = [];
+        for (const part of uniqueParts.values()) {
+          const shard = await partFor(part);
+          const rows = shard.collectedJobs.map(([, job]) => job);
+          found.push(...filterJobs(companyData, { ...filters, showClosed: true }, rows).map(job => job.id));
+        }
+        postMessage({ requestId, value: found });
+      }
+    } catch (error) { postMessage({ requestId, error: error.message }); }
+  };
+}
+
+if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope
+    && new URL(import.meta.url).searchParams.has("discoveryWorker")) {
+  self.onmessage = ({ data }) => { void discoveryWorker(data.base); };
+}
+
+export function createDiscoveryClient(base, onPartial = () => {}, record = () => {}) {
+  const worker = new Worker(new URL("./inventory.mjs?discoveryWorker=1", import.meta.url), { type: "module" });
+  let sequence = 0, batches = 0;
+  const pending = new Map();
+  let resolveReady, rejectReady;
+  const ready = new Promise((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
+  const partial = { sources: [], companies: [], jobs: [], collectedJobs: [] };
+  worker.onmessage = ({ data }) => {
+    if (data.type === "batch") {
+      Object.assign(partial, data.document);
+      for (const field of fields) for (const [, row] of data.shard[field]) partial[field].push(row);
+      if (++batches === 1) onPartial({ ...partial, ...data.document });
+    } else if (data.type === "ready") {
+      for (const [stage, item] of Object.entries(data.stages ?? {})) {
+        for (let i = 0; i < item.count; i++) record(stage, item.ms / item.count);
+      }
+      resolveReady(data.data);
+    }
+    else if (data.type === "error") rejectReady(Error(data.error));
+    else {
+      const item = pending.get(data.requestId);
+      if (!item) return;
+      pending.delete(data.requestId);
+      data.error ? item.reject(Error(data.error)) : item.resolve(data.value);
+    }
+  };
+  worker.onerror = error => {
+    rejectReady(error);
+    for (const item of pending.values()) item.reject(error);
+    pending.clear();
+  };
+  worker.postMessage({ base: String(base) });
+  function request(type, payload) {
+    return new Promise((resolve, reject) => {
+      const requestId = ++sequence;
+      pending.set(requestId, { resolve, reject });
+      worker.postMessage({ requestId, type, ...payload });
+    });
+  }
+  return { ready, search: filters => request("search", { filters }),
+    hydrate: id => request("hydrate", { id }), close: () => worker.terminate() };
 }
