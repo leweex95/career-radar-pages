@@ -3,7 +3,7 @@
 The existing content-addressed export remains authoritative. No changes to the
 export contract, acquisition, publication or classifiers are needed.
 
-The frontend loads the existing shards in a module worker. After four verified
+The frontend loads the existing shards in a module worker. After the first verified
 shards, the UI can display a clearly marked partial result set. The complete
 metadata snapshot replaces it when all shards have been indexed. Searches
 wait for the complete index and retain the original keyword matching rules.
