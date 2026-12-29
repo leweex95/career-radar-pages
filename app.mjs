@@ -1035,7 +1035,7 @@ function initialize() {
   let selectedJobs=new Set();
   try { const saved=JSON.parse(localStorage.getItem("career-radar-selected-job-ids")||"[]"); if(Array.isArray(saved)) selectedJobs=new Set(saved.filter(id=>typeof id==="string")); } catch {}
   const runningFit=new Set();
-  let discoveryClient = null;
+  let discoveryClient = null, inventoryPartial = false;
   const hydrated = new Map(), hydrating = new Map(), textResults = new Map();
   function hydrate(id) {
     if (hydrated.has(id)) return Promise.resolve(hydrated.get(id));
@@ -1728,6 +1728,7 @@ function initialize() {
     const shown = start + visible.length;
     const matches = sorted.length < collection.length ? ` (${collection.length.toLocaleString()} total)` : "";
     status.textContent = `Showing ${sorted.length ? (start + 1).toLocaleString() : "0"}–${shown.toLocaleString()} of ${sorted.length.toLocaleString()} ${tableName}${matches} · sorted by ${current.sortKey === "relevance" ? "relevance" : TABLE_COLUMNS.find((column) => column.key === current.sortKey)?.label ?? current.sortKey}`;
+    if (inventoryPartial) status.textContent += " · Partial inventory, loading remaining postings and full-text coverage";
     const more = document.querySelector(`#${name}-show-more`);
     if (more) more.hidden = shown >= sorted.length;
     const previous = document.querySelector(`#${name}-prev`);
@@ -1787,6 +1788,7 @@ function initialize() {
     window.__radarProfile = profile;
   };
   function activateInventory(data, partial = false) {
+      inventoryPartial = partial;
       const indexing = performance.now();
       if (!validatePublicData(data)) throw new Error("public data failed schema validation");
       data = prepareDashboardSnapshot(dashboardInventory(data), true);
