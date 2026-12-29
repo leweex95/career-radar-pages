@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { resolve, extname, join } from "node:path";
 import { spawn, execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 
 const root = process.cwd();
 const temp = await mkdtemp(join(tmpdir(), "radar-browser-"));
@@ -21,6 +22,17 @@ const jobs = ["match", "uncertain", "excluded"].map((geographyDecision, i) => ({
 const data = JSON.stringify({ schemaVersion: 4, generatedAt: "2026-12-25T12:00:00Z",
   jobs, collectedJobs: jobs, companies: [{ id: "co", name: "Example AI" }],
   sources: [{ ats: "greenhouse", boardId: "board" }] });
+// Exercise the deployed shard path as well as browser-local profile ranking.
+const shards = new Map();
+const parts = jobs.map((job, i) => {
+  const bytes = Buffer.from(JSON.stringify({ sources: i ? [] : [[0, { ats: "greenhouse", boardId: "board" }]],
+    companies: i ? [] : [[0, { id: "co", name: "Example AI" }]], jobs: [[i, job]], collectedJobs: [[i, job]] }));
+  const hash = createHash("sha256").update(bytes).digest("hex");
+  shards.set(hash, bytes);
+  return { hash, bytes: bytes.length };
+});
+const manifest = JSON.stringify({ bundleVersion: 1, document: { schemaVersion: 4, generatedAt: "2026-12-25T12:00:00Z" },
+  counts: { sources: 1, companies: 1, jobs: jobs.length, collectedJobs: jobs.length }, parts });
 const beforeFiles = new Set(["index.html", "app.mjs", "profile.mjs", "profile-browser.mjs", "styles.css", "health.mjs"]);
 const mime = { ".html": "text/html", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
 const server = createServer(async (req, res) => {
@@ -31,9 +43,12 @@ const server = createServer(async (req, res) => {
     path = path === "/" ? "index.html" : path.slice(1);
     if (path.includes("..")) throw Error();
     let body;
-    if (path === "data/jobs.json") body = data;
+    if (path === "data/inventory.json") body = manifest;
+    else if (path.startsWith("data/inventory/")) body = shards.get(path.slice("data/inventory/".length, -5));
+    else if (path === "data/jobs.json") body = data;
     else if (before && beforeFiles.has(path)) body = execFileSync("git", ["show", "origin/master:" + path]);
     else body = await readFile(resolve(root, path));
+    if (!body) throw Error();
     res.writeHead(200, { "Content-Type": mime[extname(path)] || "application/octet-stream",
       "Content-Security-Policy": "connect-src 'self'; object-src 'none'" });
     res.end(body);
