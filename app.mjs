@@ -1830,7 +1830,8 @@ function initialize() {
     if (typeof Worker !== "undefined") {
       try {
         discoveryClient = createDiscoveryClient(document.baseURI, data => {
-          try { activateInventory(data, true); } catch { /* Wait for the complete validated snapshot. */ }
+          try { activateInventory(data, true); return appState.discovery.length; }
+          catch { return 0; /* Wait for the complete validated snapshot. */ }
         }, record);
         const data = await discoveryClient.ready;
         if (!data.collectedJobs.some(job => job.__lazyDescription)) {
