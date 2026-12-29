@@ -1548,6 +1548,7 @@ function initialize() {
   }
 
   const resultCache = new Map();
+  const sortCache = new Map();
   function renderTable(name) {
     const data = appState.data;
     const current = views[name];
@@ -1583,11 +1584,19 @@ function initialize() {
     let result = resultCache.get(name);
     if (!result || result.key !== cacheKey || result.data !== data) {
       const filters = textIds ? { ...current.filters, keywords: "", query: "" } : current.filters;
-      const filteredBase = filterJobs(data, filters, textIds ? collection.filter(job => textIds.has(job.id)) : collection);
+      // Filtering preserves order. Reuse the ordering when only constraints change.
+      const sortKey = JSON.stringify([textKey, current.sortKey, current.direction, currency, rateData.rates]);
+      let ordering = sortCache.get(name);
+      if (!ordering || ordering.key !== sortKey || ordering.data !== data) {
+        const candidates = textIds ? collection.filter(job => textIds.has(job.id)) : collection;
+        ordering = { key: sortKey, data, jobs: sortJobs(data, candidates, current.sortKey, current.direction, {
+          currency, rates: rateData.rates, query: current.filters.keywords || current.filters.query,
+        }) };
+        sortCache.set(name, ordering);
+      }
+      const filteredBase = filterJobs(data, filters, ordering.jobs);
       const filtered = filterSalaryRange(filteredBase, current.filters, currency, rateData.rates);
-      const sorted = sortJobs(data, filtered, current.sortKey, current.direction, {
-        currency, rates: rateData.rates, query: current.filters.keywords || current.filters.query,
-      });
+      const sorted = filtered;
       result = { key: cacheKey, data, sorted, filteredBase, minimum: Infinity, maximum: -Infinity, boundsReady: false };
       resultCache.set(name, result);
     }
