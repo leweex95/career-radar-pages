@@ -34,20 +34,31 @@ const parts = jobs.map((job, i) => {
 });
 const manifest = JSON.stringify({ bundleVersion: 1, document: { schemaVersion: 4, generatedAt: "2026-12-25T12:00:00Z" },
   counts: { sources: 1, companies: 1, jobs: jobs.length, collectedJobs: jobs.length }, parts });
+const digest = value => createHash("sha256").update(value).digest("hex");
+const { descriptionText: ignoredDescription, ...bootstrapJob } = jobs[0];
+const bootstrapPayload = JSON.stringify({ generation: "2026-12-25T12:00:00Z", coverage: "partial",
+  rows: [{ job: bootstrapJob, company: { id: "co", name: "Example AI" },
+    partHash: parts[0].hash, hasPublicDescription: true }],
+  sources: [{ ats: "greenhouse", boardId: "board" }] });
+const bootstrapManifest = JSON.stringify({ ...JSON.parse(manifest), bootstrap: { version: 1,
+  inventoryHash: digest(parts.map(p => p.hash).join("\n")), sha256: digest(bootstrapPayload),
+  payload: bootstrapPayload } });
 const beforeFiles = new Set(["index.html", "app.mjs", "profile.mjs", "profile-browser.mjs", "styles.css", "health.mjs"]);
 const mime = { ".html": "text/html", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
 const server = createServer(async (req, res) => {
   try {
     let path = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+    const bootstrap = path.startsWith("/bootstrap/");
+    if (bootstrap) path = path.slice("/bootstrap".length);
     const before = path.startsWith("/before/");
     if (before) path = path.slice("/before".length);
     path = path === "/" ? "index.html" : path.slice(1);
     if (path.includes("..")) throw Error();
     let body;
-    if (path === "data/inventory.json") body = manifest;
+    if (path === "data/inventory.json") body = bootstrap ? bootstrapManifest : manifest;
     else if (path.startsWith("data/inventory/")) {
       const hash = path.slice("data/inventory/".length, -5);
-      if (hash === parts[2].hash) await new Promise(r => setTimeout(r, 2000));
+      if (bootstrap || hash === parts[2].hash) await new Promise(r => setTimeout(r, 2000));
       body = shards.get(hash);
     }
     else if (path === "data/jobs.json") body = data;
@@ -163,6 +174,13 @@ try {
     await send("DOM.setFileInputFiles", { nodeId: node.nodeId, files: [join(temp, name)] });
   }
   await size(1440, 950);
+  await navigate(origin + "/bootstrap/");
+  await wait("!window.__discoveryReady && document.querySelector('#shortlist-load-status')?.textContent.includes('Partial inventory') && !!document.querySelector('#shortlist-job-rows tr[data-job-id=job0]')");
+  await click("#shortlist-job-rows [data-open-job=job0]");
+  await wait("document.querySelector('#shortlist-job-rows .detail-row')?.textContent.includes('Orbital telemetry')");
+  await wait("window.__discoveryReady===true");
+  await evaluate("(()=>{const q=document.querySelector('#shortlist-query');q.value='orbital telemetry';q.dispatchEvent(new Event('input',{bubbles:true}));})()");
+  await wait("document.querySelectorAll('#shortlist-job-rows tr[data-job-id]').length===1 && document.querySelector('#shortlist-job-rows tr[data-job-id]')?.dataset.jobId==='job0'");
   await navigate(origin + "/?partial-coverage=1");
   await wait("!window.__discoveryReady && document.querySelector('#shortlist-load-status')?.textContent.includes('Partial inventory') && !!document.querySelector('#shortlist-job-rows tr[data-job-id]')");
   await navigate(origin + "/before/");

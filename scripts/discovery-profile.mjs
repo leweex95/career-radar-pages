@@ -9,18 +9,18 @@ import { gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 
 const sizes = (process.env.BENCH_SIZES || "10000,50000,100000").split(",").map(Number);
-const variants = (process.env.BENCH_VARIANTS || "before,after").split(",");
+const variants = (process.env.BENCH_VARIANTS || "baseline,bootstrap").split(",");
 const revision = process.env.BASELINE_REVISION || "74cbf4cba4c438cf79bc47a705041b775a5d65ac";
 const samples = Number(process.env.BENCH_SAMPLES || 12);
 const temp = await mkdtemp(join(tmpdir(), "radar-profile-"));
-let manifest, parts;
+let manifest, bootstrapManifest, parts;
 function fixture(count) {
   const titles = ["Senior AI Product Manager", "Cloud Engineer", "Product Owner", "Data Analyst", "ML Engineer"];
   const companies = Array.from({ length: 200 }, (_, i) => [i, { id: "co" + i, name: "Company " + i }]);
   const sources = [[0, { ats: "greenhouse", boardId: "board" }]];
   const n = Math.ceil(count / 1000);
   parts = new Map();
-  const descriptors = [];
+  const descriptors = [], bootstrapRows = [];
   for (let part = 0; part < n; part++) {
     const collectedJobs = [];
     for (let i = part * 1000; i < Math.min(count, (part + 1) * 1000); i++) {
@@ -37,12 +37,27 @@ function fixture(count) {
     }
     const bytes = Buffer.from(JSON.stringify({ sources: part ? [] : sources, companies: part ? [] : companies, jobs: [], collectedJobs }));
     const hash = createHash("sha256").update(bytes).digest("hex");
+    if (!part) {
+      for (const [, job] of collectedJobs.slice(0, 50)) {
+        const { descriptionText, ...listing } = job;
+        const company = companies.find(([, c]) => c.id === job.companyId)[1];
+        bootstrapRows.push({ job: listing, company, partHash: hash, hasPublicDescription: !!descriptionText });
+      }
+    }
     const compressed = gzipSync(bytes);
     parts.set(hash, compressed);
     descriptors.push({ hash, bytes: bytes.length });
   }
-  manifest = Buffer.from(JSON.stringify({ bundleVersion: 1, document: { schemaVersion: 4, generatedAt: "2026-12-29T00:00:00Z" },
-    counts: { sources: 1, companies: 200, jobs: 0, collectedJobs: count }, parts: descriptors }));
+  const document = { schemaVersion: 4, generatedAt: "2026-12-29T00:00:00Z" };
+  const publicManifest = { bundleVersion: 1, document,
+    counts: { sources: 1, companies: 200, jobs: 0, collectedJobs: count }, parts: descriptors };
+  const digest = value => createHash("sha256").update(value).digest("hex");
+  const payload = JSON.stringify({ generation: document.generatedAt, coverage: "partial",
+    rows: bootstrapRows, sources: sources.map(([, source]) => source) });
+  manifest = Buffer.from(JSON.stringify(publicManifest));
+  bootstrapManifest = Buffer.from(JSON.stringify({ ...publicManifest, bootstrap: {
+    version: 1, inventoryHash: digest(descriptors.map(p => p.hash).join("\n")), sha256: digest(payload), payload
+  } }));
 }
 const files = new Set(["index.html", "app.mjs", "inventory.mjs", "styles.css", "health.mjs",
   "profile-browser.mjs", "profile.mjs", "candidate-intelligence.mjs", "profile-rules.json"]);
@@ -78,7 +93,7 @@ const server = createServer(async (req, res) => {
   const path = new URL(req.url, "http://localhost").pathname;
   const [variant, ...segments] = path.slice(1).split("/");
   const file = segments.join("/") || "index.html";
-  if (file === "data/inventory.json") { res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(manifest); return; }
+  if (file === "data/inventory.json") { res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(variant === "bootstrap" ? bootstrapManifest : manifest); return; }
   if (file.startsWith("data/inventory/")) {
     const bytes = parts.get(file.slice("data/inventory/".length, -5));
     if (!bytes) { res.writeHead(404); res.end(); return; }
@@ -164,11 +179,11 @@ try {
         const sampler = setInterval(() => {
           void send("Runtime.getHeapUsage").then(h => { peakHeap = Math.max(peakHeap, h.usedSize); }).catch(()=>{});
         }, 250);
-        await wait("location.href === " + JSON.stringify(url) + " && document.querySelector('#shortlist-load-status')?.textContent.includes('Showing')");
+        await wait("location.href === " + JSON.stringify(url) + " && document.querySelector('#shortlist-load-status')?.textContent.includes('Showing') && !!document.querySelector('#shortlist-job-rows tr[data-job-id]')");
         await evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))");
         clearInterval(sampler);
         loads.push(Math.round(performance.now()-start));
-        if (variant === "after") await wait("window.__discoveryReady === true");
+        if (variant !== "before") await wait("window.__discoveryReady === true");
         complete.push(Math.round(performance.now()-start));
         if (!run) {
           stages = await evaluate("window.__radarProfile");

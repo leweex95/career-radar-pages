@@ -1,6 +1,70 @@
 // Content-addressed public inventory. The manifest contains no private state.
 const fields = ["sources", "companies", "jobs", "collectedJobs"];
 const maxPart = 8 * 1024 * 1024;
+const publicJobFields = new Set(("annualEurMax annualEurMin applyUrl boardId canonicalUrl closureReason companyId "
+  + "contentHash contractType directSourceVerification employmentType firstSeenAt geographyDecision geographyEvidence "
+  + "geographyReason id jobUrl lastSeenAt location locationOriginal postingSchemaVersion publishedAt roleFamily roleFit "
+  + "roleFitEvidence roleFitReason salaryBasis salaryCurrency salaryDisclosureStatus salaryMax salaryMin salaryOriginal "
+  + "salaryPeriod source sourceIsRemote sourceJobId sourceProvenance sourceWorkplaceType status title workplace workplaceEvidence").split(" "));
+const publicCompanyFields = new Set(("glassdoorProfileUrl glassdoorRating id identityEvidence manualOverrideNote name "
+  + "ratingEvidence ratingFreshness ratingObservedAt ratingSource ratingSourceUrls reviewCount website").split(" "));
+const publicSourceFields = new Set("ats boardId complete jobCount lastSuccessfulAt latestAttemptAt".split(" "));
+
+async function sha256Text(text) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// An optional, independently hashed public projection. Failure leaves the
+// existing content-addressed shard loader unchanged.
+export async function decodeDiscoveryBootstrap(manifest) {
+  try {
+    const b = manifest?.bootstrap;
+    if (manifest?.bundleVersion !== 1 || ![3, 4].includes(manifest.document?.schemaVersion)
+      || typeof manifest.document.generatedAt !== "string"
+      || Object.keys(manifest.document).some(k => !["schemaVersion", "generatedAt", "lastSuccessfulPublicationAt"].includes(k))
+      || !manifest.counts || fields.some(k => !Number.isSafeInteger(manifest.counts[k])
+        || manifest.counts[k] < 0 || manifest.counts[k] > 2_000_000) || manifest.counts.collectedJobs < 1
+      || !Array.isArray(manifest.parts) || !manifest.parts.length || manifest.parts.length > 128
+      || b?.version !== 1 || typeof b.payload !== "string" || b.payload.length > 2_000_000
+      || !/^[0-9a-f]{64}$/.test(b.sha256) || !/^[0-9a-f]{64}$/.test(b.inventoryHash)) return null;
+    if (manifest.parts.some(p => !p || !Number.isSafeInteger(p.bytes) || p.bytes < 1 || p.bytes > maxPart)) return null;
+    const hashes = manifest.parts.map(p => p.hash);
+    if (hashes.some(h => !/^[0-9a-f]{64}$/.test(h)) || new Set(hashes).size !== hashes.length
+      || await sha256Text(hashes.join("\n")) !== b.inventoryHash
+      || await sha256Text(b.payload) !== b.sha256) return null;
+    const payload = JSON.parse(b.payload);
+    if (Object.keys(payload).some(k => !["generation", "coverage", "rows", "sources"].includes(k))
+      || payload.generation !== manifest.document.generatedAt || payload.coverage !== "partial"
+      || !Array.isArray(payload.rows) || !payload.rows.length || payload.rows.length > 50
+      || payload.rows.length > manifest.counts.collectedJobs
+      || !Array.isArray(payload.sources) || payload.sources.some(s => !s || typeof s.ats !== "string"
+        || typeof s.boardId !== "string" || Object.keys(s).some(k => !publicSourceFields.has(k)))) return null;
+    const parts = new Map(manifest.parts.map(p => [p.hash, p]));
+    const seen = new Set(), companies = new Map(), collectedJobs = [], references = new Map();
+    for (const row of payload.rows) {
+      const { job, company, partHash, hasPublicDescription } = row ?? {};
+      if (!row || Object.keys(row).some(k => !["job", "company", "partHash", "hasPublicDescription"].includes(k))
+        || !job || !company || typeof job.id !== "string" || !job.id || seen.has(job.id)
+        || typeof job.title !== "string" || !job.title.trim() || typeof job.companyId !== "string"
+        || typeof job.source !== "string" || typeof job.boardId !== "string"
+        || !payload.sources.some(s => s.ats === job.source && s.boardId === job.boardId)
+        || typeof job.applyUrl !== "string" || !/^https:\/\//i.test(job.applyUrl)
+        || typeof company.id !== "string" || company.id !== job.companyId
+        || typeof company.name !== "string" || !company.name.trim()
+        || typeof hasPublicDescription !== "boolean" || !parts.has(partHash)
+        || Object.keys(job).some(key => !publicJobFields.has(key))
+        || Object.keys(company).some(key => !publicCompanyFields.has(key))) return null;
+      const prior = companies.get(company.id);
+      if (prior && JSON.stringify(prior) !== JSON.stringify(company)) return null;
+      seen.add(job.id); companies.set(company.id, company); references.set(job.id, parts.get(partHash));
+      collectedJobs.push({ ...job, descriptionText: "", __lazyDescription: true,
+        __hasDescription: hasPublicDescription });
+    }
+    return { data: { ...manifest.document, jobs: [], collectedJobs,
+      companies: [...companies.values()], sources: payload.sources }, references };
+  } catch { return null; }
+}
 
 export async function decodeInventory(manifest, readPart) {
   if (manifest?.bundleVersion !== 1 || !Array.isArray(manifest.parts) ||
@@ -56,7 +120,7 @@ export async function loadPublicInventory(base, fetcher = fetch, record = () => 
   }
   if (!response.ok) throw new Error("Inventory manifest unavailable");
   const manifest = await response.json();
-  hooks.manifest?.(manifest);
+  await hooks.manifest?.(manifest);
   record("manifest", performance.now() - started);
   let cache;
   try { cache = await globalThis.caches?.open("career-radar-inventory-v1"); } catch {}
@@ -125,14 +189,27 @@ async function readDiscoveryPart(base, part) {
 
 // The worker owns full-text indexing. The UI receives only listing metadata.
 async function discoveryWorker(base) {
-  const partsById = new Map(), ids = [], postings = new Map(), recent = new Map();
+  const partsById = new Map(), bootstrapCompanies = new Map(), verifiedBootstrap = new Set();
+  const ids = [], postings = new Map(), recent = new Map();
+  let releaseBootstrap;
+  const bootstrapPainted = new Promise(resolve => { releaseBootstrap = resolve; });
   let documentFields, sendPartial = true, metadata, indexReady;
   const tokenize = text => String(text ?? "").match(/[\p{L}\p{N}]+/gu) ?? [];
   function project(shard, part) {
     const compact = { ...shard };
     for (const field of ["jobs", "collectedJobs"]) {
       compact[field] = shard[field].map(([index, job]) => {
-        partsById.set(job.id, part);
+        const bootstrap = field === "collectedJobs" ? bootstrapCompanies.get(job.id) : null;
+        if (bootstrap && (bootstrap.companyId !== job.companyId || bootstrap.hash !== part.hash
+          || bootstrap.title !== job.title || bootstrap.applyUrl !== job.applyUrl
+          || bootstrap.source !== job.source || bootstrap.boardId !== job.boardId
+          || bootstrap.hasPublicDescription !== Boolean(job.descriptionText?.trim()))) {
+          bootstrapCompanies.clear();
+          sendPartial = true;
+          postMessage({ type: "bootstrapInvalid", document: documentFields });
+        }
+        if (bootstrap) verifiedBootstrap.add(job.id);
+        if (field === "collectedJobs" || !partsById.has(job.id)) partsById.set(job.id, part);
         const { descriptionText, ...rest } = job;
         return [index, { ...rest, descriptionText: "", __lazyDescription: true,
           __hasDescription: Boolean(descriptionText?.trim()) }];
@@ -167,10 +244,34 @@ async function discoveryWorker(base) {
     const item = stages[stage] ??= { count: 0, ms: 0 };
     item.count++; item.ms += ms;
   }, {
-    manifest: manifest => { documentFields = manifest.document; },
+    manifest: async manifest => {
+      documentFields = manifest.document;
+      const bootstrap = await decodeDiscoveryBootstrap(manifest);
+      if (!bootstrap) return;
+      for (const job of bootstrap.data.collectedJobs) {
+        const part = bootstrap.references.get(job.id);
+        partsById.set(job.id, part);
+        const company = bootstrap.data.companies.find(c => c.id === job.companyId);
+        bootstrapCompanies.set(job.id, { companyId: job.companyId, companyName: company.name, hash: part.hash,
+          title: job.title, applyUrl: job.applyUrl, source: job.source, boardId: job.boardId,
+          hasPublicDescription: job.__hasDescription });
+      }
+      sendPartial = false;
+      postMessage({ type: "bootstrap", data: bootstrap.data });
+      // Give the listing a paint opportunity before competing for bandwidth
+      // with the description shards. Hidden tabs still load in the background.
+      await Promise.race([bootstrapPainted, new Promise(resolve => setTimeout(resolve, 1000))]);
+    },
     projectPart: project
   }).then(data => {
     metadata = data;
+    if (bootstrapCompanies.size) {
+      const names = new Map(data.companies.map(c => [c.id, c.name]));
+      if (verifiedBootstrap.size !== bootstrapCompanies.size
+        || [...bootstrapCompanies.values()].some(c => names.get(c.companyId) !== c.companyName)) {
+        postMessage({ type: "bootstrapInvalid", document: documentFields });
+      }
+    }
     for (const [word, list] of postings) postings.set(word, Uint32Array.from(list));
     postMessage({ type: "ready", data, stages });
   });
@@ -179,12 +280,15 @@ async function discoveryWorker(base) {
     const { requestId, type } = message;
     try {
       if (type === "stopPartial") { sendPartial = false; return; }
+      if (type === "bootstrapVisible") { releaseBootstrap(); return; }
       if (type === "hydrate") {
         const part = partsById.get(message.id);
         if (!part) throw Error("Posting not found");
         const shard = await partFor(part);
         const row = [...shard.collectedJobs, ...shard.jobs].find(([, job]) => job.id === message.id);
         if (!row) throw Error("Posting not found");
+        const expected = bootstrapCompanies.get(message.id);
+        if (expected && row[1].companyId !== expected.companyId) throw Error("Posting association mismatch");
         postMessage({ requestId, value: row[1] }); return;
       }
       if (type === "search") {
@@ -226,13 +330,22 @@ if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScop
 
 export function createDiscoveryClient(base, onPartial = () => {}, record = () => {}) {
   const worker = new Worker(new URL("./inventory.mjs?discoveryWorker=1", import.meta.url), { type: "module" });
-  let sequence = 0, batches = 0, displayed = 0;
+  let sequence = 0, batches = 0, displayed = 0, bootstrapActive = false;
   const pending = new Map();
   let resolveReady, rejectReady;
   const ready = new Promise((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
   const partial = { sources: [], companies: [], jobs: [], collectedJobs: [] };
   worker.onmessage = ({ data }) => {
-    if (data.type === "batch") {
+    if (data.type === "bootstrap") {
+      bootstrapActive = true;
+      onPartial(data.data);
+      requestAnimationFrame(() => requestAnimationFrame(() => worker.postMessage({ type: "bootstrapVisible" })));
+    } else if (data.type === "bootstrapInvalid") {
+      bootstrapActive = false; displayed = 0; batches = 0;
+      for (const field of fields) partial[field].length = 0;
+      onPartial({ ...data.document, sources: [], companies: [], jobs: [], collectedJobs: [] });
+    } else if (data.type === "batch") {
+      if (bootstrapActive) return;
       if (displayed >= 50) return;
       Object.assign(partial, data.document);
       for (const field of fields) for (const [, row] of data.shard[field]) partial[field].push(row);
