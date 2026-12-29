@@ -27,7 +27,7 @@ const data = JSON.stringify({ schemaVersion: 4, generatedAt: "2026-12-25T12:00:0
 const shards = new Map();
 const parts = jobs.map((job, i) => {
   const bytes = Buffer.from(JSON.stringify({ sources: i ? [] : [[0, { ats: "greenhouse", boardId: "board" }]],
-    companies: i ? [] : [[0, { id: "co", name: "Example AI" }]], jobs: [[i, job]], collectedJobs: [[i, job]] }));
+    companies: i === 1 ? [[0, { id: "co", name: "Example AI" }]] : [], jobs: [[i, job]], collectedJobs: [[i, job]] }));
   const hash = createHash("sha256").update(bytes).digest("hex");
   shards.set(hash, bytes);
   return { hash, bytes: bytes.length };
@@ -45,7 +45,11 @@ const server = createServer(async (req, res) => {
     if (path.includes("..")) throw Error();
     let body;
     if (path === "data/inventory.json") body = manifest;
-    else if (path.startsWith("data/inventory/")) body = shards.get(path.slice("data/inventory/".length, -5));
+    else if (path.startsWith("data/inventory/")) {
+      const hash = path.slice("data/inventory/".length, -5);
+      if (hash === parts[2].hash) await new Promise(r => setTimeout(r, 2000));
+      body = shards.get(hash);
+    }
     else if (path === "data/jobs.json") body = data;
     else if (before && beforeFiles.has(path)) body = execFileSync("git", ["show", "origin/master:" + path]);
     else body = await readFile(resolve(root, path));
@@ -159,6 +163,8 @@ try {
     await send("DOM.setFileInputFiles", { nodeId: node.nodeId, files: [join(temp, name)] });
   }
   await size(1440, 950);
+  await navigate(origin + "/?partial-coverage=1");
+  await wait("!window.__discoveryReady && document.querySelector('#shortlist-load-status')?.textContent.includes('Partial inventory') && !!document.querySelector('#shortlist-job-rows tr[data-job-id]')");
   await navigate(origin + "/before/");
   await click("#profile-tab");
   await wait("!document.querySelector('#profile-submit').disabled");

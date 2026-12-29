@@ -126,7 +126,7 @@ async function readDiscoveryPart(base, part) {
 // The worker owns full-text indexing. The UI receives only listing metadata.
 async function discoveryWorker(base) {
   const partsById = new Map(), ids = [], postings = new Map(), recent = new Map();
-  let documentFields, batches = 0, metadata, indexReady;
+  let documentFields, sendPartial = true, metadata, indexReady;
   const tokenize = text => String(text ?? "").match(/[\p{L}\p{N}]+/gu) ?? [];
   function project(shard, part) {
     const compact = { ...shard };
@@ -138,7 +138,7 @@ async function discoveryWorker(base) {
           __hasDescription: Boolean(descriptionText?.trim()) }];
       });
     }
-    if (batches++ === 0) postMessage({ type: "batch", shard: compact, document: documentFields });
+    if (sendPartial) postMessage({ type: "batch", shard: compact, document: documentFields });
     // Index unique words once per posting. Compact postings after loading.
     for (const [, job] of shard.collectedJobs) {
       const ordinal = ids.length;
@@ -178,6 +178,7 @@ async function discoveryWorker(base) {
   self.onmessage = async ({ data: message }) => {
     const { requestId, type } = message;
     try {
+      if (type === "stopPartial") { sendPartial = false; return; }
       if (type === "hydrate") {
         const part = partsById.get(message.id);
         if (!part) throw Error("Posting not found");
@@ -225,16 +226,27 @@ if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScop
 
 export function createDiscoveryClient(base, onPartial = () => {}, record = () => {}) {
   const worker = new Worker(new URL("./inventory.mjs?discoveryWorker=1", import.meta.url), { type: "module" });
-  let sequence = 0, batches = 0;
+  let sequence = 0, batches = 0, displayed = 0;
   const pending = new Map();
   let resolveReady, rejectReady;
   const ready = new Promise((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
   const partial = { sources: [], companies: [], jobs: [], collectedJobs: [] };
   worker.onmessage = ({ data }) => {
     if (data.type === "batch") {
+      if (displayed >= 50) return;
       Object.assign(partial, data.document);
       for (const field of fields) for (const [, row] of data.shard[field]) partial[field].push(row);
-      if (++batches === 1) onPartial({ ...partial, ...data.document });
+      batches++;
+      // Shards partition companies and postings independently. A single shard
+      // may have no displayable postings until more company records arrive.
+      if (!displayed || batches % 8 === 0) {
+        displayed = onPartial({ ...partial, ...data.document,
+          ...Object.fromEntries(fields.map(field => [field, [...partial[field]]])) }) || 0;
+        if (displayed >= 50) {
+          worker.postMessage({ type: "stopPartial" });
+          for (const field of fields) partial[field].length = 0;
+        }
+      }
     } else if (data.type === "ready") {
       for (const [stage, item] of Object.entries(data.stages ?? {})) {
         for (let i = 0; i < item.count; i++) record(stage, item.ms / item.count);
