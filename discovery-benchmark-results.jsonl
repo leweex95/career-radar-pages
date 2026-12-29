@@ -1,0 +1,6 @@
+{"size":10000,"variant":"before","coldMs":6941,"warmMs":5472,"searchMs":643,"filterMs":252,"jsHeapMiB":49,"workingSetMiB":817,"rows":50}
+{"size":10000,"variant":"after","coldMs":2046,"warmMs":1636,"searchMs":532,"filterMs":186,"jsHeapMiB":37,"workingSetMiB":1147,"rows":50}
+{"size":50000,"variant":"before","coldMs":6378,"warmMs":6509,"searchMs":648,"filterMs":345,"jsHeapMiB":69,"workingSetMiB":1213,"rows":50}
+{"size":50000,"variant":"after","coldMs":5994,"warmMs":9020,"searchMs":547,"filterMs":195,"jsHeapMiB":51,"workingSetMiB":1289,"rows":50}
+{"size":100000,"variant":"before","coldMs":10900,"warmMs":11367,"searchMs":624,"filterMs":247,"jsHeapMiB":44,"workingSetMiB":1436,"rows":50}
+{"size":100000,"variant":"after","coldMs":15270,"warmMs":6612,"searchMs":596,"filterMs":207,"jsHeapMiB":36,"workingSetMiB":1336,"rows":50}
