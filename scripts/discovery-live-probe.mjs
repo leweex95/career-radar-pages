@@ -3,6 +3,29 @@ import { spawn } from "node:child_process";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, resolve } from "node:path";
+let replay;
+if (process.env.RADAR_REPLAY) {
+  const allowed = new Set(["index.html","app.mjs","inventory.mjs","profile.mjs","profile-browser.mjs",
+    "candidate-intelligence.mjs","profile-rules.json","health.mjs","styles.css","assets/career-radar-logo.png"]);
+  replay = createServer(async (req,res) => {
+    const path = new URL(req.url,"http://localhost").pathname.slice(1) || "index.html";
+    if (path.startsWith("data/")) {
+      res.writeHead(302,{Location:"https://leweex95.github.io/career-radar-pages/"+path}); res.end(); return;
+    }
+    if (!allowed.has(path)) { res.writeHead(404); res.end(); return; }
+    try {
+      let body = await readFile(resolve(path));
+      if (path === "index.html") body = Buffer.from(body.toString().replace("connect-src 'self'",
+        "connect-src 'self' https://leweex95.github.io"));
+      res.writeHead(200,{"Content-Type":({".html":"text/html",".mjs":"text/javascript",".css":"text/css",
+        ".json":"application/json",".png":"image/png"})[extname(path)]}); res.end(body);
+    } catch { res.writeHead(404); res.end(); }
+  });
+  await new Promise(r=>replay.listen(0,"127.0.0.1",r));
+}
 const dir = await mkdtemp(join(tmpdir(), "radar-live-"));
 const chrome = spawn(process.env.CHROME_BIN || "google-chrome", ["--headless", "--no-sandbox",
   "--disable-dev-shm-usage", "--remote-debugging-port=0", "--user-data-dir=" + dir, "about:blank"]);
@@ -21,6 +44,8 @@ try {
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   let seq = 0, session;
   const failures = [], requests = new Map(), network = [], trace = {};
+  let traceComplete;
+  const traceDone = new Promise(resolve => { traceComplete = resolve; });
   const pending = new Map();
   ws.onmessage = event => {
     const m = JSON.parse(event.data), p = pending.get(m.id);
@@ -39,6 +64,7 @@ try {
       const item = trace[e.name] ??= { count: 0, ms: 0, maxMs: 0 };
       item.count++; item.ms += e.dur / 1000; item.maxMs = Math.max(item.maxMs, e.dur / 1000);
     }
+    if (m.method === "Tracing.tracingComplete") traceComplete();
     if (!p) return;
     pending.delete(m.id);
     m.error ? p.reject(Error(m.error.message)) : p.resolve(m.result);
@@ -58,7 +84,9 @@ try {
     const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
     return r.result.value;
   }
-  for (const url of ["https://leweex95.github.io/career-radar-pages/?discoveryProfile=1"]) {
+  const targetUrl = replay ? "http://127.0.0.1:"+replay.address().port+"/?discoveryProfile=1"
+    : "https://leweex95.github.io/career-radar-pages/?discoveryProfile=1";
+  for (const url of [targetUrl]) {
     const start = Date.now();
     const nav = await send("Page.navigate", { url });
     let ready = false;
@@ -67,6 +95,14 @@ try {
       if (ready) break;
       await new Promise(r => setTimeout(r, 500));
     }
+    const firstResultsMs = Date.now()-start;
+    if (replay && ready) {
+      for (let i=0;i<360;i++) {
+        if (await evalPage("window.__discoveryReady === true")) break;
+        await new Promise(r=>setTimeout(r,500));
+      }
+    }
+    const completeMs = Date.now()-start;
     const state = await evalPage(`({url:location.href, title:document.title, ready:document.readyState,
       navigationMs:Math.round(performance.getEntriesByType('navigation')[0]?.loadEventEnd || 0),
       status:document.querySelector('#shortlist-load-status')?.textContent, stages:window.__radarProfile,
@@ -83,12 +119,12 @@ try {
         savedSearchUI:!!document.querySelector('[data-saved-search="shortlist"]')};
     })()`) : null;
     await send("Tracing.end", {}, null);
-    await new Promise(r=>setTimeout(r,1500));
+    await Promise.race([traceDone, new Promise(r=>setTimeout(r,60000))]);
     const shards = network.filter(r=>r.url.includes("/data/inventory/"));
     const ttfb = shards.map(r=>r.timing?.receiveHeadersEnd - r.timing?.sendEnd).filter(Number.isFinite).sort((a,b)=>a-b);
     const percentile = p => ttfb[Math.max(0,Math.ceil(ttfb.length*p)-1)];
-    console.log(JSON.stringify({ url, elapsedMs: Date.now() - start, ready, error: nav.errorText, state, checks,
+    console.log(JSON.stringify({ url, replay:!!replay, firstResultsMs, completeMs, elapsedMs: Date.now() - start, ready, error: nav.errorText, state, checks,
       shardRequests: shards.length, encodedBytes: shards.reduce((n,r)=>n+(r.encodedBytes||0),0),
       ttfbP50: percentile(.5), ttfbP95: percentile(.95), trace, failures: failures.slice(0, 20) }));
   }
-} finally { ws?.close(); chrome.kill(); }
+} finally { ws?.close(); chrome.kill(); replay?.close(); }

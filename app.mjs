@@ -1586,13 +1586,19 @@ function initialize() {
       const filters = textIds ? { ...current.filters, keywords: "", query: "" } : current.filters;
       // Filtering preserves order. Reuse the ordering when only constraints change.
       const sortKey = JSON.stringify([textKey, current.sortKey, current.direction, currency, rateData.rates]);
-      let ordering = sortCache.get(name);
-      if (!ordering || ordering.key !== sortKey || ordering.data !== data) {
+      let orders = sortCache.get(name);
+      if (!orders || orders.data !== data) {
+        orders = { data, entries: new Map() };
+        sortCache.set(name, orders);
+      }
+      let ordering = orders.entries.get(sortKey);
+      if (!ordering) {
         const candidates = textIds ? collection.filter(job => textIds.has(job.id)) : collection;
         ordering = { key: sortKey, data, jobs: sortJobs(data, candidates, current.sortKey, current.direction, {
           currency, rates: rateData.rates, query: current.filters.keywords || current.filters.query,
         }) };
-        sortCache.set(name, ordering);
+        orders.entries.set(sortKey, ordering);
+        if (orders.entries.size > 4) orders.entries.delete(orders.entries.keys().next().value);
       }
       const filteredBase = filterJobs(data, filters, ordering.jobs);
       const filtered = filterSalaryRange(filteredBase, current.filters, currency, rateData.rates);

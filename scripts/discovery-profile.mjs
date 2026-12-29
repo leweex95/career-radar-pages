@@ -191,6 +191,9 @@ try {
           control.value=${JSON.stringify(value)}; control.dispatchEvent(new Event(${JSON.stringify(event)},{bubbles:true}));
         })`);
       }
+      // Warm both representative queries before measuring warm interaction p95.
+      const firstSearchMs = await action("#shortlist-keywords", "Cloud Engineer", "input");
+      await action("#shortlist-keywords", "AI Product Manager", "input");
       const search = [], filter = [];
       for (let i=0;i<samples;i++) {
         search.push(await action("#shortlist-keywords", i%2 ? "AI Product Manager" : "Cloud Engineer", "input"));
@@ -205,7 +208,7 @@ try {
           peakWorkingSetMiB = Math.round(Number(sum.trim())/1048576);
         } catch {}
       }
-      const result = { size, variant, samples, coldMs:loads[0], warmMs:loads[1], completeColdMs:complete[0], completeWarmMs:complete[1],
+      const result = { size, variant, samples, firstSearchMs, coldMs:loads[0], warmMs:loads[1], completeColdMs:complete[0], completeWarmMs:complete[1],
         searchP50:percentile(search,.5), searchP95:percentile(search,.95),
         filterP50:percentile(filter,.5), filterP95:percentile(filter,.95),
         peakHeapMiB:Math.round(peakHeap/1048576), peakWorkingSetMiB, stages, resources, long };
