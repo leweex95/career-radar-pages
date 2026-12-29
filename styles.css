@@ -481,9 +481,3 @@ button, input, select, summary { transition: border-color .16s ease, background-
 
 .fit-preliminary { color:#b5cafa; background:#202c43; border-color:#415577; }
 .fit-refresh[hidden] { display:none; }
-
-.saved-search, .page-controls { display:flex; flex-wrap:wrap; align-items:end; gap:.6rem; }
-.saved-search { margin-block:1rem; }
-.saved-search .filter-control { flex:1 1 11rem; }
-.saved-search [role="status"] { font-size:.8rem; }
-.page-controls { margin-top:1rem; }

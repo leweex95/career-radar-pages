@@ -1,6 +1,5 @@
 import { careerEligibility, compareCandidateMatches, profileCountries, publishedHiringCountries, validatePublicData } from "./app.mjs";
 import { extractCandidateProfile, renderCandidateReport, validateCandidateProfile } from "./candidate-intelligence.mjs";
-import { loadPublicInventory } from "./inventory.mjs";
 
 const MAX_TEXT = 80_000;
 const MAX_FILE = 8_000_000;
@@ -216,36 +215,11 @@ async function extract(file) {
 }
 
 async function currentJobs() {
-  const response = await fetch("./data/inventory.json", { cache: "no-cache" });
-  if (response.status === 404) return null;
+  const response = await fetch("./data/jobs.json", { cache: "no-cache" });
   if (!response.ok) throw new Error("Job listings are temporarily unavailable.");
-  return (await response.json()).document?.generatedAt ?? null;
-}
-
-async function rankCurrentInventory(profile, rules, found, rolePatterns, targetPatterns) {
-  const matches = [];
-  let streamed = false;
-  const data = await loadPublicInventory(document.baseURI, fetch, () => {}, {
-    projectPart(shard) {
-      streamed = true;
-      const rows = shard.collectedJobs.map(([, job]) => job);
-      matches.push(...rank({ companies: [], collectedJobs: rows }, profile, rules.skills, found,
-        rolePatterns, targetPatterns).matches);
-      return { ...shard, jobs: shard.jobs.map(([i, job]) => [i, { id: job.id }]),
-        collectedJobs: shard.collectedJobs.map(([i, job]) => [i, { id: job.id, companyId: job.companyId }]) };
-    }
-  });
-  if (!streamed) {
-    if (!validatePublicData(data)) throw new Error("Invalid job listings.");
-    return { ...rank(data, profile, rules.skills, found, rolePatterns, targetPatterns), generatedAt: data.generatedAt };
-  }
-  const companies = new Map(data.companies.map(company => [company.id, company.name]));
-  const employers = new Map(data.collectedJobs.map(job => [job.id, companies.get(job.companyId)]));
-  for (const match of matches) match.company = employers.get(match.id);
-  matches.sort(compareCandidateMatches);
-  const excluded = matches.filter(match => match.eligibility === "excluded"
-    || Object.values(match.constraints).some(value => value.status === "unsatisfied")).length;
-  return { matches, openCount: matches.length, excluded, generatedAt: data.generatedAt };
+  const data = await response.json();
+  if (!validatePublicData(data)) throw new Error("The dashboard returned invalid job listings.");
+  return data;
 }
 
 function readRules() {
@@ -454,14 +428,14 @@ async function refreshRanking(record, updated, force = false) {
       record = { ...record, markdown: describeProfile(record.profile, await readRules()).markdown };
       await store(record);
     }
-    const snapshot = await currentJobs();
-    if (!force && snapshot && record.snapshot === snapshot && record.version === RANK_VERSION) {
+    const data = await currentJobs();
+    if (!force && record.snapshot === data.generatedAt && record.version === RANK_VERSION) {
       return view(record, updated ? "Profile is unchanged. Existing rankings reused." : "");
     }
     const rules = await readRules();
     const { markdown, found, rolePatterns, targetPatterns } = describeProfile(record.profile, rules);
-    const result = await rankCurrentInventory(record.profile, rules, found, rolePatterns, targetPatterns);
-    const next = { ...record, ...result, markdown, snapshot: result.generatedAt,
+    const result = rank(data, record.profile, rules.skills, found, rolePatterns, targetPatterns, { includeIneligible: true });
+    const next = { ...record, ...result, markdown, snapshot: data.generatedAt,
       version: RANK_VERSION, assessmentFreshness: "not_assessed", listingFreshness: "current" };
     await store(next);
     return view(next, updated ? "Profile saved and all open postings ranked." : "Open postings ranked against your saved profile.");
