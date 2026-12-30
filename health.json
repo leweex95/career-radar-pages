@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-29T23:51:45.110734+00:00",
+  "generatedAt": "2026-12-30T12:06:29.111331+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -82,7 +82,7 @@
     {
       "id": "remote_rocketship/daily",
       "status": "degraded",
-      "checkedAt": "2026-12-27T10:01:59.399977Z",
+      "checkedAt": "2026-12-30T07:04:00.903387Z",
       "reason": "Collection incomplete; prior inventory retained",
       "attempted": 1,
       "succeeded": 0,
@@ -93,18 +93,18 @@
     {
       "id": "nofluffjobs/hu",
       "status": "degraded",
-      "checkedAt": "2026-12-27T10:03:17.343113Z",
+      "checkedAt": "2026-12-30T07:04:29.978148Z",
       "reason": "Collection incomplete; prior inventory retained",
-      "attempted": 10,
-      "succeeded": 9,
+      "attempted": 11,
+      "succeeded": 10,
       "failed": 1,
       "rateLimited": 0,
-      "jobCount": 160
+      "jobCount": 161
     },
     {
       "id": "wellfound/public",
       "status": "healthy",
-      "checkedAt": "2026-12-27T10:03:58.733184Z",
+      "checkedAt": "2026-12-30T07:05:07.119551Z",
       "reason": "Configured role-search scans succeeded; full inventory not claimed",
       "attempted": 24,
       "succeeded": 24,
@@ -114,25 +114,22 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-29T23:11:16Z",
+    "checkedAt": "2026-12-30T11:51:02Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
     "status": "degraded",
-    "checkedAt": "2026-12-27T10:19:37Z",
+    "checkedAt": "2026-12-30T07:31:58Z",
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
-    "status": "running",
-    "checkedAt": "2026-12-29T23:11:16Z",
-    "reason": "Matching workflow running"
+    "status": "degraded",
+    "checkedAt": "2026-12-30T10:49:15Z",
+    "reason": "Matching interrupted or telemetry incomplete",
+    "executionStatus": "interrupted",
+    "coverageStatus": "unknown"
   },
   "history": [
-    {
-      "id": "matching",
-      "status": "unavailable",
-      "at": "2026-12-06T16:01:21.877139+00:00"
-    },
     {
       "id": "wellfound/public",
       "status": "healthy",
@@ -427,6 +424,11 @@
       "id": "matching",
       "status": "running",
       "at": "2026-12-29T10:05:00.546341+00:00"
+    },
+    {
+      "id": "matching",
+      "status": "degraded",
+      "at": "2026-12-30T12:06:29.111331+00:00"
     }
   ]
 }
