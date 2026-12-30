@@ -1,0 +1,71 @@
+{
+  "browser": "Chrome/159.0.8154.58",
+  "readyMs": 14769,
+  "initial": {
+    "checked": false,
+    "sidecarRequests": 0
+  },
+  "firstActivationMs": 1151,
+  "activationMs": [
+    1151,
+    116,
+    217,
+    104,
+    258,
+    147,
+    108,
+    119,
+    78,
+    111
+  ],
+  "rankMs": [
+    65.5,
+    47.39999985694885,
+    56.89999985694885,
+    31.09999990463257,
+    31.59999990463257,
+    32,
+    33.89999985694885,
+    34.90000009536743,
+    30.90000009536743,
+    31.899999856948853
+  ],
+  "rankP95Ms": 65.5,
+  "before": {
+    "processes": 10,
+    "workingSetBytes": 758677504,
+    "mainHeap": {
+      "usedSize": 34049976,
+      "totalSize": 46370816,
+      "embedderHeapUsedSize": 32516272,
+      "backingStorageSize": 2472989
+    }
+  },
+  "after": {
+    "processes": 10,
+    "workingSetBytes": 880377856,
+    "mainHeap": {
+      "usedSize": 39290040,
+      "totalSize": 63934464,
+      "embedderHeapUsedSize": 88543792,
+      "backingStorageSize": 27896323
+    }
+  },
+  "sidecarResources": [
+    {
+      "path": "/data/recommendation/manifest.json",
+      "transferSize": 650,
+      "duration": 62.299999952316284
+    },
+    {
+      "path": "/data/recommendation/cae8f7ac9578dfa228c05eb6f92ac62526e056fc21c9a71dcc629ace8fbb94ef.bin",
+      "transferSize": 4535661,
+      "duration": 536.0999999046326
+    }
+  ],
+  "fallback": {
+    "checked": false,
+    "status": "Experimental ranking unavailable. Existing ranking remains active. Experimental index unavailable"
+  },
+  "note": "Local Chrome, no-sandbox required in managed environment. Working sets summed across Chrome processes and may double-count shared pages. Main heap excludes worker/native memory."
+}
