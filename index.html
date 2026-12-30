@@ -220,6 +220,8 @@
         <section class="results-section" aria-labelledby="shortlist-heading">
           <div class="results-heading"><h2 id="shortlist-heading">Matching roles</h2></div>
           <div class="fit-profile-line"><p class="fit-profile-status" id="shortlist-fit-profile" role="status">Checking private profile…</p><button class="quiet-button" type="button" data-import-saved-profile hidden>Use saved browser profile on runner</button></div>
+            <label><input id="experimental-bm25" type="checkbox"> Experimental personalized BM25 ranking</label>
+            <p id="experimental-bm25-status" class="profile-note" role="status">Off by default. Uses your saved browser profile locally.</p>
           <div class="results-toolbar"><p id="shortlist-load-status" class="load-status" role="status" aria-live="polite">Loading validated job data…</p>          <label class="filter-control compact-sort">Sort by<select id="shortlist-compact-sort" aria-label="Sort by"></select></label></div>
           <div class="table-frame" role="region" aria-label="Filterable open job postings" tabindex="0">
             <table id="shortlist-table" role="table"><thead><tr>
