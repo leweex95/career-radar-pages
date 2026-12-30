@@ -179,8 +179,15 @@
       <section id="shortlist-panel" class="tab-panel" role="tabpanel" aria-labelledby="shortlist-tab" data-tab-panel>
         <section class="filters-panel search-panel" aria-labelledby="shortlist-filters-heading">
           <div class="panel-heading"><h2 id="shortlist-filters-heading">Find opportunities</h2><button id="shortlist-clear-filters" class="quiet-button" type="button">Reset filters</button></div>
-          <p class="search-intro">Search titles and descriptions. Open a posting to see its private fit assessment.</p>
+          <p class="search-intro">Search titles and descriptions. Relevance puts title matches first. Open a posting to see its private fit assessment.</p>
           <div class="search-main"><label class="filter-control" for="shortlist-keywords">Search roles<input id="shortlist-keywords" type="search" placeholder="AI product manager, LLM innovation, MLOps" autocomplete="off"></label><div class="quick-filters" aria-label="Quick role searches"><button type="button" class="quiet-button" data-keywords="ai product manager">AI Product Manager</button><button type="button" class="quiet-button" data-keywords="ai product owner">AI Product Owner</button></div></div>
+          <div class="saved-search" data-saved-search="shortlist">
+            <label class="filter-control">Saved searches<select data-search-select><option value="">Choose a saved search</option></select></label>
+            <label class="filter-control">Search name<input data-search-name maxlength="80" placeholder="e.g. Remote product roles"></label>
+            <button type="button" class="quiet-button" data-search-save>Save search</button>
+            <button type="button" class="quiet-button" data-search-delete disabled>Delete selected</button>
+            <span data-search-status role="status"></span>
+          </div>
           <div class="core-filter-layout">
             <fieldset><legend>Job preferences</legend><div class="primary-grid"><label class="filter-control" for="shortlist-source">Platform<select id="shortlist-source" aria-label="Platform"><option value="">All platforms</option></select></label>
 <label class="filter-control" for="shortlist-workplace">Work arrangement<select id="shortlist-workplace"><option value="">Any arrangement</option><option value="remote" selected>Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Not specified</option></select></label>
@@ -232,7 +239,7 @@
             </tr></thead><tbody id="shortlist-job-rows"><tr class="empty-row"><td colspan="13">Loading roles…</td></tr></tbody></table>
           </div>
           <div class="selection-summary"><span id="shortlist-selected-count">0 selected</span><button class="quiet-button" type="button" data-clear-selection>Clear selection</button></div>
-          <button id="shortlist-show-more" class="quiet-button more-results" type="button" hidden>Show more postings</button>
+          <div class="page-controls"><button id="shortlist-prev" class="quiet-button" type="button" disabled>Previous page</button><button id="shortlist-show-more" class="quiet-button" type="button" hidden>Next page</button></div>
           <p class="table-hint">Salary ranges are converted to the selected currency. Salary ranges are converted to the selected period. Hourly, daily and weekly estimates assume 40 hours and 5 days per week, 52 weeks per year. Unknown amounts appear last.</p>
         </section>
       </section>
@@ -242,6 +249,13 @@
           <div class="panel-heading"><h2 id="collected-filters-heading">Browse inventory</h2><button id="collected-clear-filters" class="quiet-button" type="button">Reset filters</button></div>
           <p class="search-intro">Search collected postings, including closed listings with descriptions. Missing fields are shown when available from the source.</p>
           <div class="search-main"><label class="filter-control filter-search" for="collected-query">Search postings<input id="collected-query" type="search" placeholder="Title, description, company, salary…" autocomplete="off"></label></div>
+          <div class="saved-search" data-saved-search="collected">
+            <label class="filter-control">Saved searches<select data-search-select><option value="">Choose a saved search</option></select></label>
+            <label class="filter-control">Search name<input data-search-name maxlength="80" placeholder="Search name"></label>
+            <button type="button" class="quiet-button" data-search-save>Save search</button>
+            <button type="button" class="quiet-button" data-search-delete disabled>Delete selected</button>
+            <span data-search-status role="status"></span>
+          </div>
           <div class="core-filter-layout">
             <fieldset><legend>Job preferences</legend><div class="primary-grid"><label class="filter-control" for="collected-source">Platform<select id="collected-source"><option value="">All platforms</option></select></label>
 <label class="filter-control" for="collected-workplace">Work arrangement<select id="collected-workplace"><option value="">Any arrangement</option><option value="remote" selected>Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Not specified</option></select></label>
@@ -289,7 +303,7 @@
             </tr></thead><tbody id="collected-job-rows"><tr class="empty-row"><td colspan="13">Loading postings…</td></tr></tbody></table>
           </div>
           <div class="selection-summary"><span id="collected-selected-count">0 selected</span><button class="quiet-button" type="button" data-clear-selection>Clear selection</button></div>
-          <button id="collected-show-more" class="quiet-button more-results" type="button" hidden>Show more postings</button>
+          <div class="page-controls"><button id="collected-prev" class="quiet-button" type="button" disabled>Previous page</button><button id="collected-show-more" class="quiet-button" type="button" hidden>Next page</button></div>
           <p class="table-hint">Browse and search the complete collected archive, including closed postings. Salary sorting uses numeric bounds, with pay periods grouped separately.</p>
         </section>
         <section class="source-section" aria-labelledby="coverage-title">
