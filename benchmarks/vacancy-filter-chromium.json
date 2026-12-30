@@ -1,0 +1,26 @@
+[
+  {
+    "label": "synthetic",
+    "size": 10000,
+    "matches": 1667,
+    "p95ms": 11.200000047683716
+  },
+  {
+    "label": "synthetic",
+    "size": 50000,
+    "matches": 8334,
+    "p95ms": 51.200000047683716
+  },
+  {
+    "label": "synthetic",
+    "size": 100000,
+    "matches": 16667,
+    "p95ms": 98.10000014305115
+  },
+  {
+    "label": "actual",
+    "size": 15397,
+    "matches": 20,
+    "p95ms": 21
+  }
+]

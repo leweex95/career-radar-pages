@@ -1,4 +1,6 @@
 import { loadPublicInventory, createDiscoveryClient } from "./inventory.mjs";
+import { currentIntelligenceFilters, intelligenceDetails, matchesIntelligence,
+  mountIntelligenceFilters, resetIntelligenceFilters } from "./vacancy-intelligence.mjs";
 const WORKPLACE_LABELS = {
   remote: "Remote",
   hybrid: "Hybrid",
@@ -933,6 +935,19 @@ function renderDetails(job, company, source, personal) {
   addDetailField(grid, "Role category", ({ strong: "Strong match", adjacent: "Product-adjacent", not_relevant: "Not a match", not_screened: "Not screened" })[job.roleFit] ?? "Not screened");
   addDetailField(grid, "Role family", job.roleFamily?.replaceAll("_", " "));
   applicant.append(grid);
+  const intelligence = intelligenceDetails(job);
+  if (intelligence) {
+    const section = appendText(applicant, "section", "", "detail-description");
+    appendText(section, "h3", "Structured vacancy evidence");
+    for (const { label, facts } of intelligence) {
+      if (!facts.length) { appendText(section, "p", `${label} · Unknown`); continue; }
+      for (const fact of facts) {
+        appendText(section, "p", `${label} · ${fact.value} · ${fact.provenance} · confidence ${fact.confidence}`);
+        appendText(section, "blockquote", `${fact.source}: ${fact.quote}`);
+        if (fact.context && fact.context !== fact.quote) appendText(section, "blockquote", fact.context);
+      }
+    }
+  }
   applicant.append(renderPersonalFit(job, personal));
   const description = document.createElement("section");
   description.className = "detail-description";
@@ -1379,6 +1394,12 @@ function initialize() {
   });
 
   for (const name of Object.keys(views)) {
+    mountIntelligenceFilters(name, () => {
+      views[name].page = 0;
+      views[name].expanded.clear();
+      resultCache.delete(name);
+      renderTable(name);
+    });
     const rangeDetails = document.querySelector(`#${name}-salary-range-label`)?.closest("details");
     rangeDetails?.addEventListener("toggle", () => { if (rangeDetails.open) renderTable(name); });
     let searchTimer;
@@ -1411,6 +1432,8 @@ function initialize() {
     minInput?.addEventListener("change", () => syncRange("min", "input"));
     maxInput?.addEventListener("change", () => syncRange("max", "input"));
     document.querySelector(`#${name}-clear-filters`)?.addEventListener("click", () => {
+      resetIntelligenceFilters(name);
+      resultCache.delete(name);
       for (const control of Object.values(controls[name])) {
         if (!control) continue;
         if (control.type === "checkbox") control.checked = control.defaultChecked;
@@ -1601,7 +1624,8 @@ function initialize() {
     const maps = mapsFor(data);
     const rawCollection = current.collection === "discovery" ? discoveryJobs(data) : data[current.collection];
     const collection = completeJobs(data, rawCollection);
-    const cacheKey = JSON.stringify([current.filters, current.sortKey, current.direction, currency, rateData.rates]);
+    const intelligenceFilters = currentIntelligenceFilters(name);
+    const cacheKey = JSON.stringify([current.filters, intelligenceFilters, current.sortKey, current.direction, currency, rateData.rates]);
     const textKey = JSON.stringify({ keywords: current.filters.keywords || "", query: current.filters.query || "" });
     const hasText = Boolean(current.filters.keywords?.trim() || current.filters.query?.trim());
     let textIds = null;
@@ -1649,7 +1673,8 @@ function initialize() {
         if (orders.entries.size > 4) orders.entries.delete(orders.entries.keys().next().value);
       }
       const filteredBase = filterJobs(data, filters, ordering.jobs);
-      const filtered = filterSalaryRange(filteredBase, current.filters, currency, rateData.rates);
+      const filtered = filterSalaryRange(filteredBase, current.filters, currency, rateData.rates)
+        .filter(job => matchesIntelligence(job, intelligenceFilters));
       const sorted = filtered;
       result = { key: cacheKey, data, sorted, filteredBase, minimum: Infinity, maximum: -Infinity, boundsReady: false };
       resultCache.set(name, result);
