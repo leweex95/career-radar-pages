@@ -8,6 +8,8 @@ sidecar. Inventory schemas and recommendation logic remain unchanged.
 Generate the sidecar with the career-radar producer described in
 `docs/vacancy-intelligence.md` in that repository. Publish its hashed JSON
 parts under `data/vacancy-intelligence/` and publish `manifest.json` last.
+Place the bundle in the Pages checkout before running `node scripts/stage-inventory.mjs OUTPUT`. The staging step verifies parts and copies the manifest last. Missing or corrupt bundles are skipped.
+
 Keep the inventory and sidecar from the same generation. The producer's
 inventory manifest hash identifies the input snapshot.
 
