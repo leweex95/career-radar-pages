@@ -1,0 +1,14 @@
+{
+  "documents": 13471,
+  "buildMs": 13419.8173,
+  "bytes": 4535361,
+  "gzipBytes": 2094302,
+  "peakRssBytes": 285728768,
+  "sidecar": {
+    "format": "cr-compact-bm25/2",
+    "generatedAt": "2026-12-30T20:02:03+00:00",
+    "inventoryPartsSha256": "8c05cafcf1aa37738fa3beec0e8c2c3ca056016aa9e741566451eb77e5d31b78",
+    "orderedIdsSha256": "1ef194c16556cbff61642457d88caf6de8938251c32e59b306bd489bc3b8dfb0",
+    "indexSha256": "cae8f7ac9578dfa228c05eb6f92ac62526e056fc21c9a71dcc629ace8fbb94ef"
+  }
+}
