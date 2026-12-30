@@ -1,0 +1,14 @@
+{
+  "generatedAt": "2026-12-30T20:02:03+00:00",
+  "documents": 13471,
+  "queries": 20,
+  "top50ReferenceParity": true,
+  "hardViolations": 0,
+  "loadMs": 498.45899999999983,
+  "queryP50Ms": 2.8677999999999884,
+  "queryP95Ms": 121.53330000000096,
+  "serializedBytes": 4535361,
+  "baselineTop10MeanOverlap": 0.05,
+  "peakRssBytes": 279629824,
+  "note": "Node; peak includes public inventory and independent reference. Overlap is not relevance."
+}
