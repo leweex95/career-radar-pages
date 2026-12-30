@@ -193,7 +193,7 @@ async function discoveryWorker(base) {
   const ids = [], postings = new Map(), recent = new Map();
   let releaseBootstrap;
   const bootstrapPainted = new Promise(resolve => { releaseBootstrap = resolve; });
-  let documentFields, sendPartial = true, metadata, indexReady;
+  let documentFields, sendPartial = true, metadata, indexReady, binding;
   const tokenize = text => String(text ?? "").match(/[\p{L}\p{N}]+/gu) ?? [];
   function project(shard, part) {
     const compact = { ...shard };
@@ -246,6 +246,7 @@ async function discoveryWorker(base) {
   }, {
     manifest: async manifest => {
       documentFields = manifest.document;
+      binding = { generatedAt: manifest.document.generatedAt, parts: manifest.parts.map(p => p.hash).join("\n") };
       const bootstrap = await decodeDiscoveryBootstrap(manifest);
       if (!bootstrap) return;
       for (const job of bootstrap.data.collectedJobs) {
@@ -273,7 +274,7 @@ async function discoveryWorker(base) {
       }
     }
     for (const [word, list] of postings) postings.set(word, Uint32Array.from(list));
-    postMessage({ type: "ready", data, stages });
+    postMessage({ type: "ready", data, stages, binding });
   });
   indexReady.catch(error => postMessage({ type: "error", error: error.message }));
   self.onmessage = async ({ data: message }) => {
@@ -330,7 +331,7 @@ if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScop
 
 export function createDiscoveryClient(base, onPartial = () => {}, record = () => {}) {
   const worker = new Worker(new URL("./inventory.mjs?discoveryWorker=1", import.meta.url), { type: "module" });
-  let sequence = 0, batches = 0, displayed = 0, bootstrapActive = false;
+  let sequence = 0, batches = 0, displayed = 0, bootstrapActive = false, binding = null;
   const pending = new Map();
   let resolveReady, rejectReady;
   const ready = new Promise((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
@@ -361,6 +362,7 @@ export function createDiscoveryClient(base, onPartial = () => {}, record = () =>
         }
       }
     } else if (data.type === "ready") {
+      binding = data.binding ?? null;
       for (const [stage, item] of Object.entries(data.stages ?? {})) {
         for (let i = 0; i < item.count; i++) record(stage, item.ms / item.count);
       }
@@ -387,6 +389,6 @@ export function createDiscoveryClient(base, onPartial = () => {}, record = () =>
       worker.postMessage({ requestId, type, ...payload });
     });
   }
-  return { ready, search: filters => request("search", { filters }),
+  return { ready, get binding() { return binding; }, search: filters => request("search", { filters }),
     hydrate: id => request("hydrate", { id }), close: () => worker.terminate() };
 }

@@ -1036,6 +1036,49 @@ function initialize() {
   try { const saved=JSON.parse(localStorage.getItem("career-radar-selected-job-ids")||"[]"); if(Array.isArray(saved)) selectedJobs=new Set(saved.filter(id=>typeof id==="string")); } catch {}
   const runningFit=new Set();
   let discoveryClient = null, inventoryPartial = false;
+  const experimentalToggle = document.querySelector("#experimental-bm25");
+  const experimentalStatus = document.querySelector("#experimental-bm25-status");
+  let recommendationCatalog = null, recommendationBinding = null, recommendationIndex = null;
+  let experimental = null, experimentalRequest = 0;
+  function resetExperimental(message = "Off by default. Uses your saved browser profile locally.") {
+    experimentalRequest++;
+    experimental = null;
+    if (experimentalToggle) experimentalToggle.checked = false;
+    if (experimentalStatus) experimentalStatus.textContent = message;
+    sortCache.clear();
+    resultCache.clear();
+  }
+  experimentalToggle?.addEventListener("change", async () => {
+    if (!experimentalToggle.checked) { resetExperimental(); renderTable("shortlist"); return; }
+    const request = ++experimentalRequest;
+    if (experimentalStatus) experimentalStatus.textContent = "Loading experimental ranking locally…";
+    try {
+      if (!recommendationCatalog || !recommendationBinding) throw Error("Complete inventory is not ready.");
+      const [engine, browser] = await Promise.all([
+        import("./experimental-bm25.mjs"), import("./profile-browser.mjs")
+      ]);
+      const profile = await browser.readExperimentalProfile();
+      if (!profile) throw Error("Save a browser profile first.");
+      const index = recommendationIndex ??
+        await engine.loadExperimental(document.baseURI, recommendationCatalog, recommendationBinding);
+      if (request !== experimentalRequest) return;
+      recommendationIndex = index;
+      const ordered = engine.experimentalOrder(index, profile, recommendationCatalog,
+        careerEligibility, browser.browserConstraintOutcomes);
+      experimental = new Map(ordered.map((job, i) => [job.id, i]));
+      sortCache.clear();
+      resultCache.clear();
+      if (experimentalStatus) experimentalStatus.textContent = "Experimental BM25 is active for career relevance sorting. Constraints remain enforced.";
+      renderTable("shortlist");
+    } catch (error) {
+      if (request !== experimentalRequest) return;
+      resetExperimental("Experimental ranking unavailable. Existing ranking remains active. " + error.message);
+      renderTable("shortlist");
+    }
+  });
+  window.addEventListener("career-profile-changed", () => {
+    if (experimentalToggle?.checked) { resetExperimental("Profile changed. Enable experimental ranking again to refresh."); renderTable("shortlist"); }
+  });
   const hydrated = new Map(), hydrating = new Map(), textResults = new Map();
   function hydrate(id) {
     if (hydrated.has(id)) return Promise.resolve(hydrated.get(id));
@@ -1594,9 +1637,14 @@ function initialize() {
       let ordering = orders.entries.get(sortKey);
       if (!ordering) {
         const candidates = textIds ? collection.filter(job => textIds.has(job.id)) : collection;
-        ordering = { key: sortKey, data, jobs: sortJobs(data, candidates, current.sortKey, current.direction, {
+        const useExperimental = name === "shortlist" && experimental && current.sortKey === "relevance";
+        const orderedJobs = useExperimental
+          ? candidates.filter(job => experimental.has(job.id)).sort((a, b) =>
+              (experimental.get(a.id) - experimental.get(b.id)) * (current.direction === "desc" ? 1 : -1))
+          : sortJobs(data, candidates, current.sortKey, current.direction, {
           currency, rates: rateData.rates, query: current.filters.keywords || current.filters.query,
-        }) };
+        });
+        ordering = { key: sortKey, data, jobs: orderedJobs };
         orders.entries.set(sortKey, ordering);
         if (orders.entries.size > 4) orders.entries.delete(orders.entries.keys().next().value);
       }
@@ -1802,8 +1850,13 @@ function initialize() {
     entry.count++; entry.ms += ms;
     window.__radarProfile = profile;
   };
-  function activateInventory(data, partial = false) {
+  function activateInventory(data, partial = false, binding = null) {
       inventoryPartial = partial;
+      if (!partial) {
+        recommendationIndex = null;
+        recommendationCatalog = data.collectedJobs;
+        recommendationBinding = binding;
+      }
       const indexing = performance.now();
       if (!validatePublicData(data)) throw new Error("public data failed schema validation");
       data = prepareDashboardSnapshot(dashboardInventory(data), true);
@@ -1837,7 +1890,7 @@ function initialize() {
         if (!data.collectedJobs.some(job => job.__lazyDescription)) {
           discoveryClient.close(); discoveryClient = null;
         }
-        activateInventory(data);
+        activateInventory(data, false, discoveryClient.binding);
         window.__discoveryReady = true;
         return;
       } catch {
@@ -1845,7 +1898,13 @@ function initialize() {
         textResults.clear(); hydrated.clear();
       }
     }
-    activateInventory(await loadPublicInventory(document.baseURI, fetch, record));
+    let binding = null;
+    const data = await loadPublicInventory(document.baseURI, fetch, record, {
+      manifest: manifest => {
+        binding = { generatedAt: manifest.document.generatedAt, parts: manifest.parts.map(p => p.hash).join("\n") };
+      }
+    });
+    activateInventory(data, false, binding);
   };
   void load()
     .catch(() => {

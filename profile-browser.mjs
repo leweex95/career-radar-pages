@@ -63,6 +63,19 @@ async function storedProfile() {
   return getValue(db.transaction("profiles"), key);
 }
 
+// Read only the active browser profile. This path never invokes a runner or refresh.
+export async function readExperimentalProfile() {
+  const record = await storedProfile();
+  const profile = record?.profile;
+  if (!profile) return null;
+  return {
+    targets: String(profile.targets ?? ""),
+    text: [profile.cv_text, profile.manual_text, profile.linkedin_text]
+      .filter(value => typeof value === "string").join("\n"),
+    constraints: profile.candidate_profile?.constraints ?? {}
+  };
+}
+
 async function store(record, key = null) {
   const db = await openStorage();
   key ||= await activeProfileKey() || record.profile?.candidate_profile?.profile_id || ENTRY;
@@ -209,7 +222,7 @@ async function extract(file) {
     if (/Supported CV|at most 40|DOCX document content/.test(error.message)) throw error;
     throw new Error("Could not read the CV. Try a text-based PDF, DOCX, or TXT.");
   }
-  text = text.trim().replace(/\r\n/g, "\n").replaceAll("\0", "");
+  text = text.trim().replace(/\n/g, "\n").replaceAll("\0", "");
   if (!text) throw new Error("The CV contains no readable text. Use an OCR-exported PDF, DOCX, or TXT.");
   if (text.length > MAX_TEXT) throw new Error("The extracted CV text is too long.");
   return text;
@@ -422,9 +435,9 @@ export async function previewBrowserProfile(payload, file, runnerState = null) {
     cv_text: file ? await extract(file) : previous?.profile?.cv_text ?? "",
     filename: file ? file.name : previous?.profile?.filename ?? "",
     linkedin_url: linkedinUrl(payload.linkedin_url),
-    linkedin_text: (payload.linkedin_text ?? previous?.profile?.linkedin_text ?? "").trim().replace(/\r\n/g, "\n"),
+    linkedin_text: (payload.linkedin_text ?? previous?.profile?.linkedin_text ?? "").trim().replace(/\n/g, "\n"),
     linkedin_api_text: previous?.profile?.linkedin_api_text ?? "",
-    manual_text: (payload.manual_text ?? previous?.profile?.manual_text ?? "").trim().replace(/\r\n/g, "\n"),
+    manual_text: (payload.manual_text ?? previous?.profile?.manual_text ?? "").trim().replace(/\n/g, "\n"),
     targets: payload.targets.trim(),
   };
   if (!profile.cv_text && !profile.linkedin_text && !profile.manual_text) throw new Error("Add a CV or additional career text before submitting.");
@@ -492,9 +505,9 @@ export function saveBrowserProfile(payload, file) {
       cv_text: file ? await extract(file) : previous?.profile.cv_text ?? "",
       filename: file ? file.name : previous?.profile.filename ?? "",
       linkedin_url: linkedinUrl(payload.linkedin_url),
-      linkedin_text: (payload.linkedin_text ?? previous?.profile.linkedin_text ?? "").trim().replace(/\r\n/g, "\n"),
+      linkedin_text: (payload.linkedin_text ?? previous?.profile.linkedin_text ?? "").trim().replace(/\n/g, "\n"),
       linkedin_api_text: previous?.profile?.linkedin_api_text ?? "",
-      manual_text: (payload.manual_text ?? previous?.profile.manual_text ?? "").trim().replace(/\r\n/g, "\n"),
+      manual_text: (payload.manual_text ?? previous?.profile.manual_text ?? "").trim().replace(/\n/g, "\n"),
       targets: payload.targets.trim(),
     };
     if (!profile.cv_text && !profile.linkedin_text && !profile.manual_text) throw new Error("Add a CV or additional career text before submitting.");
