@@ -1,7 +1,7 @@
 {
   "format": "cr-compact-bm25/2",
-  "generatedAt": "2026-12-31T16:51:42+00:00",
-  "inventoryPartsSha256": "4ff1243fa5a37ba7890c572a1baa3d7b207853a2506fa72d24e51a257db650e4",
-  "orderedIdsSha256": "fd77eb5f651eb69ac31bdded98c61f29097f077523d8d0faa12dd79d0d9fb8e5",
-  "indexSha256": "e33c722ba18f039fef873909691e5cb689f83b744efea8135bc65e34a44f5109"
+  "generatedAt": "2026-12-31T19:56:01+00:00",
+  "inventoryPartsSha256": "2bdc803a17c12ca8221c6285c9681383a730822de49372800d50f113ad72c255",
+  "orderedIdsSha256": "60ce04a54be394d0f694e9059665789a07d2c8ae138058a217e9ed4b6c53e98e",
+  "indexSha256": "04cdb8607d6a7cceac8b2d30d032d927d47c62a56c86449e40252db7d975e0de"
 }
