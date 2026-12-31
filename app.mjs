@@ -620,11 +620,13 @@ export function compareCandidateMatches(left, right) {
     if (!statuses.length && match.eligibility) {
       statuses = [({ eligible: "satisfied", uncertain: "unknown", excluded: "unsatisfied" })[match.eligibility] ?? "unknown"];
     }
+    const unknownCount = statuses.filter(value => value === "unknown").length;
+    const relevance = freshnessOrder === 0 && Number.isFinite(qualification) ? -qualification
+      : freshnessOrder === 2 && Number.isFinite(retrieval) ? -retrieval : 1;
     return [freshnessOrder, mandatoryOrder,
       statuses.filter(value => value === "unsatisfied").length,
-      statuses.filter(value => value === "unknown").length,
-      freshnessOrder === 0 && Number.isFinite(qualification) ? -qualification
-        : freshnessOrder === 2 && Number.isFinite(retrieval) ? -retrieval : 1,
+      freshnessOrder === 2 ? relevance : unknownCount,
+      freshnessOrder === 2 ? unknownCount : relevance,
       freshnessOrder === 0 && Number.isFinite(preference) ? -preference : 1,
       String(match.id ?? match.job_id ?? "").toLowerCase()];
   };
