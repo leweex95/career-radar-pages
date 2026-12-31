@@ -18,8 +18,8 @@ export function bindIntelligence(binding) {
 const listeners = new Set();
 const display = value => typeof value === "boolean" ? (value ? "Yes" : "No")
   : value && typeof value === "object" ? (value.minYears != null ? `${value.minYears} years`
-    : `${value.currency ?? "?"} ${value.min ?? "?"}–${value.max ?? "?"} / ${value.period ?? "?"} (${value.component ?? "unknown"}`) : String(value);
-const key = fact => display(fact.value) + (["required", "preferred", "alternative"].includes(fact.qualifier) ? ` · ${fact.qualifier}` : "");
+    : `${value.currency ?? "?"} ${value.min ?? "?"}â€“${value.max ?? "?"} / ${value.period ?? "?"} (${value.component ?? "unknown"}`) : String(value);
+const key = fact => display(fact.value) + (["required", "preferred", "alternative"].includes(fact.qualifier) ? ` Â· ${fact.qualifier}` : "");
 const filterKey = (field, fact) => field === "compensation" && fact.value && typeof fact.value === "object"
   ? `${fact.value.currency} / ${fact.value.period} / ${fact.value.component} / ${fact.value.estimate ? "estimate" : "disclosed"}`
   : key(fact);
@@ -51,7 +51,7 @@ export function intelligenceDetails(job) {
   const record = bound(job);
   if (!record) return null;
   return Object.entries(FIELD_LABELS).map(([field, label]) => ({
-    label, facts: (record.fields[field] ?? []).map(f => ({
+    label: ["experience", "education", "languages", "timezone", "benefits", "companySize"].includes(field) ? `${label} (experimental)` : label, facts: (record.fields[field] ?? []).map(f => ({
       value: key(f), quote: String(f.evidence?.quote ?? ""), source: f.evidence?.field,
       confidence: f.confidence, provenance: f.provenance, context: f.contextEvidence
     }))

@@ -51,11 +51,11 @@ export function discoveryPriority(job) {
 export function eligibilityPresentation(job) {
   const decision = job.geographyDecision;
   if (decision === "excluded") return "Outside EU";
-  if (decision !== "match") return "Uncertain · verify Hungary";
+  if (decision !== "match") return "Uncertain Â· verify Hungary";
   // An EU match alone does not establish that the employer hires in Hungary.
   const location = String(job.locationOriginal ?? "");
-  if (/\b(?:hungary|budapest|magyarország)\b/i.test(location)) return "Hungary listed";
-  return "EU match · verify Hungary";
+  if (/\b(?:hungary|budapest|magyarorszĂˇg)\b/i.test(location)) return "Hungary listed";
+  return "EU match Â· verify Hungary";
 }
 
 export function safeApplicationUrl(value) {
@@ -237,7 +237,7 @@ function originalSalaryText(value) {
     const maximum = value.to ?? value.maximum ?? value.max;
     const currency = value.currency ?? "";
     const period = value.period ? ` / ${value.period}` : "";
-    if (minimum != null || maximum != null) return `${minimum ?? "—"}${maximum != null && maximum !== minimum ? `–${maximum}` : ""} ${currency}${period}`.trim();
+    if (minimum != null || maximum != null) return `${minimum ?? "â€”"}${maximum != null && maximum !== minimum ? `â€“${maximum}` : ""} ${currency}${period}`.trim();
     return value.containsSalary === "VISIBLE" ? "Listed salary (range not parsed)" : "Salary details unavailable";
   }
   return "Not listed";
@@ -489,13 +489,13 @@ export function searchTitleRank(job, query) {
   return (exact ? 10000 : 0) + hits * 100;
 }
 
-const CURRENCIES = { "€": "EUR", "£": "GBP", "$": "$", "US$": "USD", "CA$": "CAD", "C$": "CAD", "A$": "AUD" };
-const SALARY_AMOUNT = /^(?:((?:US|CA|C|A)?\$|€|£|[A-Z]{3})\s*)?(\d{1,3}(?:[., \u00a0\u202f]\d{3})+|\d+(?:[.,]\d+)?)\s*([kKmM])?(?:\s*([A-Z]{3}|€|£|\$)\b|\s*([€£$]))?(?=$|[\s–—+/-])/u;
+const CURRENCIES = { "â‚¬": "EUR", "ÂŁ": "GBP", "$": "$", "US$": "USD", "CA$": "CAD", "C$": "CAD", "A$": "AUD" };
+const SALARY_AMOUNT = /^(?:((?:US|CA|C|A)?\$|â‚¬|ÂŁ|[A-Z]{3})\s*)?(\d{1,3}(?:[., \u00a0\u202f]\d{3})+|\d+(?:[.,]\d+)?)\s*([kKmM])?(?:\s*([A-Z]{3}|â‚¬|ÂŁ|\$)\b|\s*([â‚¬ÂŁ$]))?(?=$|[\sâ€“â€”+/-])/u;
 
 function salaryRank(text) {
   if (typeof text !== "string") return null;
   if (isUnknown(text)) return null;
-  const base = text.split("•", 1)[0].trim();
+  const base = text.split("â€˘", 1)[0].trim();
   const amount = base.replace(/^(?:from|starting at)\s+/i, "").match(SALARY_AMOUNT);
   const currency = amount && (amount[1] || amount[4] || amount[5]);
   if (!amount || !currency) return { group: "1", amount: 0 };
@@ -540,7 +540,7 @@ export function publishedHiringCountries(job) {
 export function evaluateProfilePreferences(job, preferences) {
   const criteria = [];
   const arrangement = job.workplace ?? "unknown";
-  const location = String(job.location ?? "").toLowerCase().replace(/\bremote\b/g, "").replace(/^[\s,–—-]+|[\s,–—-]+$/g, "");
+  const location = String(job.location ?? "").toLowerCase().replace(/\bremote\b/g, "").replace(/^[\s,â€“â€”-]+|[\s,â€“â€”-]+$/g, "");
   const country = preferences.country;
   if (country) {
     const name = countryNames.of(country);
@@ -550,7 +550,7 @@ export function evaluateProfilePreferences(job, preferences) {
       || String(value).toLowerCase() === name.toLowerCase());
     const status = job.geographyDecision === "excluded" ? "excluded" : explicitlyListed ? "met" : "uncertain";
     criteria.push({ status, label: status === "met" ? `${name} listed`
-      : listed ? `${countryNames.of(listed)} location listed · hiring unconfirmed`
+      : listed ? `${countryNames.of(listed)} location listed Â· hiring unconfirmed`
       : status === "excluded" ? "Outside target geography" : `Hiring in ${name} needs checking` });
   } else {
     const geography = job.geographyDecision ?? "uncertain";
@@ -728,7 +728,7 @@ export function inventoryPlatformChecks(sources) {
     const status=complete===rows.length?"Complete":observed||rows.some(row=>row.latestAttemptAt)?"Partial":"Unknown";
     const times=rows.map(row=>row.lastSuccessfulAt).filter(value=>typeof value==="string"&&Number.isFinite(Date.parse(value)));
     const oldest=times.length===rows.length?times.sort((a,b)=>Date.parse(a)-Date.parse(b))[0]:null;
-    return {id,label:sourceLabel(id),status,reason:complete+"/"+rows.length+" endpoints with complete observations"+(oldest?" · oldest complete success "+formatDate(oldest):"")};
+    return {id,label:sourceLabel(id),status,reason:complete+"/"+rows.length+" endpoints with complete observations"+(oldest?" Â· oldest complete success "+formatDate(oldest):"")};
   }).sort((a,b)=>a.label.localeCompare(b.label));
 }
 
@@ -758,11 +758,11 @@ export function formatConvertedSalary(job, currency = "EUR", rates = {}) {
   const range = convertedSalaryRange(job, currency, rates);
   if (!range) return originalSalaryText(job.salaryOriginal);
   const number = new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 });
-  const low = range.min == null ? "—" : number.format(range.min);
-  const high = range.max == null ? "—" : number.format(range.max);
-  const span = range.min != null && range.max != null && range.min === range.max ? low : `${low} – ${high}`;
+  const low = range.min == null ? "â€”" : number.format(range.min);
+  const high = range.max == null ? "â€”" : number.format(range.max);
+  const span = range.min != null && range.max != null && range.min === range.max ? low : `${low} â€“ ${high}`;
   const rawBasis = String(range.basis ?? "").toLowerCase();
-  const basis = ["gross", "net", "b2b", "uop"].includes(rawBasis) ? ` · ${rawBasis}` : "";
+  const basis = ["gross", "net", "b2b", "uop"].includes(rawBasis) ? ` Â· ${rawBasis}` : "";
   return `${span} / ${range.period}${range.estimated ? " (est.)" : ""}${basis}`;
 }
 
@@ -818,7 +818,7 @@ export function fitPresentation(personal, job, fingerprint) {
       && Number.isFinite(match.retrievalScore) && match.retrievalScore >= 0 && match.retrievalScore <= 1) {
     const score = Math.round(match.retrievalScore * 100);
     return { state: "preliminary", label: `~${score}/100`,
-      description: `Preliminary browser-local relevance · ${score}/100 · keyword and role signals` };
+      description: `Preliminary browser-local relevance Â· ${score}/100 Â· keyword and role signals` };
   }
   const score = match?.qualificationScore ?? match?.score ?? match?.assessment?.qualification_score;
   const labels = { checking: "Checking", no_profile: "Fit unavailable", unassessed: "Not assessed",
@@ -827,7 +827,7 @@ export function fitPresentation(personal, job, fingerprint) {
   const validScore = Number.isInteger(score) && score >= 0 && score <= 100;
   const label = state === "current" && validScore ? `${score}/100` : labels[state] ?? "Not assessed";
   const description = (FIT_LABELS[state] ?? label)
-    + (state === "current" && validScore ? ` · ${score}/100 qualification fit` : "");
+    + (state === "current" && validScore ? ` Â· ${score}/100 qualification fit` : "");
   return { state, label, description };
 }
 
@@ -841,26 +841,26 @@ function renderPersonalFit(job, personal) {
   const state = fitState(personal, job, personal?.jobFingerprints?.get(job.id));
   const isStale = state === "stale";
   if (!personal?.loaded || personal.loading) {
-    appendText(section, "p", "Checking for your saved private profile and match assessment…", "profile-note");
+    appendText(section, "p", "Checking for your saved private profile and match assessmentâ€¦", "profile-note");
   } else if (!personal.profileAvailable) {
     appendText(section, "p", "Save a CV or career text under Career profile to calculate Fit privately in this browser.", "profile-note");
   } else if (personal.source === "browser" && (!match || match.assessmentStatus !== "complete")) {
     const broad = Number.isFinite(match?.retrievalScore) ? ` Broad role relevance: ${Math.round(match.retrievalScore * 100)}%.` : "";
     appendText(section, "p", `Fit is calculated in your browser from ${"your saved profile"} and the posting.${broad} The estimate uses recognized skill and role signals.`, "profile-note");
   } else if (isStale) {
-    appendText(section, "p", "⚠ Likely outdated: your CV or LinkedIn profile changed after this assessment. Reassess using the active profile.", "assessment-freshness assessment-stale");
+    appendText(section, "p", "âš  Likely outdated: your CV or LinkedIn profile changed after this assessment. Reassess using the active profile.", "assessment-freshness assessment-stale");
   } else if (state === "current") {
-    appendText(section, "p", `✓ Fit assessment up to date${assessmentVersion == null ? "" : ` · profile v${assessmentVersion}`}`, "assessment-freshness assessment-current");
+    appendText(section, "p", `âś“ Fit assessment up to date${assessmentVersion == null ? "" : ` Â· profile v${assessmentVersion}`}`, "assessment-freshness assessment-current");
   } else if (match?.assessmentStatus === "failed") {
-    appendText(section, "p", `⚠ The last fit assessment failed.${match.assessmentError ? ` ${match.assessmentError}` : " Retry it when the private runner is available."}`, "assessment-freshness assessment-stale");
+    appendText(section, "p", `âš  The last fit assessment failed.${match.assessmentError ? ` ${match.assessmentError}` : " Retry it when the private runner is available."}`, "assessment-freshness assessment-stale");
   } else {
     appendText(section, "p", FIT_LABELS[state] ?? "This role has not been assessed against your saved qualifications yet.", "profile-note");
   }
 
   const assessment = match?.assessment && typeof match.assessment === "object" ? match.assessment : match;
   if (state === "current") {
-    appendText(section, "p", `${match.qualificationScore ?? match.score ?? assessment.qualification_score ?? "—"}/100 qualification fit · ${match.preferenceScore ?? assessment.preference_score ?? "—"}/100 preference fit · ${match.confidence ?? assessment.confidence ?? "unknown"} confidence`, "profile-score");
-    appendText(section, "p", `Mandatory requirements: ${match.mandatoryAssessment ?? assessment.mandatory_assessment ?? "unknown"} · Responsibilities: ${match.responsibilityAlignment ?? assessment.responsibility_alignment ?? "unknown"} · Technical/domain: ${match.technicalDomainAlignment ?? assessment.technical_domain_alignment ?? "unknown"} · Leadership: ${match.leadershipAlignment ?? assessment.leadership_alignment ?? "unknown"}`, "profile-note");
+    appendText(section, "p", `${match.qualificationScore ?? match.score ?? assessment.qualification_score ?? "â€”"}/100 qualification fit Â· ${match.preferenceScore ?? assessment.preference_score ?? "â€”"}/100 preference fit Â· ${match.confidence ?? assessment.confidence ?? "unknown"} confidence`, "profile-score");
+    appendText(section, "p", `Mandatory requirements: ${match.mandatoryAssessment ?? assessment.mandatory_assessment ?? "unknown"} Â· Responsibilities: ${match.responsibilityAlignment ?? assessment.responsibility_alignment ?? "unknown"} Â· Technical/domain: ${match.technicalDomainAlignment ?? assessment.technical_domain_alignment ?? "unknown"} Â· Leadership: ${match.leadershipAlignment ?? assessment.leadership_alignment ?? "unknown"}`, "profile-note");
     if (match.explanation ?? assessment.explanation) appendText(section, "p", match.explanation ?? assessment.explanation, "profile-note");
     const matched = match.matched ?? (assessment.matched_requirements ?? []).map(item => item.text);
     const gaps = match.gaps ?? (assessment.confirmed_gaps ?? []).map(item => item.text);
@@ -871,13 +871,13 @@ function renderPersonalFit(job, personal) {
     if (unknown.length) appendText(section, "p", `Unknown from available evidence: ${unknown.join("; ")}`, "profile-note");
     if (transferable.length) appendText(section, "p", `Transferable strengths: ${transferable.join("; ")}`, "profile-note");
   } else if (Number.isFinite(match?.retrievalScore)) {
-    appendText(section, "p", `Broad retrieval relevance ${Math.round(match.retrievalScore * 100)} · detailed qualification assessment not run`, "profile-note");
+    appendText(section, "p", `Broad retrieval relevance ${Math.round(match.retrievalScore * 100)} Â· detailed qualification assessment not run`, "profile-note");
   }
   const action = document.createElement("button");
   action.type = "button";
   action.className = "quiet-button reassess-fit";
   action.dataset.reassessJob = job.id;
-  action.textContent = "↻ Reassess fit";
+  action.textContent = "â†» Reassess fit";
   action.disabled = !personal?.loaded || personal?.loading || !personal?.runnerAvailable || !personal?.profileAvailable || !personal?.profileId || !Number.isInteger(personal?.profileVersion) || !["active","pending_absence"].includes(job.status);
   action.title = personal?.runnerAvailable ? "Reassess this posting with the active private profile" : "Start the private Windows Career Radar runner to reassess a role";
   if (personal?.runnerAvailable) section.append(action);
@@ -915,7 +915,7 @@ function renderDetails(job, company, source, personal) {
   applicant.tabIndex = 0;
   const grid = document.createElement("dl");
   grid.className = "detail-grid";
-  addDetailField(grid, "Employment / contract type", [job.employmentType, job.contractType].filter(Boolean).join(" · ") || null);
+  addDetailField(grid, "Employment / contract type", [job.employmentType, job.contractType].filter(Boolean).join(" Â· ") || null);
   addDetailField(grid, "Location as listed", job.locationOriginal);
   addDetailField(grid, "Source workplace label", job.sourceWorkplaceType);
   addDetailField(grid, "Source remote flag", job.sourceIsRemote === null ? null : String(job.sourceIsRemote));
@@ -929,7 +929,7 @@ function renderDetails(job, company, source, personal) {
   if (monthlyEstimate?.estimated) addDetailField(grid, "Monthly estimate (40 h/week, 5 days/week, 52 weeks/year)", formatConvertedSalary(job, monthlyEstimate.currency));
   const normalizedSalary = job.annualEurMin === null || job.annualEurMin === undefined
     ? null
-    : `${new Intl.NumberFormat(undefined, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(job.annualEurMin)}${job.annualEurMax && job.annualEurMax !== job.annualEurMin ? ` – ${new Intl.NumberFormat(undefined, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(job.annualEurMax)}` : ""} / year`;
+    : `${new Intl.NumberFormat(undefined, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(job.annualEurMin)}${job.annualEurMax && job.annualEurMax !== job.annualEurMin ? ` â€“ ${new Intl.NumberFormat(undefined, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(job.annualEurMax)}` : ""} / year`;
   addDetailField(grid, "Normalized annual EUR gross (only when source says gross)", normalizedSalary);
   addDetailField(grid, "Salary basis", job.salaryBasis ?? "unknown");
   addDetailField(grid, "Role category", ({ strong: "Strong match", adjacent: "Product-adjacent", not_relevant: "Not a match", not_screened: "Not screened" })[job.roleFit] ?? "Not screened");
@@ -939,10 +939,11 @@ function renderDetails(job, company, source, personal) {
   if (intelligence) {
     const section = appendText(applicant, "section", "", "detail-description");
     appendText(section, "h3", "Structured vacancy evidence");
+    appendText(section, "p", "Secondary fields and skill qualifiers are experimental. Check the source evidence.");
     for (const { label, facts } of intelligence) {
-      if (!facts.length) { appendText(section, "p", `${label} · Unknown`); continue; }
+      if (!facts.length) { appendText(section, "p", `${label} Â· Unknown`); continue; }
       for (const fact of facts) {
-        appendText(section, "p", `${label} · ${fact.value} · ${fact.provenance} · confidence ${fact.confidence}`);
+        appendText(section, "p", `${label} Â· ${fact.value} Â· ${fact.provenance} Â· confidence ${fact.confidence}`);
         appendText(section, "blockquote", `${fact.source}: ${fact.quote}`);
         if (fact.context && fact.context !== fact.quote) appendText(section, "blockquote", fact.context);
       }
@@ -953,7 +954,7 @@ function renderDetails(job, company, source, personal) {
   description.className = "detail-description";
   const rocketship = job.source === "remote_rocketship";
   appendText(description, "h3", rocketship ? "Listing notes" : "Description");
-      appendText(description, "p", job.descriptionText?.trim() || (job.__lazyDescription ? "Loading description…" : "Description not available from this source."), "description-text");
+      appendText(description, "p", job.descriptionText?.trim() || (job.__lazyDescription ? "Loading descriptionâ€¦" : "Description not available from this source."), "description-text");
   applicant.append(description);
 
   if (job.source === "euro_remote") {
@@ -965,7 +966,7 @@ function renderDetails(job, company, source, personal) {
   const links = document.createElement("div");
   links.className = "detail-links";
   appendSafeLink(links, job.applyUrl, rocketship ? "Open Remote Rocketship listing" : job.source === "cloudjobs" ? "Open CloudJobs listing" : "Open application", "primary-link");
-  if (job.source === "cloudjobs") appendSafeLink(links, "https://cloudjobs.io/datasets/jobs", "CloudJobs dataset · CC BY 4.0", "secondary-link");
+  if (job.source === "cloudjobs") appendSafeLink(links, "https://cloudjobs.io/datasets/jobs", "CloudJobs dataset Â· CC BY 4.0", "secondary-link");
   if (!rocketship) appendSafeLink(links, job.jobUrl, job.source === "jobicy" ? "Jobicy source listing" : job.source === "remoteok" ? "Remote OK source listing" : job.source === "arbeitnow" ? "Arbeitnow source listing" : job.source === "euro_remote" ? "Euro Remote Talent source listing" : "Open source posting", "secondary-link");
   appendSafeLink(links, company?.website, "Company website", "secondary-link");
   appendSafeLink(links, company?.glassdoorProfileUrl, "Glassdoor profile", "secondary-link");
@@ -979,7 +980,7 @@ function renderDetails(job, company, source, personal) {
     appendText(rating, "p", `Provenance: ${company.ratingSource || "Not recorded"}`);
     appendText(rating, "p", company.ratingEvidence || "Rating evidence not provided.");
     appendText(rating, "p", company.identityEvidence || "Company identity evidence not provided.");
-    if (company.ratingObservedAt) appendText(rating, "p", `Observed ${formatDate(company.ratingObservedAt)} — ${company.ratingFreshness}`);
+    if (company.ratingObservedAt) appendText(rating, "p", `Observed ${formatDate(company.ratingObservedAt)} â€” ${company.ratingFreshness}`);
     if (company.manualOverrideNote) appendText(rating, "p", `Manual note: ${company.manualOverrideNote}`);
     if (Array.isArray(company.ratingSourceUrls)) {
       company.ratingSourceUrls.forEach((url, index) => appendSafeLink(rating, url, `Rating source ${index + 1}`, "secondary-link"));
@@ -1066,7 +1067,7 @@ function initialize() {
   experimentalToggle?.addEventListener("change", async () => {
     if (!experimentalToggle.checked) { resetExperimental(); renderTable("shortlist"); return; }
     const request = ++experimentalRequest;
-    if (experimentalStatus) experimentalStatus.textContent = "Loading experimental ranking locally…";
+    if (experimentalStatus) experimentalStatus.textContent = "Loading experimental ranking locallyâ€¦";
     try {
       if (!recommendationCatalog || !recommendationBinding) throw Error("Complete inventory is not ready.");
       const [engine, browser] = await Promise.all([
@@ -1264,7 +1265,7 @@ function initialize() {
     if(!expectedId||!Number.isInteger(expectedVersion))return;
     runningFit.add(jobId);
     button.disabled = true;
-    button.textContent = "…";
+    button.textContent = "â€¦";
     try {
       const result = await privateRequest("/score", { qualifications: null, job_id: jobId, force: true, profile_id: expectedId, profile_version: expectedVersion }, 120_000);
       const match = result.jobs?.find(item => item.id === jobId);
@@ -1642,7 +1643,7 @@ function initialize() {
       }
       if (entry.error) { status.textContent = "Full-text search is unavailable. Reset filters to retry."; return; }
       if (!entry.ids) {
-        status.textContent = "Searching full posting descriptions…";
+        status.textContent = "Searching full posting descriptionsâ€¦";
         tbody.replaceChildren();
         return;
       }
@@ -1704,7 +1705,7 @@ function initialize() {
       rangeTrack.style.setProperty("--range-high", `${Math.max(0, Math.min(100, upper / dynamicMax * 100))}%`);
     }
     if (rangeLabel && result.boundsReady) rangeLabel.textContent = Number.isFinite(minimum)
-      ? `Available ${current.filters.salaryPeriod} range: ${new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(minimum)} – ${new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(maximum)}.`
+      ? `Available ${current.filters.salaryPeriod} range: ${new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(minimum)} â€“ ${new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(maximum)}.`
       : `No convertible ${current.filters.salaryPeriod} salary ranges in this filtered result set.`;
     const rows = [];
     current.page = Math.min(current.page, Math.max(0, Math.ceil(sorted.length / pageSize) - 1));
@@ -1738,7 +1739,7 @@ function initialize() {
             if (link) cell.replaceChildren(link);
             if (job.directSourceVerification) {
               const direct = job.directSourceVerification;
-              appendText(cell, "span", `Direct source · ${directAvailabilityLabel(direct.status)}${direct.lastCheckedAt ? " · " + formatDate(direct.lastCheckedAt) : ""}`, "match-score");
+              appendText(cell, "span", `Direct source Â· ${directAvailabilityLabel(direct.status)}${direct.lastCheckedAt ? " Â· " + formatDate(direct.lastCheckedAt) : ""}`, "match-score");
             }
             if (name === "shortlist" && appState.scores !== null) {
               const score = appState.scores.get(job.id);
@@ -1751,10 +1752,10 @@ function initialize() {
       const fit=document.createElement("td");fit.className="fit-cell";fit.dataset.column="fit";fit.setAttribute("role","cell");
       const presentation=fitPresentation(appState.personal,job,appState.personal.jobFingerprints.get(job.id));
       const icon=appendText(fit,"span",presentation.label,"fit-indicator fit-"+presentation.state);
-      icon.title=presentation.description+(appState.personal.profileSource==="repository_summary"?" · repository summary only":"");
+      icon.title=presentation.description+(appState.personal.profileSource==="repository_summary"?" Â· repository summary only":"");
       icon.setAttribute("aria-label",icon.title);icon.tabIndex=0;
       const refresh=document.createElement("button");refresh.type="button";refresh.className="fit-refresh";
-      refresh.dataset.reassessJob=job.id;refresh.textContent=runningFit.has(job.id)?"…":"↻";
+      refresh.dataset.reassessJob=job.id;refresh.textContent=runningFit.has(job.id)?"â€¦":"â†»";
       refresh.title=appState.personal.runnerAvailable?"Reassess this role using the active private profile":"Connect the private runner for full qualification assessment";
       refresh.setAttribute("aria-label","Reassess "+job.title);
       refresh.hidden=!appState.personal.runnerAvailable;
@@ -1804,19 +1805,19 @@ function initialize() {
     const fitStatus=document.querySelector("#"+name+"-fit-profile");
     if(fitStatus){
       const person=appState.personal;
-      fitStatus.textContent=!person.loaded||person.loading?"Checking profile…":!person.profileAvailable?"Fit unavailable · profile data could not be loaded":person.profileSource==="published_cv"?"Preliminary Fit based on your public CV · ~ indicates an estimate":person.profileSource==="repository_summary"?"Fit based on repository career summary (full CV not available) · profile v"+person.profileVersion:person.runnerAvailable?"Private profile v"+person.profileVersion+" · ✓ current · ! outdated":"Browser-local preliminary Fit · profile v"+person.profileVersion+" · ~ indicates an estimate";
+      fitStatus.textContent=!person.loaded||person.loading?"Checking profileâ€¦":!person.profileAvailable?"Fit unavailable Â· profile data could not be loaded":person.profileSource==="published_cv"?"Preliminary Fit based on your public CV Â· ~ indicates an estimate":person.profileSource==="repository_summary"?"Fit based on repository career summary (full CV not available) Â· profile v"+person.profileVersion:person.runnerAvailable?"Private profile v"+person.profileVersion+" Â· âś“ current Â· ! outdated":"Browser-local preliminary Fit Â· profile v"+person.profileVersion+" Â· ~ indicates an estimate";
     }
     if(fitStatus && appState.personal.runnerAvailable && appState.personal.profileEvidence){
       const evidence=appState.personal.profileEvidence, coverage=appState.personal.matchingCoverage;
-      fitStatus.textContent += " · "+(evidence.hasCV?"Saved CV":"No CV document")+" · "+evidence.documentedRoles+" documented roles";
-      if(evidence.linkedinSyncedAt)fitStatus.textContent+=" · LinkedIn synced "+formatDate(evidence.linkedinSyncedAt);
-      if(coverage)fitStatus.textContent+=" · "+coverage.complete+" current / "+coverage.pending+" queued / "+coverage.not_assessable+" missing description";
+      fitStatus.textContent += " Â· "+(evidence.hasCV?"Saved CV":"No CV document")+" Â· "+evidence.documentedRoles+" documented roles";
+      if(evidence.linkedinSyncedAt)fitStatus.textContent+=" Â· LinkedIn synced "+formatDate(evidence.linkedinSyncedAt);
+      if(coverage)fitStatus.textContent+=" Â· "+coverage.complete+" current / "+coverage.pending+" queued / "+coverage.not_assessable+" missing description";
     }
     const tableName = name === "collected" ? "collected postings" : "open postings";
     const shown = start + visible.length;
     const matches = sorted.length < collection.length ? ` (${collection.length.toLocaleString()} total)` : "";
-    status.textContent = `Showing ${sorted.length ? (start + 1).toLocaleString() : "0"}–${shown.toLocaleString()} of ${sorted.length.toLocaleString()} ${tableName}${matches} · sorted by ${current.sortKey === "relevance" ? "relevance" : TABLE_COLUMNS.find((column) => column.key === current.sortKey)?.label ?? current.sortKey}`;
-    if (inventoryPartial) status.textContent += " · Partial inventory, loading remaining postings and full-text coverage";
+    status.textContent = `Showing ${sorted.length ? (start + 1).toLocaleString() : "0"}â€“${shown.toLocaleString()} of ${sorted.length.toLocaleString()} ${tableName}${matches} Â· sorted by ${current.sortKey === "relevance" ? "relevance" : TABLE_COLUMNS.find((column) => column.key === current.sortKey)?.label ?? current.sortKey}`;
+    if (inventoryPartial) status.textContent += " Â· Partial inventory, loading remaining postings and full-text coverage";
     const more = document.querySelector(`#${name}-show-more`);
     if (more) more.hidden = shown >= sorted.length;
     const previous = document.querySelector(`#${name}-prev`);
@@ -1828,7 +1829,7 @@ function initialize() {
       const active = button.dataset.sortKey === current.sortKey;
       header?.setAttribute("aria-sort", active ? (current.direction === "asc" ? "ascending" : "descending") : "none");
       const indicator = button.querySelector(".sort-indicator");
-      if (indicator) indicator.textContent = active ? (current.direction === "asc" ? "↑" : "↓") : "↕";
+      if (indicator) indicator.textContent = active ? (current.direction === "asc" ? "â†‘" : "â†“") : "â†•";
     });
   }
 
@@ -1902,7 +1903,7 @@ function initialize() {
       record("initialRender", performance.now() - rendering);
       if (partial) {
         const status = document.querySelector("#shortlist-load-status");
-        if (status) status.textContent += " · Loading remaining postings and full-text index…";
+        if (status) status.textContent += " Â· Loading remaining postings and full-text indexâ€¦";
       } else void loadPersonalAssessments();
   }
   const load = async () => {
