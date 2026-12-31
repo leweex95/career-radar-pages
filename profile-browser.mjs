@@ -332,7 +332,8 @@ export function browserConstraintOutcomes(job, constraints = {}) {
     result.salary = { status: !comparable ? "unknown" : salary >= minimum ? "satisfied" : "unsatisfied" };
   }
   if (constraints.remote_eligibility?.length) {
-    const evidence = [...(job.hiringCountries ?? []), ...(job.hiringEligibility ?? [])].join(" ").toLowerCase();
+    const evidence = [...(job.hiringCountries ?? []), ...(job.hiringEligibility ?? []),
+      ...publishedHiringCountries(job)].join(" ").toLowerCase();
     result.remote_eligibility = { status: checkLocation(constraints.remote_eligibility, evidence) ? "satisfied" : broadLocation(evidence) ? "unknown" : "unsatisfied" };
   }
   if (constraints.contract_preferences?.length) {
