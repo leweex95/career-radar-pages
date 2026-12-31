@@ -331,6 +331,7 @@ export function filterJobs(data, filters = {}, collection = data?.jobs) {
       const searchable = [
         company?.name, job.title, job.descriptionText, job.locationOriginal,
         originalSalaryText(job.salaryOriginal), job.salaryCurrency, job.salaryPeriod, job.salaryBasis,
+        job.employmentType, job.contractType,
         job.workplace, job.geographyDecision, job.status,
         job.roleFit, job.roleFitReason, ...(Array.isArray(job.roleFitEvidence) ? job.roleFitEvidence : []),
         sourceLabel(job.source), company?.ratingEvidence, company?.identityEvidence,
