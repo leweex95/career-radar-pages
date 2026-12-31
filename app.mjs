@@ -295,6 +295,17 @@ export function filterSalaryRange(jobs, filters = {}, currency = "EUR", rates = 
   });
 }
 
+export function engagementTypes(job) {
+  const aliases = new Map([
+    ["fulltime", "full-time"], ["parttime", "part-time"], ["contract", "contract"],
+    ["contractor", "contract"], ["freelance", "contract"], ["temporary", "temporary"],
+    ["internship", "internship"], ["intern", "internship"], ["b2b", "b2b"],
+    ["permanent", "permanent"]
+  ]);
+  return [...new Set([job.employmentType, job.contractType].map(value =>
+    aliases.get(String(value ?? "").toLowerCase().replace(/[\s_-]+/g, ""))).filter(Boolean))];
+}
+
 export function filterJobs(data, filters = {}, collection = data?.jobs) {
   if (!validatePublicData(data)) return [];
   if (!Array.isArray(collection)) return [];
@@ -318,6 +329,10 @@ export function filterJobs(data, filters = {}, collection = data?.jobs) {
           && !provenance.some((item) => matchesSource(item.source, item.boardId))) return false;
     }
     if (filters.workplace && job.workplace !== filters.workplace) return false;
+    if (filters.engagement) {
+      const types = engagementTypes(job);
+      if (filters.engagement === "unknown" ? types.length > 0 : !types.includes(filters.engagement)) return false;
+    }
     if (filters.geography && job.geographyDecision !== filters.geography
         && !(filters.geography === "match" && filters.includeUncertain && job.geographyDecision === "uncertain")) return false;
     if (filters.status && job.status !== filters.status) return false;
@@ -1028,8 +1043,8 @@ function renderDetails(job, company, source, personal) {
 function initialize() {
   const publication = document.querySelector("#publication-time");
   if (!publication) return;
-  const filterNames = ["keywords", "query", "company", "source", "workplace", "geography", "includeUncertain", "status", "salary", "rating", "minimumRating", "showClosed", "salaryPeriod", "salaryMinimum", "salaryMaximum", "hideWithoutSalary"];
-  const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "remote", geography: "match", status: "", salary: "", rating: "", minimumRating: "", showClosed: false, salaryPeriod: "year", salaryMinimum: "", salaryMaximum: "", hideWithoutSalary: false });
+  const filterNames = ["keywords", "query", "company", "source", "workplace", "engagement", "geography", "includeUncertain", "status", "salary", "rating", "minimumRating", "showClosed", "salaryPeriod", "salaryMinimum", "salaryMaximum", "hideWithoutSalary"];
+  const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "remote", engagement: "", geography: "match", status: "", salary: "", rating: "", minimumRating: "", showClosed: false, salaryPeriod: "year", salaryMinimum: "", salaryMaximum: "", hideWithoutSalary: false });
   const pageSize = 50;
   const views = {
     shortlist: { collection: "discovery", filters: { ...defaultFilters(), includeUncertain: true }, sortKey: "relevance", direction: "desc", expanded: new Set(), page: 0 },
