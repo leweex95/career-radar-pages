@@ -602,6 +602,14 @@ export function evaluateProfilePreferences(job, preferences) {
   return { status, criteria };
 }
 
+export function isDisplayableCandidateMatch(match) {
+  const assessment = match.assessment && typeof match.assessment === "object" ? match.assessment : match;
+  const mandatory = assessment.mandatory_assessment ?? assessment.mandatoryAssessment;
+  return match.eligibility !== "excluded" && match.preference?.status !== "excluded"
+    && mandatory !== "unsatisfied"
+    && !Object.values(assessment.constraints ?? {}).some(value => value?.status === "unsatisfied");
+}
+
 export function compareCandidateMatches(left, right) {
   const key = match => {
     const assessment = match.assessment && typeof match.assessment === "object" ? match.assessment : match;
