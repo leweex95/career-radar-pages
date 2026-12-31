@@ -20,9 +20,9 @@ test("identity binding, unknown handling and pay ranges", async () => {
   await loadIntelligence(new URL("https://example.test/"), async url =>
     String(url).endsWith("manifest.json") ? new Response(JSON.stringify(manifest)) : new Response(bytes));
   const job = {id:"a", contentHash:"h"};
-  const filter = { values: { skills:"Python Â· required" }, salary:{ min:"150",max:"250",currency:"USD",period:"year" } };
+  const filter = { values: { skills:"Python · required" }, salary:{ min:"150",max:"250",currency:"USD",period:"year" } };
   assert.equal(matchesIntelligence(job, filter), true);
-  assert.equal(matchesIntelligence(job, {...filter, values:{skills:"Python · required", seniority:"junior"}}), false);
+  assert.equal(matchesIntelligence(job, {...filter, values:{skills:"Python \u00b7 required", seniority:"junior"}}), false);
   assert.equal(matchesIntelligence({...job,contentHash:"stale"}, filter), false);
   assert.equal(matchesIntelligence({...job,contentHash:"stale"}, {...filter,unknown:"include"}), true);
   assert.equal(matchesIntelligence(job, {...filter,unknown:"only"}), false);

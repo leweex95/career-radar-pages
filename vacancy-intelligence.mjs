@@ -18,8 +18,8 @@ export function bindIntelligence(binding) {
 const listeners = new Set();
 const display = value => typeof value === "boolean" ? (value ? "Yes" : "No")
   : value && typeof value === "object" ? (value.minYears != null ? `${value.minYears} years`
-    : `${value.currency ?? "?"} ${value.min ?? "?"}â€“${value.max ?? "?"} / ${value.period ?? "?"} (${value.component ?? "unknown"}`) : String(value);
-const key = fact => display(fact.value) + (["required", "preferred", "alternative"].includes(fact.qualifier) ? ` Â· ${fact.qualifier}` : "");
+    : `${value.currency ?? "?"} ${value.min ?? "?"}–${value.max ?? "?"} / ${value.period ?? "?"} (${value.component ?? "unknown"}`) : String(value);
+const key = fact => display(fact.value) + (["required", "preferred", "alternative"].includes(fact.qualifier) ? ` · ${fact.qualifier}` : "");
 const filterKey = (field, fact) => field === "compensation" && fact.value && typeof fact.value === "object"
   ? `${fact.value.currency} / ${fact.value.period} / ${fact.value.component} / ${fact.value.estimate ? "estimate" : "disclosed"}`
   : key(fact);
