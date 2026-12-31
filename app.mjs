@@ -1,5 +1,5 @@
 import { loadPublicInventory, createDiscoveryClient } from "./inventory.mjs";
-import { currentIntelligenceFilters, intelligenceDetails, matchesIntelligence,
+import { bindIntelligence, currentIntelligenceFilters, intelligenceDetails, matchesIntelligence,
   mountIntelligenceFilters, resetIntelligenceFilters } from "./vacancy-intelligence.mjs";
 const WORKPLACE_LABELS = {
   remote: "Remote",
@@ -1878,6 +1878,7 @@ function initialize() {
   function activateInventory(data, partial = false, binding = null) {
       inventoryPartial = partial;
       if (!partial) {
+        bindIntelligence(binding);
         recommendationIndex = null;
         recommendationCatalog = data.collectedJobs;
         recommendationBinding = binding;

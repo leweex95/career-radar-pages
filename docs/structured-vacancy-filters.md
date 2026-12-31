@@ -11,7 +11,10 @@ parts under `data/vacancy-intelligence/` and publish `manifest.json` last.
 Place the bundle in the Pages checkout before running `node scripts/stage-inventory.mjs OUTPUT`. The staging step verifies parts and copies the manifest last. Missing or corrupt bundles are skipped.
 
 Keep the inventory and sidecar from the same generation. The producer's
-inventory manifest hash identifies the input snapshot.
+`generatedAt` and ordered inventory part digest must match the loaded inventory.
+Staging also checks every identity and content hash. The browser rejects a
+stale generation before loading parts. Secondary fields are evidence only;
+their filter controls are withheld pending independent validation.
 
 The user opens Structured vacancy filters and selects Load optional vacancy
 intelligence. The browser verifies part hashes and binds records by listing ID

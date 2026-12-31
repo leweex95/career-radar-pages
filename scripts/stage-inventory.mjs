@@ -49,4 +49,4 @@ if (!manifest) {
     if (error.code !== "ENOENT") console.warn("Optional recommendation sidecar skipped:", error.message);
   }
 }
-await stageVacancyIntelligence("data/vacancy-intelligence", join(destination, "data/vacancy-intelligence"));
+await stageVacancyIntelligence("data/vacancy-intelligence", join(destination, "data/vacancy-intelligence"), manifest, document);

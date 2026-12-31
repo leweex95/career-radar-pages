@@ -8,6 +8,13 @@ export const FIELD_LABELS = {
 const records = new Map();
 const states = new Map();
 let loading;
+let inventoryBinding = null;
+export function bindIntelligence(binding) {
+  if (inventoryBinding?.generatedAt === binding?.generatedAt && inventoryBinding?.parts === binding?.parts) return;
+  inventoryBinding = binding;
+  loading = null;
+  records.clear();
+}
 const listeners = new Set();
 const display = value => typeof value === "boolean" ? (value ? "Yes" : "No")
   : value && typeof value === "object" ? (value.minYears != null ? `${value.minYears} years`
@@ -54,6 +61,8 @@ async function hash(bytes) {
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
 }
 export async function loadIntelligence(base = new URL("./data/vacancy-intelligence/", import.meta.url), fetcher = fetch) {
+  if (!inventoryBinding) throw new Error("Complete inventory is not ready.");
+  const binding = inventoryBinding;
   if (loading) return loading;
   loading = (async () => {
     const response = await fetcher(new URL("manifest.json", base));
@@ -61,6 +70,9 @@ export async function loadIntelligence(base = new URL("./data/vacancy-intelligen
     const manifest = await response.json();
     if (manifest.schemaVersion !== 1 || typeof manifest.extractorVersion !== "string"
       || !Array.isArray(manifest.parts) || manifest.parts.length > 10000) throw new Error("Unsupported sidecar.");
+    if (manifest.generatedAt !== binding.generatedAt ||
+        await hash(new TextEncoder().encode(binding.parts)) !== manifest.inventoryPartsSha256)
+      throw new Error("Sidecar belongs to another inventory.");
     const next = new Map();
     let cursor = 0;
     async function worker() {
@@ -87,6 +99,7 @@ export async function loadIntelligence(base = new URL("./data/vacancy-intelligen
     }
     await Promise.all(Array.from({ length: 6 }, worker));
     if (next.size !== (manifest.records ?? manifest.eligible)) throw new Error("Incomplete sidecar.");
+    if (inventoryBinding !== binding) throw new Error("Inventory changed during loading.");
     records.clear();
     for (const [id, row] of next) records.set(id, row);
     return records.size;
@@ -145,6 +158,8 @@ export function mountIntelligenceFilters(name, changed) {
       const state = { values: {}, unknown: "exclude" };
       states.set(name, state);
       for (const [field, label] of Object.entries(FIELD_LABELS)) {
+        // Secondary fields remain visible as evidence in details pending review.
+        if (!["seniority", "employment", "sponsorship", "skills", "compensation"].includes(field)) continue;
         const values = new Set();
         for (const row of records.values()) for (const fact of row.fields[field]) values.add(filterKey(field, fact));
         select(label, [["", "Any"], ...[...values].sort().map(v => [v, v])], value => { state.values[field] = value; });
