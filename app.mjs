@@ -297,10 +297,10 @@ export function filterSalaryRange(jobs, filters = {}, currency = "EUR", rates = 
 
 export function engagementTypes(job) {
   const aliases = new Map([
-    ["fulltime", "full-time"], ["parttime", "part-time"], ["contract", "contract"],
+    ["contract", "contract"],
     ["contractor", "contract"], ["freelance", "contract"], ["temporary", "temporary"],
-    ["internship", "internship"], ["intern", "internship"], ["b2b", ["b2b", "contract"]],
-    ["permanent", "permanent"], ["permanentcontract", ["permanent", "contract"]],
+    ["internship", "internship"], ["intern", "internship"], ["b2b", "b2b"],
+    ["permanent", "permanent"], ["permanentcontract", "permanent"],
     ["b2bcontractor", ["b2b", "contract"]], ["b2bcontract", ["b2b", "contract"]]
   ]);
   return [...new Set([job.employmentType, job.contractType].flatMap(value =>
@@ -341,7 +341,10 @@ export function filterJobs(data, filters = {}, collection = data?.jobs) {
     if (filters.workplace && job.workplace !== filters.workplace) return false;
     if (filters.engagement) {
       const types = engagementTypes(job);
-      if (filters.engagement === "unknown" ? types.length > 0 : !types.includes(filters.engagement)) return false;
+      const hours = String(job.employmentType ?? "").toLowerCase().replace(/[\s_-]+/g, "");
+      if (["full-time", "part-time"].includes(filters.engagement)) {
+        if (hours !== filters.engagement.replace("-", "")) return false;
+      } else if (filters.engagement === "unknown" ? types.length > 0 : !types.includes(filters.engagement)) return false;
     }
     if (filters.geography && job.geographyDecision !== filters.geography
         && !(filters.geography === "match" && filters.includeUncertain && job.geographyDecision === "uncertain")) return false;
