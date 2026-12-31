@@ -15,6 +15,8 @@ jobs:
         run: node --test *.test.mjs scripts/*.test.mjs
       - name: Verify browser-local beta
         run: node scripts/frontend-beta-browser.mjs
+      - name: Benchmark structured vacancy filters
+        run: node scripts/benchmark-vacancy-browser.mjs
       - name: Upload synthetic browser screenshots
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

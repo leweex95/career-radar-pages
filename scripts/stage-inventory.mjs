@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { readInventory } from "./read-inventory.mjs";
 import { validatePublicDocument } from "./validate-public-data.mjs";
+import { stageVacancyIntelligence } from "./stage-vacancy-intelligence.mjs";
 
 const destination = process.argv[2];
 if (!destination) throw new Error("Provide the Pages output directory");
@@ -10,6 +11,7 @@ const document = await readInventory(".");
 validatePublicDocument(document);
 await mkdir(join(destination, "data"), { recursive: true });
 await copyFile("inventory.mjs", join(destination, "inventory.mjs"));
+await copyFile("vacancy-intelligence.mjs", join(destination, "vacancy-intelligence.mjs"));
 await copyFile("experimental-bm25.mjs", join(destination, "experimental-bm25.mjs"));
 await copyFile("compact-bm25.mjs", join(destination, "compact-bm25.mjs"));
 let manifest;
@@ -47,3 +49,4 @@ if (!manifest) {
     if (error.code !== "ENOENT") console.warn("Optional recommendation sidecar skipped:", error.message);
   }
 }
+await stageVacancyIntelligence("data/vacancy-intelligence", join(destination, "data/vacancy-intelligence"), manifest, document);

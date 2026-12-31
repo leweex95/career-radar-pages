@@ -1,0 +1,23 @@
+{
+  "scope": "Local Chromium, public snapshot, combined seniority and skill filters with table rendering",
+  "generatedAt": "2026-12-31T08:12:45+00:00",
+  "inventoryPartsSha256": "2b5655c8ec0b68b87c8a246c2b3cd50a330b807468d81ed7591f97eaf39009c8",
+  "records": 15396,
+  "nonemptyDescriptions": 9432,
+  "sidecarBytes": 10604725,
+  "coverageCounts": {
+    "benefits": 993, "companySize": 0, "compensation": 2145,
+    "education": 743, "employment": 2586, "experience": 1346,
+    "languages": 1079, "seniority": 6503, "skills": 1522,
+    "sponsorship": 269, "timezone": 37
+  },
+  "navigationMs": 1191.5,
+  "inventoryReadyMs": 16909.9,
+  "enrichmentLoadMs": 4049.6,
+  "filterAndRenderP50Ms": 126,
+  "filterAndRenderP95Ms": 157,
+  "externalRequestsBlocked": 2,
+  "iterations": 30,
+  "warmups": 5,
+  "notes": "Local HTTP, cold browser context, two changes per iteration and two animation frames. External requests blocked. No independent extraction validation."
+}
