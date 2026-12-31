@@ -16,5 +16,5 @@ test('engagement filters use explicit employment and contract fields only', () =
   assert.deepEqual(filterJobs(data,{engagement:'full-time'}),[jobs[0]]);
   assert.deepEqual(filterJobs(data,{engagement:'part-time'}),[jobs[1]]);
   assert.deepEqual(filterJobs(data,{engagement:'unknown'}),[jobs[2],jobs[3]]);
-  assert.deepEqual(filterJobs(data,{engagement:'contract'}),[]);
+  assert.deepEqual(filterJobs(data,{engagement:'contract'}),[jobs[0]]);
 });

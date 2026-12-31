@@ -299,11 +299,12 @@ export function engagementTypes(job) {
   const aliases = new Map([
     ["fulltime", "full-time"], ["parttime", "part-time"], ["contract", "contract"],
     ["contractor", "contract"], ["freelance", "contract"], ["temporary", "temporary"],
-    ["internship", "internship"], ["intern", "internship"], ["b2b", "b2b"],
-    ["permanent", "permanent"]
+    ["internship", "internship"], ["intern", "internship"], ["b2b", ["b2b", "contract"]],
+    ["permanent", "permanent"], ["permanentcontract", ["permanent", "contract"]],
+    ["b2bcontractor", ["b2b", "contract"]], ["b2bcontract", ["b2b", "contract"]]
   ]);
-  return [...new Set([job.employmentType, job.contractType].map(value =>
-    aliases.get(String(value ?? "").toLowerCase().replace(/[\s_-]+/g, ""))).filter(Boolean))];
+  return [...new Set([job.employmentType, job.contractType].flatMap(value =>
+    aliases.get(String(value ?? "").toLowerCase().replace(/[\s_-]+/g, "")) ?? []).filter(Boolean))];
 }
 
 const explicitKeywordAliases = [
