@@ -306,6 +306,15 @@ export function engagementTypes(job) {
     aliases.get(String(value ?? "").toLowerCase().replace(/[\s_-]+/g, ""))).filter(Boolean))];
 }
 
+const explicitKeywordAliases = [
+  /^(?:llms?|large language models?)$/iu
+];
+function matchesSearchQuery(searchable, query) {
+  if (searchable.includes(query)) return true;
+  return explicitKeywordAliases.some(pattern => pattern.test(query))
+    && /\b(?:llms?|large language models?)\b/iu.test(searchable);
+}
+
 export function filterJobs(data, filters = {}, collection = data?.jobs) {
   if (!validatePublicData(data)) return [];
   if (!Array.isArray(collection)) return [];
@@ -351,7 +360,7 @@ export function filterJobs(data, filters = {}, collection = data?.jobs) {
         job.roleFit, job.roleFitReason, ...(Array.isArray(job.roleFitEvidence) ? job.roleFitEvidence : []),
         sourceLabel(job.source), company?.ratingEvidence, company?.identityEvidence,
       ].filter((value) => typeof value === "string").join(" ").toLocaleLowerCase();
-      if (!searchable.includes(query)) return false;
+      if (!matchesSearchQuery(searchable, query)) return false;
     }
     return true;
   });
