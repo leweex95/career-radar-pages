@@ -1,0 +1,9 @@
+[
+  {"job":{"contractType":"Permanent contract"},"types":["permanent"]},
+  {"job":{"contractType":"B2B contractor"},"types":["b2b","contract"]},
+  {"job":{"contractType":"B2B"},"types":["b2b"]},
+  {"job":{"contractType":"Contractor"},"types":["contract"]},
+  {"job":{"employmentType":"Full-time"},"types":[]},
+  {"job":{"descriptionText":"B2B software","salaryBasis":"b2b"},"types":[]},
+  {"job":{"contractType":"Unrecognized"},"types":[]}
+]
