@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-31T15:34:33.603655+00:00",
+  "generatedAt": "2026-12-31T21:32:39.738568+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -82,7 +82,7 @@
     {
       "id": "remote_rocketship/daily",
       "status": "degraded",
-      "checkedAt": "2026-12-31T08:49:13.623820Z",
+      "checkedAt": "2026-12-31T16:21:50.833398Z",
       "reason": "Collection incomplete; prior inventory retained",
       "attempted": 1,
       "succeeded": 0,
@@ -93,18 +93,18 @@
     {
       "id": "nofluffjobs/hu",
       "status": "degraded",
-      "checkedAt": "2026-12-31T08:51:41.686873Z",
+      "checkedAt": "2026-12-31T16:22:28.104638Z",
       "reason": "Collection incomplete; prior inventory retained",
-      "attempted": 11,
-      "succeeded": 10,
+      "attempted": 10,
+      "succeeded": 9,
       "failed": 1,
       "rateLimited": 0,
-      "jobCount": 163
+      "jobCount": 160
     },
     {
       "id": "wellfound/public",
       "status": "healthy",
-      "checkedAt": "2026-12-31T08:52:42.597671Z",
+      "checkedAt": "2026-12-31T16:23:04.804213Z",
       "reason": "Configured role-search scans succeeded; full inventory not claimed",
       "attempted": 24,
       "succeeded": 24,
@@ -114,17 +114,17 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2026-12-31T15:00:27Z",
+    "checkedAt": "2026-12-31T21:03:36Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
     "status": "degraded",
-    "checkedAt": "2026-12-31T10:19:02Z",
+    "checkedAt": "2026-12-31T18:00:22Z",
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
     "status": "degraded",
-    "checkedAt": "2026-12-31T15:00:27Z",
+    "checkedAt": "2026-12-31T20:23:36Z",
     "reason": "Matching interrupted or telemetry incomplete",
     "executionStatus": "interrupted",
     "coverageStatus": "unknown"
