@@ -34,6 +34,15 @@ node --test vacancy-intelligence.test.mjs
 node scripts/benchmark-vacancy-browser.mjs /path/to/sidecar
 ```
 
+For end to end loading and rendering, run
+`python scripts/benchmark-vacancy-e2e.py SITE PUBLIC_CHECKOUT SIDECAR --chromium CHROME`.
+This uses Python Playwright, a local HTTP server and public data only. It measures
+two combined filter changes through two animation frames, including table
+rendering. External requests are blocked. Older sidecar fixtures are accepted
+only after checking their original inventory manifest hash.
+The current public snapshot measurement and field coverage are recorded in
+`benchmarks/vacancy-e2e-chromium.json`.
+
 Chromium must be available as `google-chrome` or via `CHROME_BIN`.
 The committed benchmark records local Chromium timings. It measures two
 structured predicates over preloaded records and excludes network and rendering

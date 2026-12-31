@@ -27,5 +27,8 @@ test("stages complete optional bundles and skips missing or corrupt parts", asyn
     assert.equal(await stageVacancyIntelligence(source, destination, inventory, document), true);
     assert.equal(await readFile(join(destination, "manifest.json"), "utf8"), manifest);
     assert.deepEqual(await readFile(join(destination, hash + ".json")), bytes);
+    assert.equal(await stageVacancyIntelligence(source, destination,
+      {...inventory, document:{generatedAt:"new"}}, document), false);
+    await assert.rejects(readFile(join(destination, "manifest.json")));
   } finally { await rm(root, { recursive: true, force: true }); }
 });
