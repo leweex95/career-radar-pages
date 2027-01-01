@@ -253,6 +253,7 @@ function renderMatches() {
     const counts = state.targetTitleExcluded || {};
     matchCount.textContent += ` · target-title filter hid ${(counts.unmatched || 0).toLocaleString()} nonmatching and ${(counts.unknown || 0).toLocaleString()} unknown titles`;
   }
+  if (hidden) matchCount.textContent += ` · ${hidden.toLocaleString()} excluded from results`;
   const descriptions = state.descriptionCoverage;
   if (descriptions) {
     matchCount.textContent += ` · ${descriptions.private_structured_candidate || 0} private structured candidates · ${descriptions.unavailable || 0} descriptions unavailable`;
