@@ -1,3 +1,4 @@
+import { updateDigest } from "./saved-digest.mjs";
 import { loadPublicInventory, createDiscoveryClient } from "./inventory.mjs";
 import { bindIntelligence, currentIntelligenceFilters, intelligenceDetails, matchesIntelligence,
   mountIntelligenceFilters, resetIntelligenceFilters } from "./vacancy-intelligence.mjs";
@@ -1357,6 +1358,23 @@ function initialize() {
     renderTable(name);
   }
 
+  const refreshDigests = [];
+  async function digestIds(name, entry) {
+    const data = appState.data;
+    const collection = completeJobs(data, name === "shortlist" ? discoveryJobs(data) : data.collectedJobs);
+    const filters = entry.filters;
+    const text = { keywords: filters.keywords || "", query: filters.query || "" };
+    let candidates = collection;
+    let effective = filters;
+    if (discoveryClient && (text.keywords.trim() || text.query.trim())) {
+      const ids = new Set(await discoveryClient.search(text));
+      candidates = collection.filter(job => ids.has(job.id));
+      effective = { ...filters, keywords: "", query: "" };
+    }
+    const matches = filterSalaryRange(filterJobs(data, effective, candidates), filters,
+      entry.currency || "EUR", rateData.rates);
+    return matches.filter(job => job.status !== "closed").map(job => job.id);
+  }
   // Saved searches contain filter settings only and never profile or match data.
   for (const [name, current] of Object.entries(views)) {
     const root = document.querySelector(`[data-saved-search="${name}"]`);
@@ -1381,6 +1399,56 @@ function initialize() {
       try { localStorage.setItem(key, JSON.stringify(entries)); return true; }
       catch { status.textContent = "Browser storage is unavailable."; return false; }
     }
+    const digestKey = key + "-digest-v1";
+    const note = document.createElement("p");
+    note.className = "filter-note";
+    note.setAttribute("role", "status");
+    root.append(note);
+    let digests = {};
+    try { digests = JSON.parse(localStorage.getItem(digestKey) || "{}") || {}; } catch {}
+    function writeDigests() {
+      try { localStorage.setItem(digestKey, JSON.stringify(digests)); } catch {}
+    }
+    let digestRevision = 0;
+    async function refreshDigest() {
+      const revision = ++digestRevision;
+      if (!appState.data?.generatedAt || inventoryPartial) return;
+      let total = 0;
+      const next = Object.create(null);
+      for (const entry of entries) {
+        const signature = JSON.stringify([entry.name, entry.filters, entry.currency]);
+        const old = Object.hasOwn(digests, signature) ? digests[signature] : null;
+        if (old?.generation === appState.data.generatedAt) {
+          next[signature] = old;
+        } else {
+          try {
+            const ids = await digestIds(name, entry);
+            if (revision !== digestRevision) return;
+            next[signature] = updateDigest(old, appState.data.generatedAt, ids);
+          } catch {
+            if (old) next[signature] = old;
+          }
+        }
+        total += next[signature]?.pending?.length || 0;
+      }
+      digests = next;
+      writeDigests();
+      note.textContent = total ? `In-app digest · ${total} new matching search results. Select a saved search to review.` :
+        "In-app digest only. New matches appear here on your next visit after an inventory update.";
+      if (total) {
+        const jobs = new Map(completeJobs(appState.data).map(job => [job.id, job]));
+        for (const entry of entries) {
+          const pending = next[JSON.stringify([entry.name, entry.filters, entry.currency])]?.pending ?? [];
+          if (!pending.length) continue;
+          const line = document.createElement("span");
+          line.style.display = "block";
+          const titles = pending.slice(0, 5).map(id => jobs.get(id)?.title).filter(Boolean);
+          line.textContent = `${entry.name} · ${pending.length} new · ${titles.join(", ")}`;
+          note.append(line);
+        }
+      }
+    }
+    refreshDigests.push(refreshDigest);
     refresh();
     root.querySelector("[data-search-save]").addEventListener("click", () => {
       updateFilters(name);
@@ -1393,12 +1461,17 @@ function initialize() {
       if (!persist()) return;
       input.value = entry.name;
       refresh(String(entries.indexOf(entry) + 1));
+      const signature = JSON.stringify([entry.name, entry.filters, entry.currency]);
+      delete digests[signature];
+      refreshDigest();
       status.textContent = "Search saved in this browser.";
     });
     select.addEventListener("change", () => {
       remove.disabled = !select.value;
       const entry = entries[Number(select.value) - 1];
       if (!entry) return;
+      const signature = JSON.stringify([entry.name, entry.filters, entry.currency]);
+      if (digests[signature]) { digests[signature].pending = []; writeDigests(); refreshDigest(); }
       current.filters = { ...defaultFilters(), includeUncertain: name === "shortlist" };
       for (const key of filterNames) {
         const control = controls[name][key], value = entry.filters[key];
@@ -1420,7 +1493,7 @@ function initialize() {
       if (!select.value) return;
       entries.splice(Number(select.value) - 1, 1);
       if (!persist()) return;
-      refresh(); input.value = ""; status.textContent = "Saved search deleted.";
+      refresh(); refreshDigest(); input.value = ""; status.textContent = "Saved search deleted.";
     });
   }
 
@@ -1925,6 +1998,7 @@ function initialize() {
       if (!validatePublicData(data)) throw new Error("public data failed schema validation");
       data = prepareDashboardSnapshot(dashboardInventory(data), true);
       appState.data = data;
+      if (!partial) for (const refresh of refreshDigests) refresh();
       appState.discovery = completeJobs(data, discoveryJobs(data));
       if (!partial && selectedJobs.size) {
         const availableIds = new Set(completeJobs(data).map(job => job.id));
