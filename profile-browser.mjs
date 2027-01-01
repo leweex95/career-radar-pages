@@ -334,7 +334,9 @@ export function browserConstraintOutcomes(job, constraints = {}) {
   if (constraints.remote_eligibility?.length) {
     const evidence = [...(job.hiringCountries ?? []), ...(job.hiringEligibility ?? []),
       ...publishedHiringCountries(job)].join(" ").toLowerCase();
-    result.remote_eligibility = { status: checkLocation(constraints.remote_eligibility, evidence) ? "satisfied" : broadLocation(evidence) ? "unknown" : "unsatisfied" };
+    // Match the backend’s conservative treatment of qualified country evidence.
+    const qualified = /\b(?:except|excluding|excluded|excludes|unless|outside|restricted|restrictions|not|cannot|only if|subject to)\b/i.test(evidence);
+    result.remote_eligibility = { status: qualified ? "unknown" : checkLocation(constraints.remote_eligibility, evidence) ? "satisfied" : broadLocation(evidence) ? "unknown" : "unsatisfied" };
   }
   if (constraints.contract_preferences?.length) {
     const contract = `${job.contractType ?? ""} ${job.employmentType ?? ""}`.toLowerCase();
