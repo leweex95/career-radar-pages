@@ -309,12 +309,13 @@ export function engagementTypes(job) {
 }
 
 const explicitKeywordAliases = [
-  /^(?:llms?|large language models?)$/iu
+  { query: /^(?:llms?|large language models?)$/iu, text: /\b(?:llms?|large language models?)\b/iu },
+  { query: /^(?:b2b|business[ -]to[ -]business)$/iu, text: /\b(?:b2b|business[ -]to[ -]business)\b/iu }
 ];
 function matchesSearchQuery(searchable, query) {
-  if (searchable.includes(query)) return true;
-  return explicitKeywordAliases.some(pattern => pattern.test(query))
-    && /\b(?:llms?|large language models?)\b/iu.test(searchable);
+  const alias = explicitKeywordAliases.find(item => item.query.test(query));
+  if (alias) return alias.text.test(searchable);
+  return searchable.includes(query);
 }
 
 export function filterJobs(data, filters = {}, collection = data?.jobs) {
@@ -354,7 +355,10 @@ export function filterJobs(data, filters = {}, collection = data?.jobs) {
     if (filters.rating === "known" && rating == null) return false;
     if (filters.rating === "unknown" && rating != null) return false;
     if (minimumRating != null && (!Number.isFinite(minimumRating) || rating == null || rating < minimumRating)) return false;
-    if (keywordPatterns.length && !matchesKeywords(job, keywordPatterns)) return false;
+    const keywordAlias = explicitKeywordAliases.find(alias => alias.query.test(String(filters.keywords ?? "").trim()));
+    if (keywordPatterns.length && !(keywordAlias
+        ? keywordAlias.text.test(String(job.title ?? "") + "\n" + String(job.descriptionText ?? ""))
+        : matchesKeywords(job, keywordPatterns))) return false;
     if (salaryQuery && !originalSalaryText(job.salaryOriginal).toLocaleLowerCase().includes(salaryQuery)) return false;
     if (query) {
       const searchable = [
