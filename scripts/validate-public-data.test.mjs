@@ -6,6 +6,19 @@ import { validatePublicDocument } from "./validate-public-data.mjs";
 
 const candidate = await readInventory(fileURLToPath(new URL("../", import.meta.url)));
 
+test("validates optional role-specific workplace eligibility", () => {
+  const data = structuredClone(candidate);
+  const job = data.collectedJobs.find(row => row.source === "greenhouse" && row.descriptionText.trim());
+  assert.ok(job);
+  job.workplaceEligibility = [
+    { workplace: "remote", countries: ["CY", "BE"], regions: [], excludedCountries: [] },
+    { workplace: "onsite", countries: ["PL"], regions: [], excludedCountries: [] },
+  ];
+  assert.doesNotThrow(() => validatePublicDocument(data));
+  job.workplaceEligibility[0].countries.push("XX");
+  assert.throws(() => validatePublicDocument(data), /workplace eligibility/);
+});
+
 test("accepts only explicit verified nonempty full descriptions and rejects summary-only feeds", () => {
   const data = structuredClone(candidate);
   const job = data.collectedJobs.find(row => row.source === "greenhouse" && row.descriptionText.trim());

@@ -1,4 +1,5 @@
-import { careerEligibility, compareCandidateMatches, profileCountries, publishedHiringCountries, validatePublicData } from "./app.mjs";
+import { careerEligibility, compareCandidateMatches, profileCountries, publishedHiringCountries, validatePublicData,
+  workplaceScopes, hiringCountryStatus, scopedEuStatus } from "./app.mjs";
 import { extractCandidateProfile, renderCandidateReport, validateCandidateProfile } from "./candidate-intelligence.mjs";
 import { loadPublicInventory } from "./inventory.mjs";
 
@@ -308,8 +309,11 @@ export function browserConstraintOutcomes(job, constraints = {}) {
     result.geography = { status: qualified ? "unknown" : checkLocation(constraints.locations, location) ? "satisfied" : broadLocation(location) ? "unknown" : "unsatisfied" };
   }
   if (constraints.workplace_arrangements?.length) {
+    const scopes = workplaceScopes(job);
     const workplace = job.sourceWorkplaceType ?? job.workplace ?? (job.sourceIsRemote ? "remote" : "unknown");
-    result.workplace = { status: workplace === "unknown" ? "unknown" : constraints.workplace_arrangements.includes(workplace) ? "satisfied" : "unsatisfied" };
+    result.workplace = { status: scopes.length
+      ? scopes.some(scope => constraints.workplace_arrangements.includes(scope.workplace)) ? "satisfied" : "unknown"
+      : workplace === "unknown" ? "unknown" : constraints.workplace_arrangements.includes(workplace) ? "satisfied" : "unsatisfied" };
   }
   if (constraints.minimum_salary) {
     const rawMinimum = String(constraints.minimum_salary).match(/\d[\d,.]*/)?.[0];
@@ -349,7 +353,20 @@ export function browserConstraintOutcomes(job, constraints = {}) {
       return checkLocation([target], entry);
     };
     const matched = constraints.remote_eligibility.some(target => entries.some(entry => matchesMarket(target, entry)));
-    result.remote_eligibility = { status: qualified ? "unknown" : matched ? "satisfied" : broadLocation(evidence) ? "unknown" : "unsatisfied" };
+    const scopes = workplaceScopes(job);
+    if (scopes.length) {
+      const selected = constraints.workplace_arrangements?.length ? constraints.workplace_arrangements : "";
+      const statuses = constraints.remote_eligibility.map(target => {
+        const normalized = String(target).trim().toLowerCase();
+        if (["eu", "european union"].includes(normalized)) return scopedEuStatus(job, selected) === "match" ? "listed" : "unknown";
+        const country = COUNTRY_OPTIONS.find(([code, name]) => code.toLowerCase() === normalized || name.toLowerCase() === normalized);
+        return country ? hiringCountryStatus(job, country[0], selected) : "unknown";
+      });
+      result.remote_eligibility = { status: statuses.includes("listed") ? "satisfied"
+        : statuses.every(status => status === "excluded") ? "unsatisfied" : "unknown" };
+    } else {
+      result.remote_eligibility = { status: qualified ? "unknown" : matched ? "satisfied" : broadLocation(evidence) ? "unknown" : "unsatisfied" };
+    }
   }
   if (constraints.contract_preferences?.length) {
     const contract = `${job.contractType ?? ""} ${job.employmentType ?? ""}`.toLowerCase();
