@@ -2088,7 +2088,9 @@ function initialize() {
       empty.className = "empty-row";
       const cell = document.createElement("td");
       cell.colSpan = TABLE_COLUMNS.length + 3;
-      cell.textContent = collection.length === 0
+      cell.textContent = current.filters.verifiedFullOnly
+        ? "No verified full descriptions match these filters. Turn off the beta filter to see general inventory."
+        : collection.length === 0
         ? (name === "collected" ? "No displayable postings are available." : "No open postings are available in this snapshot.")
         : "No positions match these filters. Choose Reset filters to reset this table.";
       empty.append(cell);
