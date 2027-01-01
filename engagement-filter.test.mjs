@@ -18,3 +18,11 @@ test('engagement filters use explicit employment and contract fields only', () =
   assert.deepEqual(filterJobs(data,{engagement:'unknown'}),[jobs[1],jobs[2],jobs[3]]);
   assert.deepEqual(filterJobs(data,{engagement:'contract'}),[]);
 });
+
+test('explicit freelance combinations match contract without inferring B2B', () => {
+  const base = {title:'Engineer',companyId:'c',source:'example',boardId:'b',descriptionText:'',salaryOriginal:null};
+  const jobs = ['Freelance-Remote','Freelance Contract','Remote','B2B customer context'].map((employmentType,id) => ({...base,id:String(id),employmentType}));
+  const data = {schemaVersion:4,jobs,collectedJobs:[],companies:[],sources:[]};
+  assert.deepEqual(filterJobs(data,{engagement:'contract'}),jobs.slice(0,2));
+  assert.deepEqual(filterJobs(data,{engagement:'b2b'}),[]);
+});
