@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filterJobs, hiringCountryStatus, scopedEuStatus, validWorkplaceEligibility } from "./app.mjs";
+import { filterJobs, hiringCountryStatus, scopedEuStatus, validWorkplaceEligibility, eligibilityPresentation } from "./app.mjs";
 import { browserConstraintOutcomes } from "./profile-browser.mjs";
 
 const scopes = [
@@ -21,6 +21,8 @@ test("work arrangement and country stay bound to the same alternative", () => {
   assert.equal(hiringCountryStatus(job, "US"), "unknown");
   assert.equal(hiringCountryStatus(job, "GB"), "unknown");
   assert.equal(scopedEuStatus(job, "remote"), "match");
+  assert.equal(eligibilityPresentation(job, "remote"), "EU match · verify Hungary");
+  assert.equal(eligibilityPresentation(job, "hybrid"), "Uncertain · verify Hungary");
   assert.deepEqual(filterJobs(data, { workplace: "remote", hiringCountry: "PL", geography: "match" }), []);
   assert.deepEqual(filterJobs(data, { workplace: "onsite", hiringCountry: "PL", geography: "match" }), [job]);
   assert.deepEqual(filterJobs(data, { workplace: "remote", hiringCountry: "CY", geography: "match" }), [job]);

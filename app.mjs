@@ -73,7 +73,13 @@ export function discoveryPriority(job) {
     + (job.geographyDecision === "match" ? 3 : 0) + (job.status === "active" ? 1 : 0);
 }
 
-export function eligibilityPresentation(job) {
+export function eligibilityPresentation(job, workplace = "") {
+  const scoped = scopedEuStatus(job, workplace);
+  if (scoped !== null) {
+    if (hiringCountryStatus(job, "HU", workplace) === "listed") return "Hungary listed";
+    return scoped === "match" ? "EU match · verify Hungary"
+      : scoped === "excluded" ? "Outside EU" : "Uncertain · verify Hungary";
+  }
   const decision = job.geographyDecision;
   if (decision === "excluded") return "Outside EU";
   if (decision !== "match") return "Uncertain · verify Hungary";
@@ -2085,19 +2091,20 @@ function initialize() {
         cell.setAttribute("role", "cell");
         cell.dataset.column = column.key;
         const value = formatColumn(job, maps, column.key, { currency, rates: rateData.rates });
+        const geography = scopedEuStatus(job, current.filters.workplace) ?? job.geographyDecision;
         if (column.key === "rating") cell.className = value === "Not rated" ? "muted-cell" : "rating-cell";
         if (column.key === "status") cell.className = `status-cell status-${job.status}`;
-        if (column.key === "geography") cell.className = `geo-cell geo-${job.geographyDecision}`;
+        if (column.key === "geography") cell.className = `geo-cell geo-${geography}`;
         if (column.key === "title") cell.className = "title-cell";
         if (column.key === "rating" && value !== "Not rated") {
           renderGlassdoorRating(cell, maps.companies.get(job.companyId), columnValue(job, maps, "rating"));
         } else {
           cell.textContent = column.key === "geography"
-            ? current.filters.hiringCountry ? (GEOGRAPHY_LABELS[job.geographyDecision] ?? "Uncertain") : eligibilityPresentation(job)
+            ? current.filters.hiringCountry ? (GEOGRAPHY_LABELS[geography] ?? "Uncertain") : eligibilityPresentation(job, current.filters.workplace)
             : value;
           if (column.key === "geography" && current.filters.hiringCountry) {
             const country = current.filters.hiringCountry;
-            const status = hiringCountryStatus(job, country);
+            const status = hiringCountryStatus(job, country, current.filters.workplace);
             appendText(cell, "span", `${countryNames.of(country)} · ${status === "listed" ? "hiring listed" : status === "excluded" ? "excluded" : "hiring unconfirmed"}`, "match-score");
           }
           if (column.key === "title") {
