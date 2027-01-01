@@ -52,6 +52,12 @@ const validJobKeys = (version) => version === 4 ? [...V3_JOB_KEYS, ...V4_EXTRA_K
 function validateJob(job, version, companyIds, seenIds) {
   const keys = validJobKeys(version);
   if (version === 4 && isRecord(job) && Object.hasOwn(job, "directSourceVerification")) keys.push("directSourceVerification");
+  if (version === 4 && isRecord(job) && Object.hasOwn(job, "verifiedFullDescription")) keys.push("verifiedFullDescription");
+  if (isRecord(job) && Object.hasOwn(job, "verifiedFullDescription") &&
+      (version !== 4 || job.verifiedFullDescription !== true || !nonempty(job.descriptionText)
+       || ["euro_remote", "arbeitnow", "cloudjobs"].includes(job.source))) {
+    throw new Error("Public posting has invalid verified full description.");
+  }
   if (!exactKeys(job, keys) || !nonempty(job.id) || seenIds.has(job.id)
     || !nonempty(job.companyId) || !companyIds.has(job.companyId)
     || !PUBLIC_SOURCES.has(job.source) || !nonempty(job.boardId) || !nonempty(job.title)
