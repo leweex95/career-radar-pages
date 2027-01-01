@@ -415,7 +415,6 @@ export function careerEligibility(job) {
 }
 
 // Field coverage is reported separately from the minimum requirements for display.
-const FULL_DESCRIPTION_SOURCES = new Set(["ashby", "greenhouse", "lever", "smartrecruiters", "workable", "personio"]);
 function present(value) {
   return typeof value === "string" && value.trim() !== "" && !/^(?:unknown|not specified|not available|n\/a|unspecified|not disclosed|-)$/i.test(value.trim());
 }
@@ -423,10 +422,11 @@ export function missingCrucialFields(job, company) {
   const missing = [];
   if (!present(job.title)) missing.push("title");
   if (!present(company?.name)) missing.push("company");
-  // Legacy public schema has no description-provenance flag. Only the ATS
-  // collectors currently require full descriptions, and search sources export
-  // link-only metadata. Do not allow arbitrary nonempty snippets to qualify.
-  if (!(job.__lazyDescription ? job.__hasDescription : present(job.descriptionText)) || !FULL_DESCRIPTION_SOURCES.has(job.source)) missing.push("description");
+  // Public text can be a factual summary or a full description. The public
+  // schema does not establish source completeness.
+  const hasPublicText = job.__lazyDescription ? job.__hasDescription === true
+    : typeof job.descriptionText === "string" && job.descriptionText.trim() !== "";
+  if (!hasPublicText) missing.push("description");
   if (!present(job.locationOriginal)) missing.push("location");
   if (!["remote", "hybrid", "onsite"].includes(job.workplace)) missing.push("workplace");
   if (!/^https:\/\//i.test(job.applyUrl ?? "") || !safeApplicationUrl(job.applyUrl)) missing.push("application");
