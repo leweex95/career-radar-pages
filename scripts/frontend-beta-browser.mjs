@@ -188,6 +188,14 @@ try {
   await wait("!document.querySelector('#profile-submit').disabled");
   await screenshot("before-profile");
   await navigate(origin + "/");
+  await size(390, 844);
+  await wait("!Array.from(document.querySelectorAll('button')).some(b=>b.getAttribute('aria-label')==='Remove filter Employment: b2b')");
+  await evaluate("(()=>{const e=document.querySelector('#shortlist-engagement');e.value='b2b';e.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await wait("Array.from(document.querySelectorAll('button')).some(b=>b.getAttribute('aria-label')==='Remove filter Employment: b2b')");
+  await click('[aria-label="Remove filter Employment: b2b"]');
+  await wait("document.querySelector('#shortlist-engagement').value === ''");
+  assert.equal(await evaluate("document.documentElement.scrollWidth"), await evaluate("document.documentElement.clientWidth"));
+  await size(1440, 950);
   await click("#profile-tab");
   await wait("!document.querySelector('#profile-submit').disabled");
   await screenshot("after-profile");
