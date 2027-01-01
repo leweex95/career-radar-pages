@@ -489,3 +489,18 @@ button, input, select, summary { transition: border-color .16s ease, background-
 .page-controls { margin-top:1rem; }
 .active-filter-chips[hidden] { display: none; }
 .active-filter-chips button { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+
+.tracking-select { max-width: 100%; min-height: 2rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; padding: .2rem .4rem; }
+.details-action .tracking-select { display: block; margin-bottom: .35rem; }
+.tracking-panel { padding: 1rem; }
+.tracking-panel > .filter-control { max-width: 18rem; }
+.tracking-list { list-style: none; margin: .75rem 0; padding: 0; }
+.tracking-list li { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; padding: .65rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.tracking-list li strong { flex: 1 1 12rem; }
+.tracking-list li span { color: var(--muted); }
+#tracking-notice:empty, #tracking-status:empty { display: none; }
+@media (max-width: 600px) {
+  .tracking-list li { align-items: flex-start; flex-direction: column; }
+  .tracking-list li strong { flex: none; }
+  .table-frame .details-action .tracking-select { min-height: 2.25rem; }
+}
