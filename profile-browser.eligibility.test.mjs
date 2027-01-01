@@ -63,3 +63,17 @@ test('generic remote does not establish a country exclusion', () => {
   assert.equal(status({hiringCountries: ['US']}), 'unsatisfied');
   assert.equal(status({hiringEligibility: ['Remote except Germany']}), 'unknown');
 });
+
+test('advertised markets are evaluated independently for region preferences', () => {
+  for (const [region, hiringCountries, expected] of [
+    ['Europe', ['Germany', 'United States'], 'satisfied'],
+    ['EU', ['United Kingdom', 'Germany'], 'satisfied'],
+    ['EU', ['United Kingdom', 'United States'], 'unsatisfied'],
+    ['EU', ['GB', 'DE'], 'satisfied'],
+    ['Hungary', ['Europe excluding Hungary'], 'unknown'],
+    ['Europe', [], 'unknown'],
+  ]) {
+    assert.equal(browserConstraintOutcomes({ hiringCountries }, { remote_eligibility: [region] })
+      .remote_eligibility.status, expected, JSON.stringify([region, hiringCountries]));
+  }
+});
