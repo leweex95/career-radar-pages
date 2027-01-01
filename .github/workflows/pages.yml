@@ -50,6 +50,8 @@ jobs:
               vendor/pdfjs-LICENSE vendor/fflate-LICENSE _site/vendor/
           fi
           node scripts/stage-inventory.mjs _site
+          node scripts/check-module-closure.mjs _site
+          node --test scripts/check-module-closure.test.mjs
           node --test health.test.mjs scripts/validate-public-data.test.mjs scripts/inventory.test.mjs
 
       - name: Build isolated PR 9 staging preview
