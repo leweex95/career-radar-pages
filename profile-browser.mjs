@@ -300,7 +300,8 @@ export function browserConstraintOutcomes(job, constraints = {}) {
       (target === code.toLowerCase() || target === name.toLowerCase())
       && (contains(code.toLowerCase(), actual) || contains(name.toLowerCase(), actual)));
   });
-  const broadLocation = actual => !actual.trim() || /\b(?:eu|europe|emea|worldwide|global|anywhere)\b/i.test(actual);
+  const broadLocation = actual => !actual.trim() || /^(?:fully\s+)?remote$/i.test(actual.trim())
+    || /\b(?:eu|europe|emea|worldwide|global|anywhere)\b/i.test(actual);
   if (constraints.locations?.length) {
     const location = String(job.locationOriginal ?? "").toLowerCase();
     const qualified = /\b(?:except|excluding|excluded|excludes|unless|outside|restricted|restrictions|not|cannot|only if|subject to)\b/i.test(location);
