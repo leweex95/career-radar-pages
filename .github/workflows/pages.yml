@@ -38,7 +38,7 @@ jobs:
       - name: Validate public schema and mark this publication candidate
         run: |
           mkdir -p _site/data
-          cp index.html styles.css app.mjs health.mjs _site/
+          cp index.html styles.css app.mjs health.mjs saved-digest.mjs _site/
           if test -f assets/career-radar-logo.png; then
             mkdir -p _site/assets
             cp assets/career-radar-logo.png _site/assets/
