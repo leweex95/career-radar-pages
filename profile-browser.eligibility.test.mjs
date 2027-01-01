@@ -40,3 +40,14 @@ test('disjoint country fixtures preserve explicit and qualified scope', () => {
     assert.equal(outcome.remote_eligibility.status, expected, country);
   }
 });
+
+test('location constraints preserve qualified uncertainty', () => {
+  for (const [locationOriginal, expected] of [
+    ['Germany', 'satisfied'], ['Not Germany', 'unknown'],
+    ['Europe except Germany', 'unknown'], ['Germany subject to restrictions', 'unknown'],
+    ['France', 'unsatisfied'], ['Europe', 'unknown'],
+  ]) {
+    const result = browserConstraintOutcomes({locationOriginal}, {locations: ['Germany']});
+    assert.equal(result.geography.status, expected, locationOriginal);
+  }
+});
