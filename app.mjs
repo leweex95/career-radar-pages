@@ -1,3 +1,17 @@
+const labels = {
+  keywords: "Search", workplace: "Work arrangement", engagement: "Employment",
+  geography: "EU eligibility", includeUncertain: "Include uncertain",
+  salaryMinimum: "Minimum pay", salaryMaximum: "Maximum pay", salary: "Pay text",
+  company: "Company", source: "Platform", status: "Status", rating: "Rating",
+  minimumRating: "Minimum rating", query: "Search all fields", showClosed: "Show closed",
+  hideWithoutSalary: "Hide undisclosed pay",
+};
+export function filterChipEntries(filters) {
+  return Object.entries(labels).filter(([key]) => Boolean(filters[key])).map(([key, label]) => ({
+    key, label: typeof filters[key] === "boolean" ? label : `${label}: ${filters[key]}`,
+  }));
+}
+
 import { updateDigest } from "./saved-digest.mjs";
 import { loadPublicInventory, createDiscoveryClient } from "./inventory.mjs";
 import { bindIntelligence, currentIntelligenceFilters, intelligenceDetails, matchesIntelligence,
@@ -1348,6 +1362,39 @@ function initialize() {
     profileChannel.addEventListener("message", markProfileChanged);
   }
 
+  const chipContainers = {};
+  for (const name of Object.keys(views)) {
+    const heading = document.querySelector(`#${name}-filters-heading`)?.parentElement;
+    if (!heading) continue;
+    const container = document.createElement("div");
+    container.className = "quick-filters active-filter-chips";
+    container.setAttribute("aria-label", "Active filters");
+    heading.after(container);
+    chipContainers[name] = container;
+  }
+  function renderFilterChips(name) {
+    const container = chipContainers[name];
+    if (!container) return;
+    container.replaceChildren();
+    for (const { key, label } of filterChipEntries(views[name].filters)) {
+      const control = controls[name][key];
+      if (!control) continue;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "quiet-button";
+      button.textContent = label + " x";
+      button.setAttribute("aria-label", "Remove filter " + label);
+      button.addEventListener("click", () => {
+        if (control.type === "checkbox") control.checked = false;
+        else control.value = "";
+        updateFilters(name);
+        container.querySelector("button")?.focus();
+      });
+      container.append(button);
+    }
+    container.hidden = !container.childElementCount;
+  }
+
   function updateFilters(name) {
     views[name].page = 0;
     views[name].expanded.clear();
@@ -1359,9 +1406,11 @@ function initialize() {
     const active=advancedKeys.filter(key=>key==="query"&&name==="collected"?false:key==="showClosed"?views[name].filters[key] !== (name==="collected"):Boolean(views[name].filters[key])).length;
     const count=document.querySelector("#"+name+"-filter-count");
     if(count){count.hidden=active===0;count.textContent=active+" active";}
+    renderFilterChips(name);
     renderTable(name);
   }
 
+  for (const name of Object.keys(views)) renderFilterChips(name);
   const refreshDigests = [];
   async function digestIds(name, entry) {
     const data = appState.data;

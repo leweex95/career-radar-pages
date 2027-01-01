@@ -487,3 +487,5 @@ button, input, select, summary { transition: border-color .16s ease, background-
 .saved-search .filter-control { flex:1 1 11rem; }
 .saved-search [role="status"] { font-size:.8rem; }
 .page-controls { margin-top:1rem; }
+.active-filter-chips[hidden] { display: none; }
+.active-filter-chips button { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
