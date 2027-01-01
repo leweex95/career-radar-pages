@@ -26,6 +26,23 @@ test("valid public bootstrap preserves references and lazy descriptions", async 
   assert.equal(result.data.companies[0].id, result.data.collectedJobs[0].companyId);
   assert.equal(result.references.get("job1").hash, m.parts[0].hash);
 });
+
+test("verified full description survives bootstrap only with valid public text evidence", async () => {
+  const valid = fixture(p => { p.rows[0].job.verifiedFullDescription = true; });
+  const result = await decodeDiscoveryBootstrap(valid);
+  assert.equal(result.data.collectedJobs[0].verifiedFullDescription, true);
+  for (const edit of [
+    p => { p.rows[0].job.verifiedFullDescription = false; },
+    p => { p.rows[0].job.verifiedFullDescription = "true"; },
+    p => { p.rows[0].hasPublicDescription = false; },
+    p => { p.rows[0].job.source = "euro_remote"; p.sources[0].ats = "euro_remote"; },
+  ]) assert.equal(await decodeDiscoveryBootstrap(fixture(p => {
+    p.rows[0].job.verifiedFullDescription = true; edit(p);
+  })), null);
+  assert.equal(await decodeDiscoveryBootstrap(fixture((p, m) => {
+    p.rows[0].job.verifiedFullDescription = true; m.document.schemaVersion = 3;
+  })), null);
+});
 test("invalid and stale bootstraps fall back to shards", async () => {
   for (const change of [
     m => delete m.bootstrap, m => m.bootstrap.version = 2,
