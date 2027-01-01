@@ -49,10 +49,13 @@ const TITLE_ONLY = /^(?:(?:chief|vp|vice president|head|director|principal|staff
 // A dated standalone role must look like an occupation, not a bullet
 // or a school degree. Require the exact supported dates; an open "2025 -"
 // alone is not proof of present employment.
-const ROLE_HEADER = /^(?:(?:senior|junior|lead|staff|principal|head of|chief|group|technical|associate)\s+)*(?=.{3,160}$)(?:[A-Za-z0-9/&+().'-]+\s+){0,9}(?:manager|owner|engineer|scientist|architect|analyst|consultant|lead|director|developer|specialist|researcher|officer)(?:\s*[/&]\s*[A-Za-z0-9 /&+().'-]+)?$/i;
+const ROLE_HEADER = /^(?:(?:senior|junior|lead|staff|principal|head of|chief|group|technical|associate)\s+)*(?=.{3,160}$)(?:[A-Za-z0-9/&+().'-]+\s+){0,9}(?:manager|owner|engineer|scientist|architect|analyst|consultant|lead|director|developer|specialist|researcher|officer|designer|accountant|coordinator|executive)(?:\s*[/&]\s*[A-Za-z0-9 /&+().'-]+)?$/i;
 const RESPONSIBILITY_START = /^(?:led|managed|built|worked|owned|developed|implemented|delivered|driving|drove|designed|responsible|supported|created|improved|reduced|increased|collaborated|directed|supervised|oversaw|maintained|automated)\b/i;
 const headingOf = line => line.replace(/^[#: ]+|[#: ]+$/g, "").trim().toLowerCase();
-const roleHeader = line => ROLE_HEADER.test(line.trim()) && !RESPONSIBILITY_START.test(line);
+const roleHeader = line => {
+  const title = line.trim().split(/\s+(?:at|@|\|)\s+/i)[0];
+  return ROLE_HEADER.test(title) && !RESPONSIBILITY_START.test(title);
+};
 const allowedRoleSection = row => EXPERIENCE_SECTIONS.has(row.section) || row.section === "profile and other evidence";
 const rowProof = row => evidence(row.source, row.label, row.section, row.line);
 
@@ -138,7 +141,7 @@ export function extractCandidateProfile({ cvText = "", linkedinText = "", manual
           break;
         }
       }
-      const employerMatch = title.match(/^(.+?)\s+(?:at|@)\s+(.+)$/i);
+      const employerMatch = title.match(/^(.+?)\s+(?:at|@|\|)\s+(.+)$/i);
       if (employerMatch) [, title, employer] = employerMatch;
       // Outside an explicit work section require a strong title signal.
       // Within a work section retain the previous supported inline format.
