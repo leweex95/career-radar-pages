@@ -1,6 +1,7 @@
 const labels = {
   keywords: "Search", workplace: "Work arrangement", engagement: "Employment",
   geography: "EU eligibility", includeUncertain: "Include uncertain",
+  hiringCountry: "Hiring country", includeCountryUnknown: "Include unconfirmed hiring country",
   salaryMinimum: "Minimum pay", salaryMaximum: "Maximum pay", salary: "Pay text",
   company: "Company", source: "Platform", status: "Status", rating: "Rating",
   minimumRating: "Minimum rating", query: "Search all fields", showClosed: "Show closed",
@@ -8,7 +9,8 @@ const labels = {
 };
 export function filterChipEntries(filters) {
   return Object.entries(labels).filter(([key]) => Boolean(filters[key])).map(([key, label]) => ({
-    key, label: typeof filters[key] === "boolean" ? label : `${label}: ${filters[key]}`,
+    key, label: typeof filters[key] === "boolean" ? label
+      : `${label}: ${key === "hiringCountry" && HIRING_COUNTRIES.includes(filters[key]) ? countryNames.of(filters[key]) : filters[key]}`,
   }));
 }
 
@@ -365,6 +367,11 @@ export function filterJobs(data, filters = {}, collection = data?.jobs) {
     }
     if (filters.geography && job.geographyDecision !== filters.geography
         && !(filters.geography === "match" && filters.includeUncertain && job.geographyDecision === "uncertain")) return false;
+    if (filters.hiringCountry) {
+      if (!HIRING_COUNTRIES.includes(filters.hiringCountry)) return false;
+      const country = hiringCountryStatus(job, filters.hiringCountry);
+      if (country !== "listed" && !(country === "unknown" && filters.includeCountryUnknown)) return false;
+    }
     if (filters.status && job.status !== filters.status) return false;
     if (filters.roleFit && job.roleFit !== filters.roleFit) return false;
     if (filters.rating === "known" && rating == null) return false;
@@ -572,10 +579,22 @@ export function annualEurLowerBound(salary) {
 }
 
 const EUROPE_COUNTRIES = "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE GB IS LI NO CH".split(" ");
+// ISO 3166-1 alpha-2 codes for the independent hiring-country selector.
+const HIRING_COUNTRIES = ("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ "
+  + "CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR "
+  + "GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP "
+  + "KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ "
+  + "NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW").split(" ");
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
+const EU_COUNTRY_CODES = new Set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" "));
+const countryExclusions = new Map();
 
 export function profileCountries() {
   return EUROPE_COUNTRIES.map(code => [code, countryNames.of(code)]).sort((a, b) => a[1].localeCompare(b[1]));
+}
+
+export function hiringCountryOptions() {
+  return HIRING_COUNTRIES.map(code => [code, countryNames.of(code)]).sort((a, b) => a[1].localeCompare(b[1]));
 }
 
 export function publishedHiringCountries(job) {
@@ -584,6 +603,29 @@ export function publishedHiringCountries(job) {
       || typeof job.geographyEvidence !== "string"
       || !/^[A-Z]{2}(?:, [A-Z]{2})*$/.test(job.geographyEvidence)) return [];
   return job.geographyEvidence.split(", ");
+}
+
+// A location or regional match alone cannot establish hiring authorization.
+export function hiringCountryStatus(job, country) {
+  if (!HIRING_COUNTRIES.includes(country)) return "unknown";
+  if (publishedHiringCountries(job).includes(country)) return "listed";
+  const reason = String(job.geographyReason ?? "");
+  const evidence = String(job.geographyEvidence ?? "");
+  const conditional = /\b(?:unless|if|subject to|may|sometimes)\b/i.test(evidence);
+  // Only interpret exclusions in the backend's explicit restriction evidence.
+  // Conditional clauses remain unconfirmed.
+  if ((reason.startsWith("restricted_") || reason === "mixed_or_unsupported_restriction")
+      && !conditional) {
+    let exclusion = countryExclusions.get(country);
+    if (!exclusion) {
+      const name = countryNames.of(country).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      exclusion = new RegExp(`\\b(?:except(?:ing)?|excluding|not (?:available|eligible|hiring|open) in|cannot (?:hire|employ) in)\\s+${name}\\b`, "i");
+      countryExclusions.set(country, exclusion);
+    }
+    if (exclusion.test(evidence)) return "excluded";
+  }
+  if (EU_COUNTRY_CODES.has(country) && reason === "restricted_outside_eu" && evidence.trim() && !conditional) return "excluded";
+  return "unknown";
 }
 
 export function evaluateProfilePreferences(job, preferences) {
@@ -1084,8 +1126,8 @@ function renderDetails(job, company, source, personal) {
 function initialize() {
   const publication = document.querySelector("#publication-time");
   if (!publication) return;
-  const filterNames = ["keywords", "query", "company", "source", "workplace", "engagement", "geography", "includeUncertain", "status", "salary", "rating", "minimumRating", "showClosed", "salaryPeriod", "salaryMinimum", "salaryMaximum", "hideWithoutSalary"];
-  const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "remote", engagement: "", geography: "match", status: "", salary: "", rating: "", minimumRating: "", showClosed: false, salaryPeriod: "year", salaryMinimum: "", salaryMaximum: "", hideWithoutSalary: false });
+  const filterNames = ["keywords", "query", "company", "source", "workplace", "engagement", "geography", "includeUncertain", "hiringCountry", "includeCountryUnknown", "status", "salary", "rating", "minimumRating", "showClosed", "salaryPeriod", "salaryMinimum", "salaryMaximum", "hideWithoutSalary"];
+  const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "remote", engagement: "", geography: "match", hiringCountry: "", includeCountryUnknown: false, status: "", salary: "", rating: "", minimumRating: "", showClosed: false, salaryPeriod: "year", salaryMinimum: "", salaryMaximum: "", hideWithoutSalary: false });
   const pageSize = 50;
   const views = {
     shortlist: { collection: "discovery", filters: { ...defaultFilters(), includeUncertain: true }, sortKey: "relevance", direction: "desc", expanded: new Set(), page: 0 },
@@ -1095,6 +1137,15 @@ function initialize() {
   const controls = Object.fromEntries(Object.keys(views).map((name) => [name, Object.fromEntries(
     filterNames.map((key) => [key, document.querySelector(`#${name}-${controlSuffix[key] ?? key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`)]),
   )]));
+  for (const name of Object.keys(views)) {
+    const select = controls[name].hiringCountry;
+    if (select) for (const [code, label] of hiringCountryOptions()) select.add(new Option(label, code));
+    select?.addEventListener("change", () => {
+      // The regional filter is independent and can otherwise hide explicitly
+      // listed countries outside the EU or mixed-region hiring lists.
+      if (select.value && controls[name].geography) controls[name].geography.value = "";
+    });
+  }
   let currency = "EUR";
   let rateData = { rates: { EUR: 1 }, date: null, error: null };
   const currencyControls = [...document.querySelectorAll("#shortlist-salary-currency, #collected-salary-currency")];
@@ -1441,6 +1492,7 @@ function initialize() {
       button.addEventListener("click", () => {
         if (control.type === "checkbox") control.checked = false;
         else control.value = "";
+        if (key === "hiringCountry" && controls[name].includeCountryUnknown) controls[name].includeCountryUnknown.checked = false;
         updateFilters(name);
         container.querySelector("button")?.focus();
       });
@@ -1452,6 +1504,11 @@ function initialize() {
   function updateFilters(name) {
     views[name].page = 0;
     views[name].expanded.clear();
+    const country = controls[name].hiringCountry, unknown = controls[name].includeCountryUnknown;
+    if (unknown) {
+      unknown.disabled = !country?.value;
+      if (unknown.disabled) unknown.checked = false;
+    }
     for (const key of filterNames) {
       const control = controls[name][key];
       if (control) views[name].filters[key] = control.type === "checkbox" ? control.checked : control.value;
@@ -1580,6 +1637,8 @@ function initialize() {
       const signature = JSON.stringify([entry.name, entry.filters, entry.currency]);
       if (digests[signature]) { digests[signature].pending = []; writeDigests(); refreshDigest(); }
       current.filters = { ...defaultFilters(), includeUncertain: name === "shortlist" };
+      if (controls[name].hiringCountry) controls[name].hiringCountry.value = "";
+      if (controls[name].includeCountryUnknown) controls[name].includeCountryUnknown.checked = false;
       for (const key of filterNames) {
         const control = controls[name][key], value = entry.filters[key];
         if (!control || !["string", "boolean"].includes(typeof value)) continue;
@@ -1952,7 +2011,14 @@ function initialize() {
         if (column.key === "rating" && value !== "Not rated") {
           renderGlassdoorRating(cell, maps.companies.get(job.companyId), columnValue(job, maps, "rating"));
         } else {
-          cell.textContent = column.key === "geography" ? eligibilityPresentation(job) : value;
+          cell.textContent = column.key === "geography"
+            ? current.filters.hiringCountry ? (GEOGRAPHY_LABELS[job.geographyDecision] ?? "Uncertain") : eligibilityPresentation(job)
+            : value;
+          if (column.key === "geography" && current.filters.hiringCountry) {
+            const country = current.filters.hiringCountry;
+            const status = hiringCountryStatus(job, country);
+            appendText(cell, "span", `${countryNames.of(country)} · ${status === "listed" ? "hiring listed" : status === "excluded" ? "excluded" : "hiring unconfirmed"}`, "match-score");
+          }
           if (column.key === "title") {
             const link = appendSafeLink(cell, job.jobUrl ?? job.applyUrl, value, "job-title-link");
             if (link) cell.replaceChildren(link);

@@ -194,6 +194,16 @@ try {
   await wait("Array.from(document.querySelectorAll('button')).some(b=>b.getAttribute('aria-label')==='Remove filter Employment: b2b')");
   await click('[aria-label="Remove filter Employment: b2b"]');
   await wait("document.querySelector('#shortlist-engagement').value === ''");
+  await evaluate("(()=>{const e=document.querySelector('#shortlist-hiring-country');e.value='DE';e.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await wait("document.querySelector('#shortlist-geography').value === '' && !document.querySelector('#shortlist-include-country-unknown').disabled");
+  await evaluate("(()=>{const e=document.querySelector('#shortlist-include-country-unknown');e.checked=true;e.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('[data-saved-search=shortlist] [data-search-name]').value='Germany test';document.querySelector('[data-saved-search=shortlist] [data-search-save]').click();})()");
+  await click("#shortlist-clear-filters");
+  await wait("document.querySelector('#shortlist-hiring-country').value === ''");
+  await evaluate("(()=>{const e=document.querySelector('[data-saved-search=shortlist] [data-search-select]');e.value='1';e.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await wait("document.querySelector('#shortlist-hiring-country').value === 'DE' && document.querySelector('#shortlist-include-country-unknown').checked");
+  await click('[aria-label="Remove filter Hiring country: Germany"]');
+  await wait("document.querySelector('#shortlist-hiring-country').value === '' && !document.querySelector('#shortlist-include-country-unknown').checked");
+  await click("#shortlist-clear-filters");
   assert.equal(await evaluate("document.documentElement.scrollWidth"), await evaluate("document.documentElement.clientWidth"));
   await wait("!!document.querySelector('#shortlist-job-rows [data-track-job=job0]')");
   const setTrack = state => evaluate("(()=>{const e=document.querySelector('#shortlist-job-rows [data-track-job=job0]');e.value=" + JSON.stringify(state) + ";e.dispatchEvent(new Event('change',{bubbles:true}));})()");
