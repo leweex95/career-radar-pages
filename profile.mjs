@@ -1,4 +1,5 @@
-import { compareCandidateMatches, evaluateProfilePreferences, profileCountries, safeApplicationUrl } from "./app.mjs";
+import { compareCandidateMatches, evaluateProfilePreferences, profileCountries, safeApplicationUrl, isDisplayableCandidateMatch } from "./app.mjs";
+import { readTracked } from "./job-tracker.mjs";
 import { validateCandidateProfile } from "./candidate-intelligence.mjs";
 
 const form = document.querySelector("#profile-form");
@@ -229,7 +230,8 @@ function renderMatches() {
   const snapshot = new Date(state.snapshot);
   const day = Number.isNaN(snapshot.valueOf()) ? "" : ` · listings from ${snapshot.toLocaleDateString()}`;
   const count = state.openCount ?? state.matches.length;
-  const matches = state.matches.map(match => {
+  const tracked = readTracked(localStorage);
+  const matches = state.matches.filter(match => tracked.get(match.id)?.state !== "hidden").map(match => {
     const preference = evaluateProfilePreferences(match, preferences);
     if (localBackend && state.privateProductionGeography === true && preferences.country === "HU" &&
         ["match", "excluded", "uncertain"].includes(match.geographicPolicyDecision)) {
@@ -244,6 +246,8 @@ function renderMatches() {
     return { ...match, preference };
   }).sort(compareCandidateMatches);
   const excluded = matches.filter(match => match.preference.status === "excluded").length;
+  const visibleMatches = matches.filter(isDisplayableCandidateMatch);
+  const hidden = matches.length - visibleMatches.length;
   matchCount.textContent = `${count.toLocaleString()} open postings retrieved · ${excluded.toLocaleString()} outside saved constraints · qualification and career preference scores are independent${day}`;
   if (state.profile?.require_target_title) {
     const counts = state.targetTitleExcluded || {};
@@ -254,7 +258,7 @@ function renderMatches() {
     matchCount.textContent += ` · ${descriptions.private_structured_candidate || 0} private structured candidates · ${descriptions.unavailable || 0} descriptions unavailable`;
   }
   let group;
-  for (const match of matches.slice(0, visible)) {
+  for (const match of visibleMatches.slice(0, visible)) {
     if (group !== match.preference.status) {
       group = match.preference.status;
       append(list, "li", group === "eligible" ? "Matches preferences"
@@ -272,6 +276,8 @@ function renderMatches() {
     append(header, "strong", match.assessmentFreshness === "stale"
       ? "Stale assessment · refresh pending"
       : match.assessmentStatus === "complete" ? `${match.qualificationScore}/100 qualification` : "Not assessed", "profile-score");
+    const trackingState = tracked.get(match.id)?.state;
+    if (trackingState) append(row, "p", trackingState === "applied" ? "Applied locally" : "Saved locally", "profile-note");
     const source = ({ remote_rocketship: "Remote Rocketship", nofluffjobs: "No Fluff Jobs", wellfound: "Wellfound" })[match.source] || match.source.toUpperCase();
     append(row, "p", [match.company, source, match.salary || "Salary not listed"].join(" · "), "profile-note");
     if (match.descriptionState === "private_structured_candidate") {
@@ -307,8 +313,8 @@ function renderMatches() {
     if (match.unknown?.length) append(row, "p", `Not documented or unclear: ${match.unknown.join(", ")}`, "profile-note");
     if (match.transferableStrengths?.length) append(row, "p", `Transferable strengths: ${match.transferableStrengths.join("; ")}`, "profile-note");
   }
-  if (!matches.length) append(list, "li", "No open postings fit these preferences.", "profile-note");
-  more.hidden = visible >= matches.length;
+  if (!visibleMatches.length) append(list, "li", "No open postings fit these preferences.", "profile-note");
+  more.hidden = visible >= visibleMatches.length;
 }
 
 function render(next) {
@@ -839,3 +845,8 @@ if (localBackend || location.hash === "#career-profile") profileTab.click();
     }
   }, 300_000);
 }
+
+window.addEventListener("career-job-tracking-changed", renderMatches);
+window.addEventListener("storage", event => {
+  if (event.key === "career-radar-job-tracker-v1" || event.key === null) renderMatches();
+});
