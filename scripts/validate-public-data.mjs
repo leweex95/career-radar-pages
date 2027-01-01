@@ -88,7 +88,8 @@ function validateJob(job, version, companyIds, seenIds) {
     if (Object.hasOwn(job, "directSourceVerification")) {
       const evidence = job.directSourceVerification;
       if (!exactKeys(evidence, ["source", "boardId", "sourceJobId", "status", "lastCheckedAt", "lastConfirmedOpenAt"])
-        || !["greenhouse", "lever", "ashby", "smartrecruiters"].includes(evidence.source)
+        || !(["greenhouse", "lever", "ashby", "smartrecruiters"].includes(evidence.source)
+          || (job.source === "personio" && evidence.source === "personio"))
         || !nonempty(evidence.boardId) || !nonempty(evidence.sourceJobId)
         || (!["stapply", "cloudjobs", "jobicy"].includes(job.source)
           && ["source", "boardId", "sourceJobId"].some((key) => evidence[key] !== job[key]))

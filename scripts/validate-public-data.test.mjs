@@ -199,6 +199,16 @@ test("accepts authorized Personio board metadata and postings", () => {
   data.sources.push({ ats: "personio", boardId, lastSuccessfulAt: null, latestAttemptAt: null,
     complete: false, jobCount: null });
   assert.doesNotThrow(() => validatePublicDocument(data));
+  // Match Python public_export_validation's native-only Personio contract.
+  job.directSourceVerification = { source: "personio", boardId, sourceJobId, status: "open",
+    lastCheckedAt: "2026-12-28T12:00:00+00:00", lastConfirmedOpenAt: "2026-12-28T12:00:00+00:00" };
+  assert.doesNotThrow(() => validatePublicDocument(data));
+  job.directSourceVerification.sourceJobId = "other";
+  assert.throws(() => validatePublicDocument(data), /direct source verification/);
+  job.directSourceVerification.sourceJobId = sourceJobId;
+  job.directSourceVerification.source = "lever";
+  assert.throws(() => validatePublicDocument(data), /direct source verification/);
+  delete job.directSourceVerification;
   data.sources.at(-1).ats = "unreviewed-provider";
   assert.throws(() => validatePublicDocument(data), /source metadata/);
 });
