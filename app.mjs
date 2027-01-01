@@ -316,7 +316,8 @@ export function filterSalaryRange(jobs, filters = {}, currency = "EUR", rates = 
 export function engagementTypes(job) {
   const aliases = new Map([
     ["contract", "contract"],
-    ["contractor", "contract"], ["freelance", "contract"], ["temporary", "temporary"],
+    ["contractor", "contract"], ["freelance", "contract"],
+    ["freelanceremote", "contract"], ["freelancecontract", "contract"], ["temporary", "temporary"],
     ["internship", "internship"], ["intern", "internship"], ["b2b", "b2b"],
     ["permanent", "permanent"], ["permanentcontract", "permanent"],
     ["b2bcontractor", ["b2b", "contract"]], ["b2bcontract", ["b2b", "contract"]]
