@@ -6,6 +6,27 @@ import { validatePublicDocument } from "./validate-public-data.mjs";
 
 const candidate = await readInventory(fileURLToPath(new URL("../", import.meta.url)));
 
+test("accepts only explicit verified nonempty full descriptions and rejects summary-only feeds", () => {
+  const data = structuredClone(candidate);
+  const job = data.collectedJobs.find(row => row.source === "greenhouse" && row.descriptionText.trim());
+  assert.ok(job);
+  job.verifiedFullDescription = true;
+  assert.doesNotThrow(() => validatePublicDocument(data));
+  for (const value of [false, null, "true", 1]) {
+    job.verifiedFullDescription = value;
+    assert.throws(() => validatePublicDocument(data), /verified full description/);
+  }
+  job.verifiedFullDescription = true;
+  job.descriptionText = "  ";
+  assert.throws(() => validatePublicDocument(data), /verified full description/);
+  const summary = data.collectedJobs.find(row => row.source === "euro_remote");
+  if (summary) {
+    delete job.verifiedFullDescription;
+    summary.verifiedFullDescription = true;
+    assert.throws(() => validatePublicDocument(data), /verified full description/);
+  }
+});
+
 test("validates optional direct source evidence without accepting mismatched identities", () => {
   const data = structuredClone(candidate);
   assert.equal(data.schemaVersion, 4);

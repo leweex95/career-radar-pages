@@ -6,7 +6,14 @@ const labels = {
   company: "Company", source: "Platform", status: "Status", rating: "Rating",
   minimumRating: "Minimum rating", query: "Search all fields", showClosed: "Show closed",
   hideWithoutSalary: "Hide undisclosed pay",
+  verifiedFullOnly: "Verified full descriptions only",
 };
+export function verifiedDescriptionView(jobs, strict = false) {
+  if (!strict) return { jobs, excluded: 0 };
+  const verified = jobs.filter(job => job.verifiedFullDescription === true &&
+    (job.__lazyDescription ? job.__hasDescription === true : typeof job.descriptionText === "string" && Boolean(job.descriptionText.trim())));
+  return { jobs: verified, excluded: jobs.length - verified.length };
+}
 export function filterChipEntries(filters) {
   return Object.entries(labels).filter(([key]) => Boolean(filters[key])).map(([key, label]) => ({
     key, label: typeof filters[key] === "boolean" ? label
@@ -1127,8 +1134,8 @@ function renderDetails(job, company, source, personal) {
 function initialize() {
   const publication = document.querySelector("#publication-time");
   if (!publication) return;
-  const filterNames = ["keywords", "query", "company", "source", "workplace", "engagement", "geography", "includeUncertain", "hiringCountry", "includeCountryUnknown", "status", "salary", "rating", "minimumRating", "showClosed", "salaryPeriod", "salaryMinimum", "salaryMaximum", "hideWithoutSalary"];
-  const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "remote", engagement: "", geography: "match", hiringCountry: "", includeCountryUnknown: false, status: "", salary: "", rating: "", minimumRating: "", showClosed: false, salaryPeriod: "year", salaryMinimum: "", salaryMaximum: "", hideWithoutSalary: false });
+  const filterNames = ["keywords", "query", "company", "source", "workplace", "engagement", "geography", "includeUncertain", "hiringCountry", "includeCountryUnknown", "status", "salary", "rating", "minimumRating", "showClosed", "salaryPeriod", "salaryMinimum", "salaryMaximum", "hideWithoutSalary", "verifiedFullOnly"];
+  const defaultFilters = () => ({ query: "", company: "", source: "", workplace: "remote", engagement: "", geography: "match", hiringCountry: "", includeCountryUnknown: false, status: "", salary: "", rating: "", minimumRating: "", showClosed: false, salaryPeriod: "year", salaryMinimum: "", salaryMaximum: "", hideWithoutSalary: false, verifiedFullOnly: false });
   const pageSize = 50;
   const views = {
     shortlist: { collection: "discovery", filters: { ...defaultFilters(), includeUncertain: true }, sortKey: "relevance", direction: "desc", expanded: new Set(), page: 0 },
@@ -1514,7 +1521,7 @@ function initialize() {
       const control = controls[name][key];
       if (control) views[name].filters[key] = control.type === "checkbox" ? control.checked : control.value;
     }
-    const advancedKeys=["query","company","status","rating","minimumRating","showClosed","salary"];
+    const advancedKeys=["query","company","status","rating","minimumRating","showClosed","salary","verifiedFullOnly"];
     const active=advancedKeys.filter(key=>key==="query"&&name==="collected"?false:key==="showClosed"?views[name].filters[key] !== (name==="collected"):Boolean(views[name].filters[key])).length;
     const count=document.querySelector("#"+name+"-filter-count");
     if(count){count.hidden=active===0;count.textContent=active+" active";}
@@ -1953,8 +1960,8 @@ function initialize() {
       const filteredBase = filterJobs(data, filters, ordering.jobs);
       const filtered = filterSalaryRange(filteredBase, current.filters, currency, rateData.rates)
         .filter(job => matchesIntelligence(job, intelligenceFilters));
-      const sorted = filtered;
-      result = { key: cacheKey, data, sorted, filteredBase, minimum: Infinity, maximum: -Infinity, boundsReady: false };
+      const { jobs: sorted, excluded } = verifiedDescriptionView(filtered, current.filters.verifiedFullOnly);
+      result = { key: cacheKey, data, sorted, excluded, filteredBase, minimum: Infinity, maximum: -Infinity, boundsReady: false };
       resultCache.set(name, result);
     }
     const rangeLabel = document.querySelector(`#${name}-salary-range-label`);
@@ -2081,7 +2088,9 @@ function initialize() {
       empty.className = "empty-row";
       const cell = document.createElement("td");
       cell.colSpan = TABLE_COLUMNS.length + 3;
-      cell.textContent = collection.length === 0
+      cell.textContent = current.filters.verifiedFullOnly
+        ? "No verified full descriptions match these filters. Turn off the beta filter to see general inventory."
+        : collection.length === 0
         ? (name === "collected" ? "No displayable postings are available." : "No open postings are available in this snapshot.")
         : "No positions match these filters. Choose Reset filters to reset this table.";
       empty.append(cell);
@@ -2109,6 +2118,7 @@ function initialize() {
     const matches = sorted.length < collection.length ? ` (${collection.length.toLocaleString()} total)` : "";
     status.textContent = `Showing ${sorted.length ? (start + 1).toLocaleString() : "0"}–${shown.toLocaleString()} of ${sorted.length.toLocaleString()} ${tableName}${matches} · sorted by ${current.sortKey === "relevance" ? "relevance" : TABLE_COLUMNS.find((column) => column.key === current.sortKey)?.label ?? current.sortKey}`;
     if (inventoryPartial) status.textContent += " · Partial inventory, loading remaining postings and full-text coverage";
+    if (current.filters.verifiedFullOnly) status.textContent += ` · ${result.excluded.toLocaleString()} excluded without verified full text`;
     const more = document.querySelector(`#${name}-show-more`);
     if (more) more.hidden = shown >= sorted.length;
     const previous = document.querySelector(`#${name}-prev`);
