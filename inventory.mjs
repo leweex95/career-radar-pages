@@ -6,7 +6,7 @@ const publicJobFields = new Set(("annualEurMax annualEurMin applyUrl boardId can
   + "geographyReason id jobUrl lastSeenAt location locationOriginal postingSchemaVersion publishedAt roleFamily roleFit "
   + "roleFitEvidence roleFitReason salaryBasis salaryCurrency salaryDisclosureStatus salaryMax salaryMin salaryOriginal "
   + "salaryPeriod source sourceIsRemote sourceJobId sourceProvenance sourceWorkplaceType status title workplace workplaceEvidence "
-  + "verifiedFullDescription").split(" "));
+  + "verifiedFullDescription workplaceEligibility").split(" "));
 const publicCompanyFields = new Set(("glassdoorProfileUrl glassdoorRating id identityEvidence manualOverrideNote name "
   + "ratingEvidence ratingFreshness ratingObservedAt ratingSource ratingSourceUrls reviewCount website").split(" "));
 const publicSourceFields = new Set("ats boardId complete jobCount lastSuccessfulAt latestAttemptAt".split(" "));

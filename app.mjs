@@ -178,8 +178,8 @@ export function columnValue(job, maps, key) {
     case "title": return job.title ?? "";
     case "source": return sourceLabel(job.source);
     case "location": return job.locationOriginal ?? "";
-    case "workplace": return job.workplace ?? "unknown";
-    case "geography": return job.geographyDecision ?? "uncertain";
+    case "workplace": return workplaceScopes(job).map(scope => scope.workplace).sort().join(", ") || job.workplace || "unknown";
+    case "geography": return scopedEuStatus(job) ?? job.geographyDecision ?? "uncertain";
     case "salary": return job.salaryOriginal ?? null;
     case "rating":
       return typeof company?.glassdoorRating === "number" && Number.isFinite(company.glassdoorRating)
@@ -365,7 +365,9 @@ export function filterJobs(data, filters = {}, collection = data?.jobs) {
       if (!matchesSource(job.source, job.boardId)
           && !provenance.some((item) => matchesSource(item.source, item.boardId))) return false;
     }
-    if (filters.workplace && job.workplace !== filters.workplace) return false;
+    if (filters.workplace && !(workplaceScopes(job).length
+      ? workplaceScopes(job).some(scope => scope.workplace === filters.workplace)
+      : job.workplace === filters.workplace)) return false;
     if (filters.engagement) {
       const types = engagementTypes(job);
       const hours = String(job.employmentType ?? "").toLowerCase().replace(/[\s_-]+/g, "");
@@ -373,11 +375,12 @@ export function filterJobs(data, filters = {}, collection = data?.jobs) {
         if (hours !== filters.engagement.replace("-", "")) return false;
       } else if (filters.engagement === "unknown" ? types.length > 0 : !types.includes(filters.engagement)) return false;
     }
-    if (filters.geography && job.geographyDecision !== filters.geography
-        && !(filters.geography === "match" && filters.includeUncertain && job.geographyDecision === "uncertain")) return false;
+    const geography = scopedEuStatus(job, filters.workplace) ?? job.geographyDecision;
+    if (filters.geography && geography !== filters.geography
+        && !(filters.geography === "match" && filters.includeUncertain && geography === "uncertain")) return false;
     if (filters.hiringCountry) {
       if (!HIRING_COUNTRIES.includes(filters.hiringCountry)) return false;
-      const country = hiringCountryStatus(job, filters.hiringCountry);
+      const country = hiringCountryStatus(job, filters.hiringCountry, filters.workplace);
       if (country !== "listed" && !(country === "unknown" && filters.includeCountryUnknown)) return false;
     }
     if (filters.status && job.status !== filters.status) return false;
@@ -425,6 +428,10 @@ export function discoveryJobs(data) {
 // Retained for the optional legacy browser-only matcher; public discovery does
 // not apply candidate geography/workplace assumptions.
 export function careerEligibility(job) {
+  if (workplaceScopes(job).length) {
+    const status = scopedEuStatus(job, "remote");
+    return status === "match" ? "eligible" : status === "excluded" ? "excluded" : "uncertain";
+  }
   if (job.geographyDecision === "excluded" || ["onsite", "hybrid"].includes(job.workplace)) return "excluded";
   return job.geographyDecision === "match" ? "eligible" : "uncertain";
 }
@@ -597,6 +604,47 @@ const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
 const EU_COUNTRY_CODES = new Set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" "));
 const countryExclusions = new Map();
 
+// Each scope is a distinct way to perform this role. Never combine a country
+// from one scope with the work arrangement from another.
+export function validWorkplaceEligibility(scopes) {
+  const unique = values => Array.isArray(values) && values.length <= 300 && new Set(values).size === values.length;
+  return Array.isArray(scopes) && scopes.length > 0 && scopes.length <= 16 && scopes.every(scope =>
+    scope && typeof scope === "object" && !Array.isArray(scope)
+    && Object.keys(scope).sort().join(",") === "countries,excludedCountries,regions,workplace"
+    && ["remote", "hybrid", "onsite", "unknown"].includes(scope.workplace)
+    && unique(scope.countries) && scope.countries.every(code => HIRING_COUNTRIES.includes(code))
+    && unique(scope.excludedCountries) && scope.excludedCountries.every(code => HIRING_COUNTRIES.includes(code))
+    && unique(scope.regions) && scope.regions.every(region => ["EU", "Europe", "worldwide"].includes(region))
+    && !scope.countries.some(code => scope.excludedCountries.includes(code)));
+}
+
+export function workplaceScopes(job) {
+  return validWorkplaceEligibility(job?.workplaceEligibility) ? job.workplaceEligibility : [];
+}
+
+function scopeCountryStatus(scope, country) {
+  if (scope.excludedCountries.includes(country)) return "excluded";
+  if (scope.countries.includes(country) || scope.regions.includes("worldwide")
+      || (scope.regions.includes("EU") && EU_COUNTRY_CODES.has(country))
+      || (scope.regions.includes("Europe") && EUROPE_COUNTRIES.includes(country))) return "listed";
+  return "unknown";
+}
+
+function selectedScopes(scopes, workplace) {
+  const selected = Array.isArray(workplace) ? workplace : workplace ? [workplace] : [];
+  return selected.length ? scopes.filter(scope => selected.includes(scope.workplace)) : scopes;
+}
+
+export function scopedEuStatus(job, workplace = "") {
+  const all = workplaceScopes(job);
+  if (!all.length) return null;
+  const scopes = selectedScopes(all, workplace);
+  if (!scopes.length) return "uncertain";
+  const results = [...EU_COUNTRY_CODES].flatMap(country => scopes.map(scope => scopeCountryStatus(scope, country)));
+  if (results.includes("listed")) return "match";
+  return results.every(status => status === "excluded") ? "excluded" : "uncertain";
+}
+
 export function profileCountries() {
   return EUROPE_COUNTRIES.map(code => [code, countryNames.of(code)]).sort((a, b) => a[1].localeCompare(b[1]));
 }
@@ -614,8 +662,15 @@ export function publishedHiringCountries(job) {
 }
 
 // A location or regional match alone cannot establish hiring authorization.
-export function hiringCountryStatus(job, country) {
+export function hiringCountryStatus(job, country, workplace = "") {
   if (!HIRING_COUNTRIES.includes(country)) return "unknown";
+  const all = workplaceScopes(job);
+  if (all.length) {
+    const scopes = selectedScopes(all, workplace);
+    const results = scopes.map(scope => scopeCountryStatus(scope, country));
+    if (results.includes("listed")) return "listed";
+    return results.length && results.every(status => status === "excluded") ? "excluded" : "unknown";
+  }
   if (publishedHiringCountries(job).includes(country)) return "listed";
   const reason = String(job.geographyReason ?? "");
   const evidence = String(job.geographyEvidence ?? "");
@@ -638,7 +693,10 @@ export function hiringCountryStatus(job, country) {
 
 export function evaluateProfilePreferences(job, preferences) {
   const criteria = [];
+  const scopes = workplaceScopes(job);
   const arrangement = job.workplace ?? "unknown";
+  const requestedWorkplace = preferences.arrangement === "remote" ? "remote"
+    : preferences.arrangement === "remote-hybrid" ? ["remote", "hybrid"] : "";
   const location = String(job.location ?? "").toLowerCase().replace(/\bremote\b/g, "").replace(/^[\s,–—-]+|[\s,–—-]+$/g, "");
   const country = preferences.country;
   if (country) {
@@ -647,19 +705,24 @@ export function evaluateProfilePreferences(job, preferences) {
     const hiringCountries = Array.isArray(job.hiringCountries) ? job.hiringCountries : [];
     const explicitlyListed = hiringCountries.some(value => String(value).toUpperCase() === country
       || String(value).toLowerCase() === name.toLowerCase());
-    const status = job.geographyDecision === "excluded" ? "excluded" : explicitlyListed ? "met" : "uncertain";
+    const scoped = scopes.length ? hiringCountryStatus(job, country, requestedWorkplace) : null;
+    const status = scoped ? ({ listed: "met", excluded: "excluded", unknown: "uncertain" })[scoped]
+      : job.geographyDecision === "excluded" ? "excluded" : explicitlyListed ? "met" : "uncertain";
     criteria.push({ status, label: status === "met" ? `${name} listed`
       : listed ? `${countryNames.of(listed)} location listed · hiring unconfirmed`
       : status === "excluded" ? "Outside target geography" : `Hiring in ${name} needs checking` });
   } else {
-    const geography = job.geographyDecision ?? "uncertain";
+    const geography = scopedEuStatus(job, requestedWorkplace) ?? job.geographyDecision ?? "uncertain";
     criteria.push({ status: geography === "match" ? "met" : geography,
       label: geography === "match" ? "Europe eligible" : geography === "excluded" ? "Outside target geography" : "Europe eligibility to verify" });
   }
   if (preferences.arrangement !== "any") {
-    const met = arrangement === "remote" || (preferences.arrangement === "remote-hybrid" && arrangement === "hybrid");
-    criteria.push({ status: met ? "met" : arrangement === "unknown" ? "uncertain" : "excluded",
-      label: arrangement === "unknown" ? "Work arrangement to verify" : `${arrangement[0].toUpperCase()}${arrangement.slice(1)} listed` });
+    const met = scopes.length
+      ? scopes.some(scope => scope.workplace === "remote" || (preferences.arrangement === "remote-hybrid" && scope.workplace === "hybrid"))
+      : arrangement === "remote" || (preferences.arrangement === "remote-hybrid" && arrangement === "hybrid");
+    criteria.push({ status: met ? "met" : scopes.length || arrangement === "unknown" ? "uncertain" : "excluded",
+      label: scopes.length ? (met ? "Preferred work arrangement listed" : "Work arrangement to verify")
+        : arrangement === "unknown" ? "Work arrangement to verify" : `${arrangement[0].toUpperCase()}${arrangement.slice(1)} listed` });
   }
   if (preferences.minimumPay) {
     const amount = annualEurLowerBound(job.salary);
@@ -843,9 +906,11 @@ function formatColumn(job, maps, key, salaryOptions = {}) {
   const company = maps.companies.get(job.companyId);
   const value = columnValue(job, maps, key);
   switch (key) {
-    case "workplace": return WORKPLACE_LABELS[job.workplace] ?? WORKPLACE_LABELS.unknown;
+    case "workplace": return workplaceScopes(job).length
+      ? [...new Set(workplaceScopes(job).map(scope => WORKPLACE_LABELS[scope.workplace]))].join(" / ")
+      : WORKPLACE_LABELS[job.workplace] ?? WORKPLACE_LABELS.unknown;
     case "source": return sourceLabel(job.source);
-    case "geography": return GEOGRAPHY_LABELS[job.geographyDecision] ?? "Uncertain";
+    case "geography": return GEOGRAPHY_LABELS[scopedEuStatus(job) ?? job.geographyDecision] ?? "Uncertain";
     case "salary": return formatConvertedSalary(job, salaryOptions.currency, salaryOptions.rates);
     case "rating": {
       if (value == null) return "Not rated";
@@ -1026,10 +1091,18 @@ function renderDetails(job, company, source, personal) {
   addDetailField(grid, "Location as listed", job.locationOriginal);
   addDetailField(grid, "Source workplace label", job.sourceWorkplaceType);
   addDetailField(grid, "Source remote flag", job.sourceIsRemote === null ? null : String(job.sourceIsRemote));
-  addDetailField(grid, "Interpreted work style", WORKPLACE_LABELS[job.workplace] ?? "Unspecified");
+  addDetailField(grid, "Interpreted work style", workplaceScopes(job).length
+    ? [...new Set(workplaceScopes(job).map(scope => WORKPLACE_LABELS[scope.workplace]))].join(" / ")
+    : WORKPLACE_LABELS[job.workplace] ?? "Unspecified");
+  for (const scope of workplaceScopes(job)) {
+    const markets = [...scope.countries.map(code => countryNames.of(code)), ...scope.regions];
+    const excluded = scope.excludedCountries.map(code => countryNames.of(code));
+    addDetailField(grid, `${WORKPLACE_LABELS[scope.workplace]} hiring scope`,
+      markets.join(", ") + (excluded.length ? ` · Excludes ${excluded.join(", ")}` : ""));
+  }
   addDetailField(grid, "Workplace evidence", job.workplaceEvidence);
   addDetailField(grid, "Hungary eligibility", eligibilityPresentation(job));
-  addDetailField(grid, "EU eligibility", GEOGRAPHY_LABELS[job.geographyDecision] ?? "Uncertain");
+  addDetailField(grid, "EU eligibility", GEOGRAPHY_LABELS[scopedEuStatus(job) ?? job.geographyDecision] ?? "Uncertain");
   addDetailField(grid, "Eligibility evidence", job.geographyEvidence);
   addDetailField(grid, "Salary as published", originalSalaryText(job.salaryOriginal));
   const monthlyEstimate = convertedSalaryRange(job, String(job.salaryCurrency || salarySource(job).currency || "").toUpperCase());

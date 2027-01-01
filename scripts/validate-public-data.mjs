@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { validWorkplaceEligibility } from "../app.mjs";
 
 const TOP_KEYS = ["collectedJobs", "companies", "generatedAt", "jobs", "lastSuccessfulPublicationAt", "schemaVersion", "sources"];
 const V3_JOB_KEYS = ["applyUrl", "boardId", "closureReason", "companyId", "descriptionText", "geographyDecision", "geographyEvidence", "geographyReason", "id", "jobUrl", "locationOriginal", "roleFamily", "roleFit", "roleFitEvidence", "roleFitReason", "salaryOriginal", "source", "sourceIsRemote", "sourceWorkplaceType", "status", "title", "workplace", "workplaceEvidence"];
@@ -53,6 +54,12 @@ function validateJob(job, version, companyIds, seenIds) {
   const keys = validJobKeys(version);
   if (version === 4 && isRecord(job) && Object.hasOwn(job, "directSourceVerification")) keys.push("directSourceVerification");
   if (version === 4 && isRecord(job) && Object.hasOwn(job, "verifiedFullDescription")) keys.push("verifiedFullDescription");
+  if (version === 4 && isRecord(job) && Object.hasOwn(job, "workplaceEligibility")) keys.push("workplaceEligibility");
+  if (isRecord(job) && Object.hasOwn(job, "workplaceEligibility")
+      && (version !== 4 || !nonempty(job.descriptionText) || !validWorkplaceEligibility(job.workplaceEligibility)
+        || ["euro_remote", "arbeitnow", "cloudjobs"].includes(job.source))) {
+    throw new Error("Public posting has invalid workplace eligibility.");
+  }
   if (isRecord(job) && Object.hasOwn(job, "verifiedFullDescription") &&
       (version !== 4 || job.verifiedFullDescription !== true || !nonempty(job.descriptionText)
        || ["euro_remote", "arbeitnow", "cloudjobs"].includes(job.source))) {
