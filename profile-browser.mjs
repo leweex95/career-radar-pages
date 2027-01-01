@@ -303,7 +303,8 @@ export function browserConstraintOutcomes(job, constraints = {}) {
   const broadLocation = actual => !actual.trim() || /\b(?:eu|europe|emea|worldwide|global|anywhere)\b/i.test(actual);
   if (constraints.locations?.length) {
     const location = String(job.locationOriginal ?? "").toLowerCase();
-    result.geography = { status: checkLocation(constraints.locations, location) ? "satisfied" : broadLocation(location) ? "unknown" : "unsatisfied" };
+    const qualified = /\b(?:except|excluding|excluded|excludes|unless|outside|restricted|restrictions|not|cannot|only if|subject to)\b/i.test(location);
+    result.geography = { status: qualified ? "unknown" : checkLocation(constraints.locations, location) ? "satisfied" : broadLocation(location) ? "unknown" : "unsatisfied" };
   }
   if (constraints.workplace_arrangements?.length) {
     const workplace = job.sourceWorkplaceType ?? job.workplace ?? (job.sourceIsRemote ? "remote" : "unknown");
