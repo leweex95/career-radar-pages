@@ -57,8 +57,25 @@
 
         <button id="shortlist-tab" class="tab-button" type="button" role="tab" aria-selected="true" aria-controls="shortlist-panel" data-tab-target="shortlist">Find roles</button>
         <button id="collected-tab" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="collected-panel" data-tab-target="collected" tabindex="-1">All collected postings <span id="collected-count" class="tab-count">Loading…</span></button>
+        <button id="tracking-tab" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="tracking-panel" data-tab-target="tracking" tabindex="-1">Tracked jobs <span id="tracking-count" class="tab-count">0</span></button>
       </div>
       </div>
+      <p id="tracking-notice" role="status" aria-live="polite"></p>
+
+      <section id="tracking-panel" class="tab-panel tracking-panel" role="tabpanel" aria-labelledby="tracking-tab" data-tab-panel hidden>
+        <h2>Tracked jobs</h2>
+        <p>Saved, applied and hidden jobs stay in this browser. Hidden jobs are removed from posting results. Tracking does not submit applications.</p>
+        <label class="filter-control" for="tracking-filter">Show
+          <select id="tracking-filter">
+            <option value="all">All tracked jobs</option>
+            <option value="saved">Saved</option>
+            <option value="applied">Applied</option>
+            <option value="hidden">Hidden</option>
+          </select>
+        </label>
+        <p id="tracking-status" role="status" aria-live="polite"></p>
+        <ul id="tracking-list" class="tracking-list"></ul>
+      </section>
 
       <section id="profile-panel" class="tab-panel" role="tabpanel" aria-labelledby="profile-tab" data-tab-panel hidden>
   <div class="profile-layout">

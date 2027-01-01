@@ -13,6 +13,7 @@ export function filterChipEntries(filters) {
 }
 
 import { updateDigest } from "./saved-digest.mjs";
+import { readTracked, changeTracked, writeTracked, trackingControl, renderTracked } from "./job-tracker.mjs";
 import { loadPublicInventory, createDiscoveryClient } from "./inventory.mjs";
 import { bindIntelligence, currentIntelligenceFilters, intelligenceDetails, matchesIntelligence,
   mountIntelligenceFilters, resetIntelligenceFilters } from "./vacancy-intelligence.mjs";
@@ -1104,6 +1105,59 @@ function initialize() {
     personal: { loaded: false, loading: false, pending: null, source: null, profileAvailable: false,
       runnerAvailable: false, profileId: null, profileVersion: null, matches: new Map(), jobFingerprints: new Map() },
   };
+  const trackingStorage = {
+    getItem: key => window.localStorage.getItem(key),
+    setItem: (key, value) => window.localStorage.setItem(key, value),
+  };
+  let tracked = readTracked(trackingStorage);
+  const trackerPanel = document.querySelector("#tracking-panel");
+  const trackerFilter = document.querySelector("#tracking-filter");
+  const trackerStatus = document.querySelector("#tracking-status");
+  const renderTracker = () => {
+    if (!trackerPanel) return;
+    const links = new Map();
+    if (tracked.size && appState.data) for (const job of completeJobs(appState.data)) {
+      if (tracked.has(job.id)) links.set(job.id, (job.jobUrl && safeApplicationUrl(job.jobUrl)) || (job.applyUrl && safeApplicationUrl(job.applyUrl)));
+    }
+    renderTracked(document, trackerPanel.querySelector("#tracking-list"), tracked,
+      trackerFilter?.value || "all", (id, state, control) => {
+        const record = tracked.get(id);
+        if (record) updateTracked(record, record.company, state, control);
+      }, id => links.get(id));
+    const count = document.querySelector("#tracking-count");
+    if (count) count.textContent = String(tracked.size);
+  };
+  function updateTracked(job, company, state, control) {
+    try {
+      const next = changeTracked(readTracked(trackingStorage), job, company, state);
+      writeTracked(trackingStorage, next);
+      tracked = next;
+      window.dispatchEvent(new Event("career-job-tracking-changed"));
+      const notice = document.querySelector("#tracking-notice");
+      if (notice) notice.textContent = "";
+      if (trackerStatus) trackerStatus.textContent = state ? `Marked ${state}.` : "Removed from job tracking.";
+      renderTracker();
+      renderAll();
+      if (control?.isConnected) control.focus();
+      else {
+        const replacement = [...document.querySelectorAll("[data-track-job]")].find(el => el.dataset.trackJob === job.id && el.dataset.view === control?.dataset.view);
+        (replacement || (trackerPanel?.hidden ? document.querySelector("#shortlist-tab") : trackerFilter))?.focus();
+      }
+    } catch (error) {
+      if (control) control.value = tracked.get(job.id)?.state || "";
+      if (trackerStatus) trackerStatus.textContent = error.message || "Could not save job status in this browser.";
+      const notice = document.querySelector("#tracking-notice");
+      if (notice) notice.textContent = error.message || "Could not save job status in this browser.";
+    }
+  }
+  trackerFilter?.addEventListener("change", renderTracker);
+  window.addEventListener("storage", event => {
+    if (event.key !== "career-radar-job-tracker-v1" && event.key !== null) return;
+    tracked = readTracked(trackingStorage);
+    renderTracker();
+    renderAll();
+  });
+  renderTracker();
   let selectedJobs=new Set();
   try { const saved=JSON.parse(localStorage.getItem("career-radar-selected-job-ids")||"[]"); if(Array.isArray(saved)) selectedJobs=new Set(saved.filter(id=>typeof id==="string")); } catch {}
   const runningFit=new Set();
@@ -1486,7 +1540,7 @@ function initialize() {
       }
       digests = next;
       writeDigests();
-      note.textContent = total ? `In-app digest · ${total} new matching search results. Select a saved search to review.` :
+      note.textContent = total ? `In-app digest Â· ${total} new matching search results. Select a saved search to review.` :
         "In-app digest only. New matches appear here on your next visit after an inventory update.";
       if (total) {
         const jobs = new Map(completeJobs(appState.data).map(job => [job.id, job]));
@@ -1496,7 +1550,7 @@ function initialize() {
           const line = document.createElement("span");
           line.style.display = "block";
           const titles = pending.slice(0, 5).map(id => jobs.get(id)?.title).filter(Boolean);
-          line.textContent = `${entry.name} · ${pending.length} new · ${titles.join(", ")}`;
+          line.textContent = `${entry.name} Â· ${pending.length} new Â· ${titles.join(", ")}`;
           note.append(line);
         }
       }
@@ -1854,7 +1908,9 @@ function initialize() {
       }
       result.boundsReady = true;
     }
-    const { sorted, minimum, maximum } = result;
+    const { minimum, maximum } = result;
+    const sorted = [...tracked.values()].some(record => record.state === "hidden")
+      ? result.sorted.filter(job => tracked.get(job.id)?.state !== "hidden") : result.sorted;
     const dynamicMax = Math.max(1000, Math.ceil(Math.max(0, Number.isFinite(maximum) ? maximum : 0) / 1000) * 1000);
     const minSlider = document.querySelector(`#${name}-salary-min-range`);
     const maxSlider = document.querySelector(`#${name}-salary-max-range`);
@@ -1927,6 +1983,11 @@ function initialize() {
       const actionCell = document.createElement("td");
       actionCell.className = "details-action";
       actionCell.setAttribute("role", "cell");
+      const tracking = trackingControl(document, tracked.get(job.id),
+        (state, control) => updateTracked(job, maps.companies.get(job.companyId)?.name, state, control), job.title);
+      tracking.dataset.trackJob = job.id;
+      tracking.dataset.view = name;
+      actionCell.append(tracking);
       const open = document.createElement("button");
       open.type = "button";
       open.className = "detail-toggle";
@@ -2051,6 +2112,7 @@ function initialize() {
       if (!validatePublicData(data)) throw new Error("public data failed schema validation");
       data = prepareDashboardSnapshot(dashboardInventory(data), true);
       appState.data = data;
+      renderTracker();
       if (!partial) for (const refresh of refreshDigests) refresh();
       appState.discovery = completeJobs(data, discoveryJobs(data));
       if (!partial && selectedJobs.size) {
