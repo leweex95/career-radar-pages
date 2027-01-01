@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2027-01-01T09:42:10.892110+00:00",
+  "generatedAt": "2027-01-01T17:44:20.549466+00:00",
   "configuredBoards": [
     "greenhouse/yld",
     "greenhouse/cloudflare",
@@ -82,7 +82,7 @@
     {
       "id": "remote_rocketship/daily",
       "status": "degraded",
-      "checkedAt": "2026-12-31T16:21:50.833398Z",
+      "checkedAt": "2027-01-01T16:41:04.357474Z",
       "reason": "Collection incomplete; prior inventory retained",
       "attempted": 1,
       "succeeded": 0,
@@ -93,18 +93,18 @@
     {
       "id": "nofluffjobs/hu",
       "status": "degraded",
-      "checkedAt": "2026-12-31T16:22:28.104638Z",
+      "checkedAt": "2027-01-01T16:41:36.659775Z",
       "reason": "Collection incomplete; prior inventory retained",
-      "attempted": 10,
-      "succeeded": 9,
+      "attempted": 11,
+      "succeeded": 10,
       "failed": 1,
       "rateLimited": 0,
-      "jobCount": 160
+      "jobCount": 161
     },
     {
       "id": "wellfound/public",
       "status": "healthy",
-      "checkedAt": "2026-12-31T16:23:04.804213Z",
+      "checkedAt": "2027-01-01T16:42:14.630920Z",
       "reason": "Configured role-search scans succeeded; full inventory not claimed",
       "attempted": 24,
       "succeeded": 24,
@@ -114,24 +114,24 @@
   ],
   "runner": {
     "status": "unknown",
-    "checkedAt": "2027-01-01T09:35:11Z",
+    "checkedAt": "2027-01-01T17:36:02Z",
     "reason": "Recent runner job heartbeat; live inventory unavailable"
   },
   "collection": {
     "status": "degraded",
-    "checkedAt": "2026-12-31T18:00:22Z",
+    "checkedAt": "2027-01-01T17:36:02Z",
     "reason": "One or more board or pipeline results need attention"
   },
   "matching": {
     "status": "degraded",
-    "checkedAt": "2027-01-01T09:35:11Z",
+    "checkedAt": "2027-01-01T17:01:45Z",
     "reason": "Matching interrupted or telemetry incomplete",
     "executionStatus": "interrupted",
     "coverageStatus": "complete",
     "pendingCount": 0,
     "failedCount": 0,
-    "currentCount": 23806,
-    "assessableCount": 23806,
+    "currentCount": 23797,
+    "assessableCount": 23797,
     "llmCalls": 0
   },
   "history": [
