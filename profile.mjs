@@ -18,6 +18,7 @@ const manualText = document.querySelector("#profile-manual-text");
 const linkedinNote = document.querySelector("#profile-linkedin-note");
 const removeLinkedin = document.querySelector("#profile-remove-linkedin");
 const targets = document.querySelector("#profile-targets");
+const requireTargetTitle = document.querySelector("#profile-require-target-title") ?? { checked: false };
 const ai = document.querySelector("#profile-ai");
 const report = document.querySelector("#profile-report");
 const download = document.querySelector("#profile-download");
@@ -150,7 +151,7 @@ preferenceForm.addEventListener("submit", async (event) => {
       constraints.minimum_salary = minimumPay.value ? String(Number(minimumPay.value)) : null;
       constraints.salary_currency = minimumPay.value ? "EUR" : null;
       const payload = { linkedin_url: state.profile.linkedin_url, manual_text: manualText.value,
-        targets: targets.value, ai: false, candidate_profile: candidate };
+        targets: targets.value, require_target_title: requireTargetTitle.checked, ai: false, candidate_profile: candidate };
       const { saveBrowserProfile } = await import("./profile-browser.mjs");
       render(await saveBrowserProfile(payload, null));
       if (localBackend) render(await request(payload));
@@ -244,6 +245,10 @@ function renderMatches() {
   }).sort(compareCandidateMatches);
   const excluded = matches.filter(match => match.preference.status === "excluded").length;
   matchCount.textContent = `${count.toLocaleString()} open postings retrieved · ${excluded.toLocaleString()} outside saved constraints · qualification and career preference scores are independent${day}`;
+  if (state.profile?.require_target_title) {
+    const counts = state.targetTitleExcluded || {};
+    matchCount.textContent += ` · target-title filter hid ${(counts.unmatched || 0).toLocaleString()} nonmatching and ${(counts.unknown || 0).toLocaleString()} unknown titles`;
+  }
   const descriptions = state.descriptionCoverage;
   if (descriptions) {
     matchCount.textContent += ` · ${descriptions.private_structured_candidate || 0} private structured candidates · ${descriptions.unavailable || 0} descriptions unavailable`;
@@ -356,6 +361,7 @@ function render(next) {
         : "The URL is saved as a reference.");
     removeLinkedin.closest("label").hidden = !hasLinkedinDetails;
     targets.value = state.profile.targets;
+    requireTargetTitle.checked = state.profile.require_target_title === true;
     filename.textContent = state.profile.filename ? `Saved CV: ${state.profile.filename}` : "No CV saved.";
     if (state.markdown) renderMarkdown(state.markdown);
     else report.textContent = "Your profile is saved. The analysis is pending.";
@@ -555,9 +561,14 @@ form.addEventListener("submit", async (event) => {
   reviewSave.disabled = true;
   status.textContent = pendingReview ? "Saving your reviewed profile…" : "Extracting supported qualifications for your review…";
   try {
-    const payload = { linkedin_url: link.value, manual_text: manualText.value, targets: targets.value, ai: ai.checked };
+    if (requireTargetTitle.checked && !targets.value.split(/[,;\n]+/).some(value => value.trim())) {
+      throw new Error("Enter at least one target role to require a target title.");
+    }
+    const payload = { linkedin_url: link.value, manual_text: manualText.value, targets: targets.value,
+      require_target_title: requireTargetTitle.checked, ai: ai.checked };
     if (removeLinkedin.checked) payload.linkedin_text = "";
     const signature = JSON.stringify({ linkedin: link.value, manual: manualText.value, targets: targets.value,
+      requireTargetTitle: requireTargetTitle.checked,
       cv: cv ? [cv.name, cv.size, cv.lastModified] : null, removeLinkedin: removeLinkedin.checked });
     if (!pendingReview || signature !== pendingSignature) {
       const { previewBrowserProfile } = await import("./profile-browser.mjs");
@@ -765,6 +776,7 @@ candidateCreate.addEventListener("click", async () => {
     link.value = "";
     manualText.value = "";
     targets.value = "";
+    requireTargetTitle.checked = false;
     filename.textContent = "No CV saved.";
     qualificationsJson.value = "";
     qualificationsReview.hidden = true;

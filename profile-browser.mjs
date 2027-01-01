@@ -7,7 +7,7 @@ const MAX_FILE = 8_000_000;
 const OPEN_STATUSES = new Set(["active", "pending_absence"]);
 const ENTRY = "current";
 const ACTIVE_KEY = "__active_candidate_profile__";
-const RANK_VERSION = 5;
+const RANK_VERSION = 6;
 const COUNTRY_OPTIONS = profileCountries();
 let database;
 let rulePromise;
@@ -346,6 +346,25 @@ export function browserConstraintOutcomes(job, constraints = {}) {
   return result;
 }
 
+// Literal title matching uses only the user's target input. Missing titles remain unknown.
+export function targetTitleStatus(title, targets) {
+  const normalize = value => String(value ?? "").normalize("NFKC").toLowerCase().trim().replace(/\s+/gu, " ");
+  const text = normalize(title);
+  const terms = String(targets ?? "").split(/[,;\n]+/u).map(normalize).filter(Boolean);
+  if (!text || !terms.length) return "unknown";
+  const word = char => Boolean(char && /[\p{L}\p{N}_]/u.test(char));
+  for (const term of terms) {
+    let index = text.indexOf(term);
+    while (index !== -1) {
+      const before = Array.from(text.slice(0, index)).at(-1);
+      const after = Array.from(text.slice(index + term.length))[0];
+      if (!word(before) && !word(after)) return "matched";
+      index = text.indexOf(term, index + 1);
+    }
+  }
+  return "unmatched";
+}
+
 export function rank(data, profile, skills, found, rolePatterns, targetPatterns = [], _options = {}) {
   const companies = new Map(data.companies.map(company => [company.id, company.name]));
   const targets = profile.targets.toLowerCase().split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
@@ -385,8 +404,14 @@ export function rank(data, profile, skills, found, rolePatterns, targetPatterns 
 function view(record, notice = "") {
   if (!record) return { profile: null, matches: [], notice };
   const { cv_text: _privateText, ...profile } = record.profile;
-  return { profile, markdown: record.markdown, matches: record.matches, snapshot: record.snapshot,
-    openCount: record.openCount, excluded: record.excluded,
+  const targetTitleExcluded = { unmatched: 0, unknown: 0 };
+  const visible = profile.require_target_title === true ? (record.matches || []).filter(match => {
+    const status = targetTitleStatus(match.title, profile.targets);
+    if (status !== "matched") targetTitleExcluded[status]++;
+    return status === "matched";
+  }) : record.matches;
+  return { profile, markdown: record.markdown, matches: visible, snapshot: record.snapshot,
+    openCount: record.openCount, excluded: record.excluded, targetTitleExcluded,
     assessmentFreshness: record.assessmentFreshness ?? "not_assessed",
     listingFreshness: record.listingFreshness ?? "current", notice };
 }
@@ -443,7 +468,9 @@ export async function previewBrowserProfile(payload, file, runnerState = null) {
     linkedin_api_text: previous?.profile?.linkedin_api_text ?? "",
     manual_text: (payload.manual_text ?? previous?.profile?.manual_text ?? "").trim().replace(/\n/g, "\n"),
     targets: payload.targets.trim(),
+    require_target_title: payload.require_target_title ?? previous?.profile?.require_target_title ?? false,
   };
+  if (typeof profile.require_target_title !== "boolean" || (profile.require_target_title && !profile.targets.split(/[,;\n]+/).some(x => x.trim()))) throw new Error("Enter at least one target role to require a target title.");
   if (!profile.cv_text && !profile.linkedin_text && !profile.manual_text) throw new Error("Add a CV or additional career text before submitting.");
   if (profile.linkedin_text.length > MAX_TEXT || profile.manual_text.length > MAX_TEXT || profile.targets.length > 400) throw new Error("The profile text is too long.");
   const candidateProfile = extractCandidateProfile({
@@ -513,7 +540,9 @@ export function saveBrowserProfile(payload, file) {
       linkedin_api_text: previous?.profile?.linkedin_api_text ?? "",
       manual_text: (payload.manual_text ?? previous?.profile.manual_text ?? "").trim().replace(/\n/g, "\n"),
       targets: payload.targets.trim(),
+      require_target_title: payload.require_target_title ?? previous?.profile?.require_target_title ?? false,
     };
+    if (typeof profile.require_target_title !== "boolean" || (profile.require_target_title && !profile.targets.split(/[,;\n]+/).some(x => x.trim()))) throw new Error("Enter at least one target role to require a target title.");
     if (!profile.cv_text && !profile.linkedin_text && !profile.manual_text) throw new Error("Add a CV or additional career text before submitting.");
     if (profile.linkedin_text.length > MAX_TEXT || profile.manual_text.length > MAX_TEXT || profile.targets.length > 400) throw new Error("The profile text is too long.");
     const candidateProfile = payload.candidate_profile
@@ -524,7 +553,7 @@ export function saveBrowserProfile(payload, file) {
         targets: profile.targets, filename: profile.filename, existing: previous?.profile?.candidate_profile,
         profileId,
       });
-    const sourceInputsChanged = Boolean(previous) && ["cv_text", "linkedin_url", "linkedin_text", "linkedin_api_text", "manual_text", "targets"]
+    const sourceInputsChanged = Boolean(previous) && ["cv_text", "linkedin_url", "linkedin_text", "linkedin_api_text", "manual_text", "targets", "require_target_title"]
       .some(key => JSON.stringify(previous.profile[key] ?? "") !== JSON.stringify(profile[key] ?? ""));
     if (previous?.profile?.candidate_profile) {
       const oldValue = structuredClone(previous.profile.candidate_profile);
@@ -543,7 +572,7 @@ export function saveBrowserProfile(payload, file) {
       }
     }
     profile.candidate_profile = candidateProfile;
-    const changed = !previous || ["cv_text", "linkedin_url", "linkedin_text", "linkedin_api_text", "manual_text", "targets", "candidate_profile"]
+    const changed = !previous || ["cv_text", "linkedin_url", "linkedin_text", "linkedin_api_text", "manual_text", "targets", "require_target_title", "candidate_profile"]
       .some(key => JSON.stringify(previous.profile[key]) !== JSON.stringify(profile[key]));
     const record = changed
       ? { profile, version: RANK_VERSION, markdown: "", matches: [], snapshot: null }
