@@ -38,7 +38,7 @@ jobs:
       - name: Validate public schema and mark this publication candidate
         run: |
           mkdir -p _site/data
-          cp index.html styles.css app.mjs health.mjs _site/
+          cp index.html styles.css app.mjs health.mjs saved-digest.mjs _site/
           if test -f assets/career-radar-logo.png; then
             mkdir -p _site/assets
             cp assets/career-radar-logo.png _site/assets/
@@ -111,7 +111,7 @@ jobs:
           for attempt in {1..12}; do
             if curl --fail --silent --show-error --max-time 15 "$url/preview.json?v=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/preview-live.json" && node -e 'const p=require(process.argv[1]); if(p.commit!=="306d077008cfc4d50c47595ad2ad74950a3d8a9a") process.exit(1)' "$RUNNER_TEMP/preview-live.json"; then
               curl --fail --silent --show-error --max-time 15 "$url/?v=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/preview-live.html"
-              grep -q 'STAGING · PR #9' "$RUNNER_TEMP/preview-live.html"
+              grep -q 'STAGING Â· PR #9' "$RUNNER_TEMP/preview-live.html"
               curl --fail --silent --show-error --max-time 15 "$url/app.mjs?v=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/preview-live.mjs"
               grep -q 'fitState' "$RUNNER_TEMP/preview-live.mjs"
               curl --fail --silent --show-error --max-time 20 "$url/data/jobs.json?v=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/preview-live-jobs.json"
@@ -130,7 +130,7 @@ jobs:
           for attempt in {1..12}; do
             if curl --fail --silent --show-error --max-time 15 "$url/preview.json?v=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/preview-live.json" && node -e 'const p=require(process.argv[1]); if(p.commit!=="4974eaff316519912875b4d8811d42954513ce34") process.exit(1)' "$RUNNER_TEMP/preview-live.json"; then
               curl --fail --silent --show-error --max-time 15 "$url/?v=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/preview-live.html"
-              grep -q 'STAGING · PR #11' "$RUNNER_TEMP/preview-live.html"
+              grep -q 'STAGING Â· PR #11' "$RUNNER_TEMP/preview-live.html"
               grep -q 'Download qualifications JSON' "$RUNNER_TEMP/preview-live.html"
               ! grep -q 'profile-private-app-link' "$RUNNER_TEMP/preview-live.html"
               curl --fail --silent --show-error --max-time 15 "$url/profile.mjs?v=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/preview-live-profile.mjs"
