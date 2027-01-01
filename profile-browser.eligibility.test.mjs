@@ -51,3 +51,15 @@ test('location constraints preserve qualified uncertainty', () => {
     assert.equal(result.geography.status, expected, locationOriginal);
   }
 });
+
+test('generic remote does not establish a country exclusion', () => {
+  for (const [locationOriginal, expected] of [
+    ['Remote', 'unknown'], ['Fully Remote', 'unknown'], ['Remote — France', 'unsatisfied'],
+    ['Remote except Germany', 'unknown'],
+  ]) {
+    const result = browserConstraintOutcomes({locationOriginal}, {locations: ['Germany']});
+    assert.equal(result.geography.status, expected, locationOriginal);
+  }
+  assert.equal(status({hiringCountries: ['US']}), 'unsatisfied');
+  assert.equal(status({hiringEligibility: ['Remote except Germany']}), 'unknown');
+});
