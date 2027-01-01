@@ -5,7 +5,8 @@ const publicJobFields = new Set(("annualEurMax annualEurMin applyUrl boardId can
   + "contentHash contractType directSourceVerification employmentType firstSeenAt geographyDecision geographyEvidence "
   + "geographyReason id jobUrl lastSeenAt location locationOriginal postingSchemaVersion publishedAt roleFamily roleFit "
   + "roleFitEvidence roleFitReason salaryBasis salaryCurrency salaryDisclosureStatus salaryMax salaryMin salaryOriginal "
-  + "salaryPeriod source sourceIsRemote sourceJobId sourceProvenance sourceWorkplaceType status title workplace workplaceEvidence").split(" "));
+  + "salaryPeriod source sourceIsRemote sourceJobId sourceProvenance sourceWorkplaceType status title workplace workplaceEvidence "
+  + "verifiedFullDescription").split(" "));
 const publicCompanyFields = new Set(("glassdoorProfileUrl glassdoorRating id identityEvidence manualOverrideNote name "
   + "ratingEvidence ratingFreshness ratingObservedAt ratingSource ratingSourceUrls reviewCount website").split(" "));
 const publicSourceFields = new Set("ats boardId complete jobCount lastSuccessfulAt latestAttemptAt".split(" "));
@@ -54,6 +55,9 @@ export async function decodeDiscoveryBootstrap(manifest) {
         || typeof company.name !== "string" || !company.name.trim()
         || typeof hasPublicDescription !== "boolean" || !parts.has(partHash)
         || Object.keys(job).some(key => !publicJobFields.has(key))
+        || (Object.hasOwn(job, "verifiedFullDescription") && (manifest.document.schemaVersion !== 4
+          || job.verifiedFullDescription !== true || !hasPublicDescription
+          || ["euro_remote", "arbeitnow", "cloudjobs"].includes(job.source)))
         || Object.keys(company).some(key => !publicCompanyFields.has(key))) return null;
       const prior = companies.get(company.id);
       if (prior && JSON.stringify(prior) !== JSON.stringify(company)) return null;
