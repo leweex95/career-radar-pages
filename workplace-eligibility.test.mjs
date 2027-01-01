@@ -38,4 +38,7 @@ test("explicit exclusions override regional coverage and malformed scopes fail c
   assert.equal(validWorkplaceEligibility(flexible.workplaceEligibility), true);
   assert.equal(hiringCountryStatus(flexible, "DE", "remote"), "unknown");
   assert.equal(scopedEuStatus(flexible), "uncertain");
+  const locationOnly = { workplaceEligibility: [{ workplace: "unknown", countries: ["FR"], regions: [], excludedCountries: [] }] };
+  assert.equal(hiringCountryStatus(locationOnly, "FR"), "listed");
+  assert.equal(hiringCountryStatus(locationOnly, "FR", "remote"), "unknown");
 });

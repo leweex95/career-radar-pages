@@ -611,7 +611,7 @@ export function validWorkplaceEligibility(scopes) {
   return Array.isArray(scopes) && scopes.length > 0 && scopes.length <= 16 && scopes.every(scope =>
     scope && typeof scope === "object" && !Array.isArray(scope)
     && Object.keys(scope).sort().join(",") === "countries,excludedCountries,regions,workplace"
-    && ["remote", "hybrid", "onsite"].includes(scope.workplace)
+    && ["remote", "hybrid", "onsite", "unknown"].includes(scope.workplace)
     && unique(scope.countries) && scope.countries.every(code => HIRING_COUNTRIES.includes(code))
     && unique(scope.excludedCountries) && scope.excludedCountries.every(code => HIRING_COUNTRIES.includes(code))
     && unique(scope.regions) && scope.regions.every(region => ["EU", "Europe", "worldwide"].includes(region))
