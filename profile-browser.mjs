@@ -334,11 +334,22 @@ export function browserConstraintOutcomes(job, constraints = {}) {
     result.salary = { status: !comparable ? "unknown" : salary >= minimum ? "satisfied" : "unsatisfied" };
   }
   if (constraints.remote_eligibility?.length) {
-    const evidence = [...(job.hiringCountries ?? []), ...(job.hiringEligibility ?? []),
-      ...publishedHiringCountries(job)].join(" ").toLowerCase();
+    const entries = [...(job.hiringCountries ?? []), ...(job.hiringEligibility ?? []),
+      ...publishedHiringCountries(job)].map(value => String(value).trim().toLowerCase()).filter(Boolean);
+    const evidence = entries.join(" ");
     // Match the backend’s conservative treatment of qualified country evidence.
     const qualified = /\b(?:except|excluding|excluded|excludes|unless|outside|restricted|restrictions|not|cannot|only if|subject to)\b/i.test(evidence);
-    result.remote_eligibility = { status: qualified ? "unknown" : checkLocation(constraints.remote_eligibility, evidence) ? "satisfied" : broadLocation(evidence) ? "unknown" : "unsatisfied" };
+    const euCodes = new Set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" "));
+    const matchesMarket = (target, entry) => {
+      const region = String(target).trim().toLowerCase();
+      if (region === "eu" || region === "european union") {
+        return COUNTRY_OPTIONS.some(([code, name]) => euCodes.has(code)
+          && (entry === code.toLowerCase() || entry === name.toLowerCase())) || entry === "eu";
+      }
+      return checkLocation([target], entry);
+    };
+    const matched = constraints.remote_eligibility.some(target => entries.some(entry => matchesMarket(target, entry)));
+    result.remote_eligibility = { status: qualified ? "unknown" : matched ? "satisfied" : broadLocation(evidence) ? "unknown" : "unsatisfied" };
   }
   if (constraints.contract_preferences?.length) {
     const contract = `${job.contractType ?? ""} ${job.employmentType ?? ""}`.toLowerCase();
