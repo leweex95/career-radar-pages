@@ -1,4 +1,4 @@
-import { compareCandidateMatches, evaluateProfilePreferences, profileCountries, safeApplicationUrl, isDisplayableCandidateMatch } from "./app.mjs";
+import { compareCandidateMatches, evaluateProfilePreferences, profileCountries, safeApplicationUrl } from "./app.mjs";
 import { validateCandidateProfile } from "./candidate-intelligence.mjs";
 
 const form = document.querySelector("#profile-form");
@@ -243,16 +243,13 @@ function renderMatches() {
     return { ...match, preference };
   }).sort(compareCandidateMatches);
   const excluded = matches.filter(match => match.preference.status === "excluded").length;
-  const visibleMatches = matches.filter(isDisplayableCandidateMatch);
-  const hidden = matches.length - visibleMatches.length;
   matchCount.textContent = `${count.toLocaleString()} open postings retrieved · ${excluded.toLocaleString()} outside saved constraints · qualification and career preference scores are independent${day}`;
-  if (hidden) matchCount.textContent += ` · ${hidden.toLocaleString()} excluded from results`;
   const descriptions = state.descriptionCoverage;
   if (descriptions) {
     matchCount.textContent += ` · ${descriptions.private_structured_candidate || 0} private structured candidates · ${descriptions.unavailable || 0} descriptions unavailable`;
   }
   let group;
-  for (const match of visibleMatches.slice(0, visible)) {
+  for (const match of matches.slice(0, visible)) {
     if (group !== match.preference.status) {
       group = match.preference.status;
       append(list, "li", group === "eligible" ? "Matches preferences"
@@ -305,8 +302,8 @@ function renderMatches() {
     if (match.unknown?.length) append(row, "p", `Not documented or unclear: ${match.unknown.join(", ")}`, "profile-note");
     if (match.transferableStrengths?.length) append(row, "p", `Transferable strengths: ${match.transferableStrengths.join("; ")}`, "profile-note");
   }
-  if (!visibleMatches.length) append(list, "li", "No open postings fit these preferences.", "profile-note");
-  more.hidden = visible >= visibleMatches.length;
+  if (!matches.length) append(list, "li", "No open postings fit these preferences.", "profile-note");
+  more.hidden = visible >= matches.length;
 }
 
 function render(next) {
