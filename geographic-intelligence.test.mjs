@@ -30,3 +30,17 @@ test("unknown and pending remain distinct and legacy EU filtering is preserved",
   assert.equal(geographicFilterStatus(d.jobs[0],"hungary_pending"),false);
   assert.equal(filterJobs(d,{geography:"match"}).length,1);
 });
+
+import { geographicProjection } from "./scripts/stage-geographic-intelligence.mjs";
+
+test("publication strips private fields and rejects stale or invalid categories", () => {
+  const full = { ...row, scope:"eu", provenance:"legacy_model", completeness:"legacy_partial",
+    evidence:"private quote", alternatives:[{ workplace:"remote", scope:"eu", allowed_countries:["HU"],
+      excluded_countries:[], closed_scope:true, unresolved:false, requirement_types:[], evidence:"private quote" }] };
+  const doc = {collectedJobs:[job]};
+  const result = geographicProjection({version:1,jobs:{"1":full}},doc);
+  assert.equal(result.jobs["1"].hungary,"eligible");
+  assert.doesNotMatch(JSON.stringify(result),/private quote/);
+  assert.deepEqual(geographicProjection({version:1,jobs:{"1":{...full,contentHash:"old"}}},doc).jobs,{});
+  assert.deepEqual(geographicProjection({version:1,jobs:{"1":{...full,scope:"free text"}}},doc).jobs,{});
+});
