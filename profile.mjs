@@ -47,6 +47,7 @@ const syncButton = document.querySelector("#profile-runner-sync");
 const useRunnerButton = document.querySelector("#profile-use-runner");
 const pairButton = document.querySelector("#profile-pair-pages");
 const PAGES = "https://leweex95.github.io/career-radar-pages/";
+
 if (localBackend) {
   ai.closest("label").hidden = false;
   document.querySelector("#profile-private-scoring").hidden = false;
@@ -62,6 +63,63 @@ if (launchToken) {
   history.replaceState(null, "", location.pathname + location.search);
 }
 const token = localBackend ? sessionStorage.getItem("career-profile-token") : null;
+
+const shortlistPanel = document.querySelector("#personal-shortlist");
+const shortlistLoad = document.querySelector("#personal-shortlist-load");
+const shortlistStatus = document.querySelector("#personal-shortlist-status");
+const shortlistResults = document.querySelector("#personal-shortlist-results");
+let shortlistRequest = 0;
+function clearPersonalShortlist() {
+  shortlistRequest++;
+  shortlistResults?.replaceChildren();
+  if (shortlistStatus) shortlistStatus.textContent = "";
+  if (shortlistLoad) shortlistLoad.disabled = false;
+}
+if (localBackend && token && shortlistPanel) {
+  shortlistPanel.hidden = false;
+  shortlistLoad.addEventListener("click", async () => {
+    clearPersonalShortlist();
+    const requestId = shortlistRequest;
+    shortlistLoad.disabled = true;
+    shortlistStatus.textContent = "Reading current private evidence…";
+    try {
+      const result = await request(null, "./api/personal-shortlist");
+      if (requestId !== shortlistRequest) return;
+      const counts = result.counts || {};
+      shortlistStatus.textContent = `${counts.supported || 0} supported · ${counts.unknown || 0} unknown · ${counts.contradicted || 0} contradicted (excluded). Showing up to 100 of ${result.totalReviewable ?? "unknown"} reviewable roles. Snapshot: ${result.snapshot || "unknown"}.`;
+      for (const item of Array.isArray(result.items) ? result.items : []) {
+        // Fail closed if a response includes a contradicted or unrecognized row.
+        if (!["supported", "unknown"].includes(item.geography)) continue;
+        const row = append(shortlistResults, "li", "", "profile-match");
+        append(row, "strong", item.title || "Untitled role", "job-title-link");
+        append(row, "p", [item.company, item.source || "Source unknown"].filter(Boolean).join(" · "), "profile-note");
+        append(row, "p", item.geography === "supported" ? "Hungary supported" : "Hungary eligibility unknown — verify with employer", "profile-note");
+        if (item.geographyEvidence) append(row, "p", String(item.geographyEvidence), "profile-note");
+        if (item.roleEvidence) append(row, "p", "Role evidence: " + String(item.roleEvidence), "profile-note");
+        append(row, "p", "Profile role relevance: " + (item.roleRelevanceStatus === "supported" ? "related role family (estimated)" : "unknown — review"), "profile-note");
+        append(row, "p", "Seniority: " + (item.seniorityEvidence || "unknown — verify"), "profile-note");
+        append(row, "p", (item.evidenceKind === "board_observed" ? "Board observation" : "Direct-open evidence") + " age: " + (Number.isFinite(item.ageHours) ? Math.round(item.ageHours) + " hours" : "unknown") + (item.evidenceAt ? " · " + item.evidenceAt : ""), "profile-note");
+        const url = safeApplicationUrl(item.applyUrl || item.jobUrl);
+        if (url) {
+          const link = append(row, "a", "Open application", "quiet-button");
+          link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
+        }
+        if (typeof item.descriptionText === "string" && item.descriptionText.trim()) {
+          const details = append(row, "details", "", "profile-note");
+          append(details, "summary", "Read private source description");
+          append(details, "p", item.descriptionText, "description-text");
+        }
+      }
+      if (!shortlistResults.children.length) append(shortlistResults, "li", "No supported or unknown roles in this shortlist.", "profile-note");
+    } catch (error) {
+      if (requestId === shortlistRequest) shortlistStatus.textContent = error.message || "Private shortlist unavailable.";
+    } finally {
+      if (requestId === shortlistRequest) shortlistLoad.disabled = false;
+    }
+  });
+}
+
+
 // Pairing is explicitly initiated in the already authenticated local dashboard.
 // The fragment is never part of an HTTP request; remove it from the visible URL.
 const pairToken = !localBackend && location.origin === new URL(PAGES).origin
@@ -320,6 +378,7 @@ function renderMatches() {
 
 function render(next) {
   const previous = state;
+  clearPersonalShortlist();
   const profileMarker = value => value?.profile && [
     value.activeProfileId ?? value.profile.candidate_profile?.profile_id ?? "",
     value.profile.candidate_profile?.profile_version ?? "",
