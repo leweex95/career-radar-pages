@@ -73,7 +73,26 @@ export function discoveryPriority(job) {
     + (job.geographyDecision === "match" ? 3 : 0) + (job.status === "active" ? 1 : 0);
 }
 
+export function geographicPrediction(job, workplace = "") {
+  const row = job.geographicIntelligence;
+  if (!row) return null;
+  if (workplace && row.workplace !== workplace) return "unknown";
+  return ["eligible", "ineligible", "unknown"].includes(row.hungary) ? row.hungary : null;
+}
+
+export function geographicFilterStatus(job, selection, workplace = "") {
+  const decision = geographicPrediction(job, workplace);
+  if (selection === "hungary_eligible") return decision === "eligible";
+  if (selection === "hungary_ineligible") return decision === "ineligible";
+  if (selection === "hungary_unknown") return decision === "unknown";
+  if (selection === "hungary_pending") return !decision;
+  return null;
+}
+
 export function eligibilityPresentation(job, workplace = "") {
+  const prediction = geographicPrediction(job, workplace);
+  if (prediction) return ({ eligible: "Hungary supported · AI unverified",
+    ineligible: "Hungary excluded · AI unverified", unknown: "Hungary unknown · AI unverified" })[prediction];
   const scoped = scopedEuStatus(job, workplace);
   if (scoped !== null) {
     const hungary = hiringCountryStatus(job, "HU", workplace);
@@ -384,7 +403,9 @@ export function filterJobs(data, filters = {}, collection = data?.jobs) {
       } else if (filters.engagement === "unknown" ? types.length > 0 : !types.includes(filters.engagement)) return false;
     }
     const geography = scopedEuStatus(job, filters.workplace) ?? job.geographyDecision;
-    if (filters.geography && geography !== filters.geography
+    const hungaryMatch = geographicFilterStatus(job, filters.geography, filters.workplace);
+    if (hungaryMatch === false) return false;
+    if (hungaryMatch === null && filters.geography && geography !== filters.geography
         && !(filters.geography === "match" && filters.includeUncertain && geography === "uncertain")) return false;
     if (filters.hiringCountry) {
       if (!HIRING_COUNTRIES.includes(filters.hiringCountry)) return false;
