@@ -76,7 +76,9 @@ export function discoveryPriority(job) {
 export function eligibilityPresentation(job, workplace = "") {
   const scoped = scopedEuStatus(job, workplace);
   if (scoped !== null) {
-    if (hiringCountryStatus(job, "HU", workplace) === "listed") return "Hungary listed";
+    const hungary = hiringCountryStatus(job, "HU", workplace);
+    if (hungary === "listed") return "Hungary listed";
+    if (hungary === "conflict") return "Conflicting location · verify Hungary";
     return scoped === "match" ? "EU match · verify Hungary"
       : scoped === "excluded" ? "Outside EU" : "Uncertain · verify Hungary";
   }
@@ -387,7 +389,7 @@ export function filterJobs(data, filters = {}, collection = data?.jobs) {
     if (filters.hiringCountry) {
       if (!HIRING_COUNTRIES.includes(filters.hiringCountry)) return false;
       const country = hiringCountryStatus(job, filters.hiringCountry, filters.workplace);
-      if (country !== "listed" && !(country === "unknown" && filters.includeCountryUnknown)) return false;
+      if (!["listed", "regional"].includes(country) && !(filters.includeCountryUnknown && ["unknown", "conflict"].includes(country))) return false;
     }
     if (filters.status && job.status !== filters.status) return false;
     if (filters.roleFit && job.roleFit !== filters.roleFit) return false;
@@ -630,10 +632,33 @@ export function workplaceScopes(job) {
 
 function scopeCountryStatus(scope, country) {
   if (scope.excludedCountries.includes(country)) return "excluded";
-  if (scope.countries.includes(country) || scope.regions.includes("worldwide")
+  if (scope.countries.includes(country)) return "listed";
+  if (scope.regions.includes("worldwide")
       || (scope.regions.includes("EU") && EU_COUNTRY_CODES.has(country))
-      || (scope.regions.includes("Europe") && EUROPE_COUNTRIES.includes(country))) return "listed";
+      || (scope.regions.includes("Europe") && EUROPE_COUNTRIES.includes(country))) return "regional";
   return "unknown";
+}
+
+// Recognize only a complete source location made up of country names. A
+// narrower native location can conflict with a broader description scope.
+let locationCountryNames;
+function sourceLocationCountries(job) {
+  const location = String(job.locationOriginal ?? "").trim();
+  if (!location) return [];
+  locationCountryNames ??= new Map([
+    ...HIRING_COUNTRIES.map(code => [countryNames.of(code).toLowerCase(), code]),
+    ["uk", "GB"], ["u.k.", "GB"], ["us", "US"], ["usa", "US"],
+    ["czech republic", "CZ"], ["budapest", "HU"],
+  ]);
+  const parts = location.toLowerCase().replace(/\b(?:fully\s+)?remote\b/g, "")
+    .split(/[,;|/]/).map(part => part.replace(/^[\s()–—-]+|[\s()–—-]+$/g, "")).filter(Boolean);
+  const codes = parts.map(part => locationCountryNames.get(part));
+  return codes.length && codes.every(Boolean) ? [...new Set(codes)] : [];
+}
+
+export function hiringCountryLabel(status) {
+  return ({ listed: "country listed", regional: "regional scope · verify country",
+    conflict: "conflicting location · verify country", excluded: "excluded" })[status] ?? "hiring unconfirmed";
 }
 
 function selectedScopes(scopes, workplace) {
@@ -647,7 +672,7 @@ export function scopedEuStatus(job, workplace = "") {
   const scopes = selectedScopes(all, workplace);
   if (!scopes.length) return "uncertain";
   const results = [...EU_COUNTRY_CODES].flatMap(country => scopes.map(scope => scopeCountryStatus(scope, country)));
-  if (results.includes("listed")) return "match";
+  if (results.some(status => ["listed", "regional"].includes(status))) return "match";
   return results.every(status => status === "excluded") ? "excluded" : "uncertain";
 }
 
@@ -670,14 +695,20 @@ export function publishedHiringCountries(job) {
 // A location or regional match alone cannot establish hiring authorization.
 export function hiringCountryStatus(job, country, workplace = "") {
   if (!HIRING_COUNTRIES.includes(country)) return "unknown";
+  const checkLocation = status => {
+    const countries = sourceLocationCountries(job);
+    return ["listed", "regional"].includes(status) && countries.length && !countries.includes(country)
+      ? "conflict" : status;
+  };
   const all = workplaceScopes(job);
   if (all.length) {
     const scopes = selectedScopes(all, workplace);
     const results = scopes.map(scope => scopeCountryStatus(scope, country));
-    if (results.includes("listed")) return "listed";
+    if (results.includes("listed")) return checkLocation("listed");
+    if (results.includes("regional")) return checkLocation("regional");
     return results.length && results.every(status => status === "excluded") ? "excluded" : "unknown";
   }
-  if (publishedHiringCountries(job).includes(country)) return "listed";
+  if (publishedHiringCountries(job).includes(country)) return checkLocation("listed");
   const reason = String(job.geographyReason ?? "");
   const evidence = String(job.geographyEvidence ?? "");
   const conditional = /\b(?:unless|if|subject to|may|sometimes)\b/i.test(evidence);
@@ -712,7 +743,7 @@ export function evaluateProfilePreferences(job, preferences) {
     const explicitlyListed = hiringCountries.some(value => String(value).toUpperCase() === country
       || String(value).toLowerCase() === name.toLowerCase());
     const scoped = scopes.length ? hiringCountryStatus(job, country, requestedWorkplace) : null;
-    const status = scoped ? ({ listed: "met", excluded: "excluded", unknown: "uncertain" })[scoped]
+    const status = scoped ? ({ listed: "met", regional: "uncertain", conflict: "uncertain", excluded: "excluded", unknown: "uncertain" })[scoped]
       : job.geographyDecision === "excluded" ? "excluded" : explicitlyListed ? "met" : "uncertain";
     criteria.push({ status, label: status === "met" ? `${name} listed`
       : listed ? `${countryNames.of(listed)} location listed · hiring unconfirmed`
@@ -2105,7 +2136,7 @@ function initialize() {
           if (column.key === "geography" && current.filters.hiringCountry) {
             const country = current.filters.hiringCountry;
             const status = hiringCountryStatus(job, country, current.filters.workplace);
-            appendText(cell, "span", `${countryNames.of(country)} · ${status === "listed" ? "hiring listed" : status === "excluded" ? "excluded" : "hiring unconfirmed"}`, "match-score");
+            appendText(cell, "span", `${countryNames.of(country)} · ${hiringCountryLabel(status)}`, "match-score");
           }
           if (column.key === "title") {
             const link = appendSafeLink(cell, job.jobUrl ?? job.applyUrl, value, "job-title-link");
