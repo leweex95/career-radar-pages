@@ -70,6 +70,28 @@ export async function decodeDiscoveryBootstrap(manifest) {
   } catch { return null; }
 }
 
+export function attachGeographicIntelligence(document, sidecar) {
+  if (sidecar?.version !== 1 || !sidecar.jobs || typeof sidecar.jobs !== "object") return document;
+  for (const section of ["collectedJobs", "jobs"]) {
+    for (const job of document[section] ?? []) {
+      const row = sidecar.jobs[job.id];
+      if (!job.contentHash || !row || row.contentHash !== job.contentHash
+          || row.qualification !== "automated_unverified"
+          || !["eligible", "ineligible", "unknown"].includes(row.hungary)
+          || row.version !== "geo-intelligence-v1") continue;
+      job.geographicIntelligence = row;
+    }
+  }
+  return document;
+}
+
+async function readGeographicIntelligence(base) {
+  try {
+    const response = await fetch(new URL("./data/geographic-intelligence.json", base), { cache: "no-cache" });
+    return response.ok ? await response.json() : null;
+  } catch { return null; }
+}
+
 export async function decodeInventory(manifest, readPart) {
   if (manifest?.bundleVersion !== 1 || !Array.isArray(manifest.parts) ||
       !manifest.document || !manifest.counts || manifest.parts.length > 128 ||
@@ -197,7 +219,7 @@ async function discoveryWorker(base) {
   const ids = [], postings = new Map(), recent = new Map();
   let releaseBootstrap;
   const bootstrapPainted = new Promise(resolve => { releaseBootstrap = resolve; });
-  let documentFields, sendPartial = true, metadata, indexReady, binding;
+  let documentFields, sendPartial = true, metadata, indexReady, binding, geographic;
   const tokenize = text => String(text ?? "").match(/[\p{L}\p{N}]+/gu) ?? [];
   function project(shard, part) {
     const compact = { ...shard };
@@ -214,6 +236,7 @@ async function discoveryWorker(base) {
         }
         if (bootstrap) verifiedBootstrap.add(job.id);
         if (field === "collectedJobs" || !partsById.has(job.id)) partsById.set(job.id, part);
+        attachGeographicIntelligence({ jobs: [job] }, geographic);
         const { descriptionText, ...rest } = job;
         return [index, { ...rest, descriptionText: "", __lazyDescription: true,
           __hasDescription: Boolean(descriptionText?.trim()) }];
@@ -249,10 +272,12 @@ async function discoveryWorker(base) {
     item.count++; item.ms += ms;
   }, {
     manifest: async manifest => {
+      geographic = await readGeographicIntelligence(base);
       documentFields = manifest.document;
       binding = { generatedAt: manifest.document.generatedAt, parts: manifest.parts.map(p => p.hash).join("\n") };
       const bootstrap = await decodeDiscoveryBootstrap(manifest);
       if (!bootstrap) return;
+      attachGeographicIntelligence(bootstrap.data, geographic);
       for (const job of bootstrap.data.collectedJobs) {
         const part = bootstrap.references.get(job.id);
         partsById.set(job.id, part);

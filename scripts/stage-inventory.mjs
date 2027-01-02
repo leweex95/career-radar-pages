@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readInventory } from "./read-inventory.mjs";
 import { validatePublicDocument } from "./validate-public-data.mjs";
 import { stageVacancyIntelligence } from "./stage-vacancy-intelligence.mjs";
+import { stageGeographicIntelligence } from "./stage-geographic-intelligence.mjs";
 
 const destination = process.argv[2];
 if (!destination) throw new Error("Provide the Pages output directory");
@@ -50,3 +51,5 @@ if (!manifest) {
   }
 }
 await stageVacancyIntelligence("data/vacancy-intelligence", join(destination, "data/vacancy-intelligence"), manifest, document);
+
+await stageGeographicIntelligence(destination, document);
