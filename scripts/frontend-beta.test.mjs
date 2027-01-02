@@ -30,7 +30,7 @@ import { runInNewContext } from "node:vm";
 // Exercise the launch-token initialization without starting the rest of the UI.
 const profileSource = readFileSync(new URL("../profile.mjs", import.meta.url), "utf8");
 const initialization = profileSource.slice(profileSource.indexOf("const launchToken ="),
-  profileSource.indexOf("if (localBackend && token)"));
+  profileSource.indexOf("const shortlistPanel ="));
 function initializeLaunch(localBackend, location, sessionStorage, history) {
   return runInNewContext(initialization + "\ntoken", {
     localBackend, location, sessionStorage, history, URL, URLSearchParams,
