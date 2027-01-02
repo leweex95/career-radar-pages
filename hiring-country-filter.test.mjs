@@ -21,7 +21,7 @@ test("country filtering requires published hiring evidence and keeps unknown opt
   assert.deepEqual(filterJobs(data, { hiringCountry: "invalid", includeCountryUnknown: true }), []);
   assert.equal(hiringCountryStatus(jobs[6], "DE"), "excluded");
   assert.equal(hiringCountryStatus(jobs[6], "GB"), "unknown");
-  assert.equal(hiringCountryStatus(jobs[1], "US"), "listed");
+  assert.equal(hiringCountryStatus(jobs[1], "US"), "conflict");
   assert.equal(hiringCountryStatus({ geographyReason: "mixed_or_unsupported_restriction",
     geographyEvidence: "Remote except Germany" }, "DE"), "excluded");
   assert.equal(hiringCountryStatus({ geographyReason: "restricted_outside_eu",

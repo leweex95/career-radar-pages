@@ -32,7 +32,7 @@ test("work arrangement and country stay bound to the same alternative", () => {
 test("explicit exclusions override regional coverage and malformed scopes fail closed", () => {
   const regional = { workplaceEligibility: [{ workplace: "hybrid", countries: [], regions: ["EU"], excludedCountries: ["DE"] }] };
   assert.equal(hiringCountryStatus(regional, "DE", "hybrid"), "excluded");
-  assert.equal(hiringCountryStatus(regional, "FR", "hybrid"), "listed");
+  assert.equal(hiringCountryStatus(regional, "FR", "hybrid"), "regional");
   assert.equal(hiringCountryStatus(regional, "GB", "hybrid"), "unknown");
   assert.equal(validWorkplaceEligibility([{ ...scopes[0], countries: ["XX"] }]), false);
   assert.equal(validWorkplaceEligibility([{ ...scopes[0], countries: ["BE"], excludedCountries: ["BE"] }]), false);
@@ -43,4 +43,24 @@ test("explicit exclusions override regional coverage and malformed scopes fail c
   const locationOnly = { workplaceEligibility: [{ workplace: "unknown", countries: ["FR"], regions: [], excludedCountries: [] }] };
   assert.equal(hiringCountryStatus(locationOnly, "FR"), "listed");
   assert.equal(hiringCountryStatus(locationOnly, "FR", "remote"), "unknown");
+});
+
+test("regional scope is distinguished from country listing and source conflicts", () => {
+  const regional = { workplaceEligibility: [{ workplace: "remote", countries: [], regions: ["EU"], excludedCountries: [] }] };
+  assert.equal(hiringCountryStatus(regional, "HU", "remote"), "regional");
+  assert.equal(eligibilityPresentation(regional, "remote"), "EU match · verify Hungary");
+  const uk = { ...regional, locationOriginal: "UK - Remote" };
+  assert.equal(hiringCountryStatus(uk, "HU", "remote"), "conflict");
+  assert.equal(eligibilityPresentation(uk, "remote"), "Conflicting location · verify Hungary");
+  const markets = { ...regional, locationOriginal: "Bulgaria, France, Germany, Italy, Poland, Romania, Spain" };
+  assert.equal(hiringCountryStatus(markets, "HU", "remote"), "conflict");
+  assert.equal(hiringCountryStatus(markets, "DE", "remote"), "regional");
+  const explicit = { ...regional, locationOriginal: "Hungary - Remote",
+    workplaceEligibility: [{ workplace: "remote", countries: ["HU"], regions: [], excludedCountries: [] }] };
+  assert.equal(hiringCountryStatus(explicit, "HU", "remote"), "listed");
+  assert.equal(eligibilityPresentation(explicit, "remote"), "Hungary listed");
+  const data = { schemaVersion: 4, jobs: [{ ...job, ...uk }], collectedJobs: [{ ...job, ...uk }], companies: [], sources: [] };
+  assert.deepEqual(filterJobs(data, { workplace: "remote", hiringCountry: "HU" }), []);
+  assert.equal(filterJobs(data, { workplace: "remote", hiringCountry: "HU", includeCountryUnknown: true }).length, 1);
+  assert.equal(browserConstraintOutcomes(uk, { workplace_arrangements: ["remote"], remote_eligibility: ["Hungary"] }).remote_eligibility.status, "unknown");
 });
